@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="relay-key" content="__RELAY_KEY__">
+<meta name="relay-user" content="__RELAY_USER__">
+<title>Outil OneStream – métadonnées</title>
+<style>:root {
+  --bg: #f5f6f8; --card: #fff; --ink: #1d2433; --muted: #5d6778; --line: #dfe3ea;
+  --accent: #1f4e8c; --accent-soft: #e8eef8;
+  --ok: #1e7a46; --ok-soft: #e6f4ec; --warn: #9a6200; --warn-soft: #fdf3e0;
+  --err: #b3261e; --err-soft: #fbe9e8; --info-soft: #eef1f5;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 22px; background: var(--ink); color: #fff; }
+.bar .brand { font-weight: 650; }
+.bar .muted { color: #aab4c5; font-weight: 400; }
+.bar-right { display: flex; gap: 8px; }
+.badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.badge.demo { background: #6b4fbb; }
+.badge.test { background: #1e7a46; }
+.badge.prod { background: var(--err); }
+.prod-banner { background: var(--err); color: #fff; text-align: center; font-weight: 600; padding: 6px; font-size: 14px; }
+.tabs { display: flex; gap: 2px; padding: 0 22px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 12px 14px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+main { max-width: 1240px; margin: 0 auto; padding: 22px 22px 80px; }
+section[data-panel] { display: none; }
+section[data-panel].active { display: block; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 26px 0 8px; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+.lead { color: var(--muted); margin: 0 0 18px; max-width: 860px; }
+.small { font-size: 13px; }
+.muted { color: var(--muted); }
+code { font-family: var(--mono); font-size: 13px; background: var(--info-soft); padding: 1px 5px; border-radius: 4px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 12px 0; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.grid .card { margin: 0; }
+.step { display: flex; gap: 12px; align-items: baseline; margin: 26px 0 8px; }
+.step .num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+.step h2 { margin: 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px 18px; }
+.form label, .row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.form label small { font-weight: 400; color: var(--muted); }
+label.check { flex-direction: row !important; align-items: center; gap: 8px !important; font-weight: 400 !important; }
+input, select, textarea { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; background: #fff; color: var(--ink); }
+textarea { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 13px; }
+button, .btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 7px 14px; border-radius: 7px; cursor: pointer; display: inline-block; font-weight: 400 !important; }
+button:hover, .btn:hover { border-color: #b9c2d0; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { background: var(--err); border-color: var(--err); color: #fff; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #f0f2f6; font-weight: 600; position: sticky; top: 0; z-index: 1; }
+.tablebox { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin: 8px 0; }
+td input { width: 100%; border: 1px solid transparent; padding: 3px 5px; border-radius: 4px; background: transparent; font-size: 13.5px; }
+td input:focus { border-color: var(--accent); background: #fff; outline: none; }
+td.mono, .mono { font-family: var(--mono); font-size: 12.5px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.err { background: var(--err-soft); color: var(--err); }
+.pill.info { background: var(--info-soft); color: var(--muted); }
+.issue-error { color: var(--err); }
+.issue-warning { color: var(--warn); }
+.old { color: var(--err); text-decoration: line-through; text-decoration-color: rgba(179,38,30,.45); }
+.new { color: var(--ok); }
+.kpis { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.kpi { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; min-width: 110px; }
+.kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12px; }
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+.callout.err { border-color: var(--err); background: var(--err-soft); }
+.callout.ok { border-color: var(--ok); background: var(--ok-soft); }
+.checklist { list-style: none; padding: 0; margin: 12px 0 0; }
+.checklist li { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+details > summary { cursor: pointer; font-weight: 600; }
+dl dt { font-weight: 600; margin-top: 8px; }
+dl dd { margin: 2px 0 0; color: var(--muted); }
+.modal { position: fixed; inset: 0; background: rgba(20,25,35,.45); display: grid; place-items: center; z-index: 10; }
+.modal[hidden] { display: none; }
+.modal-box { background: #fff; border-radius: 12px; padding: 22px 24px; width: min(560px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.modal-box h2 { margin-top: 0; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: 420px; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">Outil OneStream <span class="muted">· métadonnées</span></div>
+  <div class="bar-right">
+    <span id="modeBadge" class="badge"></span>
+    <span id="envBadge" class="badge"></span>
+  </div>
+</header>
+<div id="prodBanner" class="prod-banner" hidden>PRODUCTION : chaque application modifie réellement OneStream.</div>
+<nav class="tabs" id="tabs">
+  <button data-tab="start">Démarrer</button>
+  <button data-tab="connexion">1 · Connexion</button>
+  <button data-tab="rename">Renommage</button>
+  <button data-tab="add_entity">Ajout d'entités</button>
+  <button data-tab="add_account">Ajout de comptes</button>
+  <button data-tab="journal">Journal</button>
+  <button data-tab="aide">Aide</button>
+</nav>
+<main>
+  <section data-panel="start">
+    <h1>Bienvenue</h1>
+    <p class="lead">Cet outil prépare, vérifie et applique des modifications de métadonnées OneStream depuis votre ordinateur.
+      Rien ne passe par Internet ailleurs que vers votre OneStream, et votre clé reste sur ce poste.</p>
+    <div class="grid">
+      <div class="card"><h3>Essayer sans risque</h3>
+        <p>Le <b>mode démonstration</b> simule un OneStream fictif. Vous pouvez tout essayer : lire les membres, contrôler, faire un dry run, appliquer.</p>
+        <button class="primary" id="startDemo">Utiliser la démonstration</button></div>
+      <div class="card"><h3>Se connecter à OneStream</h3>
+        <p>Renseignez l'adresse, l'application et votre clé, puis cliquez sur « Tester la connexion ». Commencez par un environnement de <b>test</b>.</p>
+        <button id="startReal">Configurer la connexion</button></div>
+      <div class="card"><h3>Comment ça marche</h3>
+        <ol class="small">
+          <li><b>Lire</b> la liste actuelle des membres</li>
+          <li><b>Saisir</b> vos lignes (ou coller depuis Excel)</li>
+          <li><b>Contrôler</b> : l'outil signale les erreurs</li>
+          <li><b>Dry run</b> : OneStream vérifie sans rien modifier</li>
+          <li><b>Appliquer</b>, puis garder le <b>journal</b></li>
+        </ol></div>
+    </div>
+    <div id="relayStatus" class="callout small"></div>
+  </section>
+
+  <section data-panel="connexion">
+    <h1>Connexion à OneStream</h1>
+    <div class="card">
+      <div class="row">
+        <label>Mode
+          <select id="cfgMode"><option value="demo">Démonstration (OneStream fictif)</option><option value="real">OneStream réel</option></select></label>
+        <label>Profil enregistré <select id="profileSelect"></select></label>
+        <button id="profileNew">Nouveau profil</button>
+        <button id="profileDelete">Supprimer ce profil</button>
+      </div>
+    </div>
+    <div id="realConfig">
+      <div class="card">
+        <h3>Environnement</h3>
+        <div class="form">
+          <label>Nom du profil <input id="f_name" placeholder="Test, Recette, Production…"></label>
+          <label>Type <select id="f_isProd"><option value="false">Test / développement</option><option value="true">Production</option></select></label>
+          <label>Adresse OneStream <input id="f_baseUrl" placeholder="https://votre-societe.onestreamcloud.com"><small>L'adresse de votre OneStream, sans « /OneStreamWeb » à la fin.</small></label>
+          <label>Nom de l'application <input id="f_appName" placeholder="GolfStream"><small>Tel qu'affiché dans OneStream lors du choix de l'application.</small></label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Clé d'accès</h3>
+        <div class="form">
+          <label>Type de clé <select id="f_authType">
+            <option value="pat">Personal Access Token (recommandé)</option>
+            <option value="bearer">Jeton OAuth (Bearer)</option>
+            <option value="cookie">Cookie de session (relais local uniquement)</option></select>
+            <small id="authHelp"></small></label>
+          <label>Clé <span class="row" style="gap:6px"><input id="secret" type="password" autocomplete="off" spellcheck="false" style="flex:1"><button id="toggleSecret" type="button">Afficher</button></span>
+            <small>Jamais enregistrée sur le disque. Elle est effacée à la fermeture de l'onglet, sauf si vous cochez la case ci-dessous.</small></label>
+          <label class="check"><input type="checkbox" id="rememberSecret"> Garder la clé jusqu'à la fermeture du navigateur</label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Mode de connexion</h3>
+        <div class="form">
+          <label>Passer par <select id="f_transport">
+            <option value="relay">Le relais local (recommandé)</option>
+            <option value="direct">Un appel direct depuis le navigateur</option></select>
+            <small>Le relais local est lancé en double-cliquant sur « Lancer-Outil.cmd ». L'appel direct ne fonctionne que si votre serveur OneStream l'autorise (CORS).</small></label>
+        </div>
+      </div>
+      <details class="card">
+        <summary>Paramètres avancés (à remplir avec l'administrateur OneStream)</summary>
+        <div class="form">
+          <label>Chemin de l'API <input id="f_apiPath"></label>
+          <label>URL du serveur web <input id="f_webServerUrl" placeholder="(par défaut : adresse + /OneStreamWeb)"></label>
+          <label>Version d'API <input id="f_apiVersion"><small>Si refusée, essayer 7.2.0 puis 5.2.0.</small></label>
+          <label>Séquence Data Management <input id="f_sequenceName"></label>
+          <label>Table de journal <input id="f_logTable"></label>
+          <label>Taille des lots <input id="f_chunkSize" type="number" min="1" max="500"></label>
+          <label>Longueur max. d'une description <input id="f_maxDescriptionLength" type="number" min="1"></label>
+        </div>
+        <h3>Dimensions</h3>
+        <div class="form">
+          <label>UD7 : nom de la dimension <input id="d_UD7_dimName"></label>
+          <label>UD7 : filtre des membres <input id="d_UD7_filter"></label>
+          <label>Entités : nom de la dimension <input id="d_Entity_dimName"></label>
+          <label>Entités : filtre <input id="d_Entity_filter"></label>
+          <label>Comptes : nom de la dimension <input id="d_Account_dimName"></label>
+          <label>Comptes : filtre <input id="d_Account_filter"></label>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" id="saveCfg">Enregistrer le profil</button>
+        <button id="testCfg">Tester la connexion</button>
+        <button id="exportCfg">Exporter la configuration</button>
+        <label class="btn">Importer une configuration <input type="file" id="importCfg" accept=".json" hidden></label>
+        <button id="resetDemo">Réinitialiser la démonstration</button>
+      </div>
+      <ul id="testResult" class="checklist"></ul>
+    </div>
+  </section>
+
+  <section data-panel="rename"></section>
+  <section data-panel="add_entity"></section>
+  <section data-panel="add_account"></section>
+
+  <section data-panel="journal">
+    <h1>Journal des exécutions</h1>
+    <p class="lead">Chaque dry run et chaque application sont enregistrés ici, dans ce navigateur. Avec le relais local, ils sont aussi écrits dans le dossier <code>journaux</code> à côté de l'outil.
+      Pensez à télécharger les journaux importants.</p>
+    <div class="row">
+      <label class="btn">Ouvrir un journal (.jsonl) <input type="file" id="journalImport" accept=".jsonl" multiple hidden></label>
+      <button id="journalExportAll">Tout télécharger (CSV)</button>
+      <button id="journalClear">Vider l'historique du navigateur</button>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Date</th><th>Environnement</th><th>Mode</th><th>Processus</th><th>Motif</th><th>Résultats</th><th></th></tr></thead>
+      <tbody id="journalRuns"></tbody></table></div>
+    <div id="journalDetail"></div>
+  </section>
+
+  <section data-panel="aide">
+    <h1>Aide</h1>
+    <div class="grid">
+      <div class="card"><h3>Mots utilisés</h3>
+        <dl class="small">
+          <dt>Liste actuelle</dt><dd>Les membres tels qu'ils sont aujourd'hui dans OneStream. Elle sert à vérifier vos lignes avant tout envoi.</dd>
+          <dt>Contrôle</dt><dd>Vérification faite par l'outil, sans contacter OneStream : doublons, fautes de frappe, espaces, caractères invisibles…</dd>
+          <dt>Dry run</dt><dd>« Répétition à blanc » : OneStream vérifie chaque ligne et dit ce qu'il ferait, <b>sans rien modifier</b>.</dd>
+          <dt>Appliquer</dt><dd>Modification réelle. Elle n'est possible qu'après un dry run réussi sur exactement les mêmes lignes.</dd>
+          <dt>Conflit</dt><dd>La valeur a été modifiée dans OneStream depuis la lecture de la liste. Relisez la liste, puis recommencez.</dd>
+          <dt>Journal</dt><dd>La trace de chaque exécution : qui, quand, pourquoi, et pour chaque ligne la valeur avant, la valeur après et le résultat.</dd>
+        </dl></div>
+      <div class="card"><h3>En cas de problème</h3>
+        <dl class="small">
+          <dt>« Clé refusée (401) »</dt><dd>La clé est expirée ou mal copiée, ou le type de clé ne correspond pas. Régénérez-la dans OneStream.</dd>
+          <dt>« Accès refusé (403) »</dt><dd>Votre utilisateur n'a pas les droits nécessaires : voir l'administrateur OneStream.</dd>
+          <dt>« Adresse introuvable (404) »</dt><dd>Vérifiez l'adresse OneStream et, dans les paramètres avancés, le chemin et la version d'API.</dd>
+          <dt>« Le navigateur a bloqué l'appel »</dt><dd>Utilisez le relais local : fermez cette page, double-cliquez sur <code>Lancer-Outil.cmd</code>, puis choisissez « relais local ».</dd>
+          <dt>« Pas de réponse OneStream pour cette ligne »</dt><dd>La règle OneStream n'a pas écrit de résultat : consultez le journal d'erreurs OneStream et l'administrateur.</dd>
+        </dl></div>
+    </div>
+    <p class="small muted">Documentation complète : <a href="https://mfaurel.github.io/conso/guide.html" target="_blank" rel="noopener">guide en ligne</a>.</p>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box">
+    <h2 id="modalTitle"></h2>
+    <div id="modalBody"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button id="modalCancel">Annuler</button>
+      <button id="modalOk" class="primary">Confirmer</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script>/* =====================================================================================
+ * OSCore : logique de l'outil OneStream (sans interface).
+ * - lecture / ecriture CSV (Excel francais : ; et Windows-1252 acceptes)
+ * - controles de chaque processus (renommage, ajout d'entites, ajout de comptes)
+ * - plan avant / apres avec empreinte SHA-256
+ * - dialogue avec OneStream : via le relais local, en direct, ou en demonstration
+ * - journal de chaque execution
+ * Ce fichier est teste par tests/core.test.mjs (node --test).
+ * ===================================================================================== */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.OSCore = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  // ------------------------------------------------------------------ parametres par defaut
+  const DEFAULT_CONFIG = {
+    name: "Test",
+    isProd: false,
+    baseUrl: "",
+    appName: "",
+    apiPath: "/OneStreamApi",
+    webServerUrl: "",
+    apiVersion: "7.2.0",
+    authType: "pat", // pat | bearer | cookie
+    transport: "relay", // relay | direct
+    sequenceName: "OS_MetadataSync",
+    logTable: "XFC_MetadataSyncLog",
+    chunkSize: 100,
+    maxDescriptionLength: 500,
+    dims: {
+      UD7: { dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
+      Entity: { dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
+      Account: { dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
+    },
+    consolidationMethods: ["FullConsolidation", "Holding", "Equity", "Proportional", "Custom"],
+    accountTypes: ["Asset", "Liability", "Equity", "Revenue", "Expense", "Flow", "Balance",
+      "BalanceRecurring", "NonFinancial", "DynamicCalc", "Group"],
+  };
+
+  // ------------------------------------------------------------------ CSV
+  const CSV = {
+    decode(buffer) {
+      try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer).replace(/^\uFEFF/, ""); }
+      catch (e) { return new TextDecoder("windows-1252").decode(buffer); }
+    },
+    delimiter(firstLine) {
+      const c = { ";": 0, ",": 0, "\t": 0 };
+      for (const ch of firstLine || "") if (ch in c) c[ch]++;
+      const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+      return best[1] ? best[0] : ";";
+    },
+    /** Retourne { header: [...minuscules], records: [{_line, _extra, col: val}] } */
+    parse(text) {
+      text = String(text || "").replace(/^\uFEFF/, "");
+      const delim = this.delimiter(text.split(/\r?\n/)[0]);
+      const rows = [];
+      let row = [], field = "", q = false, line = 1, rowLine = 1;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+          if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') q = false;
+          else { if (ch === "\n") line++; field += ch; }
+        } else if (ch === '"') q = true;
+        else if (ch === delim) { row.push(field); field = ""; }
+        else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && text[i + 1] === "\n") i++;
+          row.push(field); rows.push({ cells: row, line: rowLine });
+          row = []; field = ""; line++; rowLine = line;
+        } else field += ch;
+      }
+      if (field !== "" || row.length) { row.push(field); rows.push({ cells: row, line: rowLine }); }
+      const nonEmpty = rows.filter((r) => r.cells.some((c) => c.trim() !== ""));
+      if (!nonEmpty.length) return { header: [], records: [], delim };
+      const header = nonEmpty[0].cells.map((h) => h.trim().toLowerCase());
+      const records = nonEmpty.slice(1).map((r) => {
+        const o = { _line: r.line, _extra: r.cells.length > header.length };
+        header.forEach((h, i) => (o[h] = r.cells[i] == null ? "" : r.cells[i]));
+        return o;
+      });
+      return { header, records, delim };
+    },
+    stringify(header, rows, delim = ";") {
+      const esc = (v) => {
+        v = v == null ? "" : String(v);
+        return /[";,\t\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      };
+      return "\uFEFF" + [header, ...rows].map((r) => r.map(esc).join(delim)).join("\r\n") + "\r\n";
+    },
+  };
+
+  // ------------------------------------------------------------------ SHA-256 (pur JS : fonctionne aussi en file://)
+  function sha256(str) {
+    const bytes = new TextEncoder().encode(str);
+    const K = [], H = [];
+    let n = 2, found = 0;
+    const isPrime = (x) => { for (let d = 2; d * d <= x; d++) if (x % d === 0) return false; return true; };
+    while (found < 64) {
+      if (isPrime(n)) {
+        if (found < 8) H[found] = (Math.pow(n, 1 / 2) * 4294967296) | 0;
+        K[found] = (Math.pow(n, 1 / 3) * 4294967296) | 0;
+        found++;
+      }
+      n++;
+    }
+    const l = bytes.length, withPad = ((l + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(withPad);
+    buf.set(bytes); buf[l] = 0x80;
+    const bits = l * 8;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(withPad - 4, bits >>> 0);
+    dv.setUint32(withPad - 8, Math.floor(bits / 4294967296));
+    const W = new Int32Array(64);
+    const rotr = (x, r) => (x >>> r) | (x << (32 - r));
+    for (let off = 0; off < withPad; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getInt32(off + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+
+  function b64urlEncode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlDecode(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  // ------------------------------------------------------------------ controles unitaires
+  const fold = (s) => String(s || "").trim().toLocaleLowerCase("fr");
+  const NEW_NAME_RE = /^[A-Za-z0-9_.\-]{1,100}$/;
+  const CURRENCY_RE = /^[A-Z]{3}$/;
+  const TRUE_V = ["true", "vrai", "oui", "yes", "1", "o", "y"];
+  const FALSE_V = ["false", "faux", "non", "no", "0", "n", ""];
+
+  function checkText(v, label, opts) {
+    const o = Object.assign({ required: true, max: 500 }, opts);
+    const out = [];
+    v = v == null ? "" : String(v);
+    if (v === "") { if (o.required) out.push(["error", `${label} vide.`]); return out; }
+    if (v !== v.trim()) out.push(["error", `${label} : espace en début ou en fin (rien n'est corrigé automatiquement).`]);
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(v)) out.push(["error", `${label} : caractère invisible (retour à la ligne, tabulation…).`]);
+    if (v.includes("  ")) out.push(["warning", `${label} : double espace.`]);
+    if (v.length > o.max) out.push(["error", `${label} : ${v.length} caractères (maximum ${o.max}).`]);
+    if (v.normalize("NFC") !== v) out.push(["warning", `${label} : accents mal encodés (copier-coller depuis un PDF ?).`]);
+    return out;
+  }
+  function parseBool(v) {
+    v = String(v || "").trim().toLowerCase();
+    if (TRUE_V.includes(v)) return true;
+    if (FALSE_V.includes(v)) return false;
+    return null;
+  }
+  function parsePct(v) {
+    v = String(v || "").trim().replace(",", ".").replace(/%$/, "").trim();
+    if (v === "") return 100;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // ------------------------------------------------------------------ processus
+  // Chaque processus decrit ses colonnes (= modele CSV) et sa fonction de controle.
+  const PROCESSES = {
+    rename: {
+      id: "rename",
+      label: "Renommage de descriptions",
+      dimKey: "UD7",
+      op: "UpdateDescription",
+      columns: [
+        { key: "member", label: "Membre", required: true, width: "18%" },
+        { key: "new_description", label: "Nouvelle description", required: true },
+        { key: "comment", label: "Commentaire", width: "14%" },
+      ],
+      validate: validateRename,
+      template: [["UD7_CAPEX", "Investissements (CAPEX)", "Harmonisation des libellés"]],
+    },
+    add_entity: {
+      id: "add_entity",
+      label: "Ajout d'entités",
+      dimKey: "Entity",
+      op: "AddMember",
+      columns: [
+        { key: "name", label: "Code entité", required: true },
+        { key: "description", label: "Description", required: true },
+        { key: "parent", label: "Parent", required: true },
+        { key: "currency", label: "Devise", required: true, width: "70px", placeholder: "EUR" },
+        { key: "ownership_pct", label: "% détention", width: "80px", placeholder: "100" },
+        { key: "consolidation_pct", label: "% conso", width: "80px", placeholder: "100" },
+        { key: "method", label: "Méthode", placeholder: "FullConsolidation" },
+        { key: "is_ic", label: "IC (oui/non)", width: "80px", placeholder: "oui" },
+        { key: "comment", label: "Commentaire" },
+      ],
+      validate: (rows, snap, cfg) => validateNewMembers(rows, snap, cfg, entityChecks),
+      template: [["FR_NEWCO", "NewCo SAS", "FR_HOLDING", "EUR", "100", "100", "FullConsolidation", "oui", "Création filiale"]],
+    },
+    add_account: {
+      id: "add_account",
+      label: "Ajout de comptes",
+      dimKey: "Account",
+      op: "AddMember",
+      columns: [
+        { key: "name", label: "Code compte", required: true },
+        { key: "description", label: "Description", required: true },
+        { key: "parent", label: "Parent", required: true },
+        { key: "account_type", label: "Type", required: true, placeholder: "Expense" },
+        { key: "is_ic", label: "IC (oui/non)", width: "80px", placeholder: "non" },
+        { key: "comment", label: "Commentaire" },
+      ],
+      validate: (rows, snap, cfg) => validateNewMembers(rows, snap, cfg, accountChecks),
+      template: [["6015000", "Achats de prestations intragroupe", "60_ACHATS", "Expense", "oui", "Nouveau compte IC"]],
+    },
+  };
+
+  /** rows : [{...colonnes}] ; numero de ligne CSV = index + 2 (ligne 1 = en-tete) */
+  function validateRename(rows, snapshot, cfg) {
+    const max = cfg.maxDescriptionLength;
+    const seen = new Map(), newOwner = new Map();
+    return rows.map((r, i) => {
+      const line = i + 2, member = r.member || "", after = r.new_description || "";
+      const issues = [...checkText(member, "Membre", { max: 100 }), ...checkText(after, "Nouvelle description", { max })];
+      const k = fold(member);
+      if (k && seen.has(k)) issues.push(["error", `Membre déjà présent ligne ${seen.get(k)}.`]);
+      else if (k) seen.set(k, line);
+      let before = null, canonical = member;
+      if (snapshot && k) {
+        const s = snapshot.get(k);
+        if (!s) issues.push(["error", "Membre introuvable dans la liste actuelle (faute de frappe ? liste à relire ?)."]);
+        else {
+          before = s.description; canonical = s.name;
+          if (s.name !== member) issues.push(["warning", `Majuscules/minuscules différentes du nom OneStream : ${s.name}.`]);
+        }
+      }
+      const nk = fold(after);
+      if (nk) {
+        if (newOwner.has(nk) && newOwner.get(nk) !== k) issues.push(["warning", `Même nouvelle description qu'une autre ligne.`]);
+        if (!newOwner.has(nk)) newOwner.set(nk, k);
+        if (snapshot) {
+          const clash = [];
+          for (const [sk, s] of snapshot) if (sk !== k && fold(s.description) === nk) clash.push(s.name);
+          if (clash.length) issues.push(["warning", `Description déjà portée par : ${clash.slice(0, 5).join(", ")}.`]);
+        }
+      }
+      const hasErr = issues.some((x) => x[0] === "error");
+      const status = hasErr ? "error" : before !== null && before === after ? "unchanged" : "would_update";
+      return { line, op: "UpdateDescription", member: canonical, field: "Description", before, after,
+        parent: null, props: null, comment: r.comment || "", status, issues };
+    });
+  }
+
+  function entityChecks(r, cfg) {
+    const out = [];
+    const currency = String(r.currency || "").trim().toUpperCase();
+    if (!CURRENCY_RE.test(currency)) out.push(["error", "Devise : 3 lettres ISO attendues (EUR, USD…)."]);
+    const own = parsePct(r.ownership_pct), cons = parsePct(r.consolidation_pct);
+    [["% détention", own], ["% consolidation", cons]].forEach(([label, v]) => {
+      if (v === null || v < 0 || v > 100) out.push(["error", `${label} : nombre entre 0 et 100 attendu.`]);
+      else if (v !== 100) out.push(["warning", `${label} = ${v} : hors périmètre « détenu à 100 % », vérifier les minoritaires.`]);
+    });
+    const method = String(r.method || "").trim() || "FullConsolidation";
+    if (!cfg.consolidationMethods.includes(method)) out.push(["error", `Méthode inconnue : ${method}.`]);
+    const ic = parseBool(r.is_ic);
+    if (ic === null) out.push(["error", "IC : oui ou non attendu."]);
+    return { props: { Currency: currency, OwnershipPct: own, ConsolidationPct: cons, Method: method, IsIC: !!ic }, issues: out };
+  }
+  function accountChecks(r, cfg) {
+    const out = [];
+    const t = String(r.account_type || "").trim();
+    if (!cfg.accountTypes.includes(t)) out.push(["error", `Type de compte inconnu « ${t} ». Attendus : ${cfg.accountTypes.join(", ")}.`]);
+    const ic = parseBool(r.is_ic);
+    if (ic === null) out.push(["error", "IC : oui ou non attendu."]);
+    return { props: { AccountType: t, IsIC: !!ic }, issues: out };
+  }
+
+  function validateNewMembers(rows, snapshot, cfg, extra) {
+    const created = new Map();
+    return rows.map((r, i) => {
+      const line = i + 2, name = r.name || "", parent = r.parent || "";
+      const issues = [...checkText(name, "Code", { max: 100 }), ...checkText(r.description || "", "Description", { max: cfg.maxDescriptionLength }),
+        ...checkText(parent, "Parent", { max: 100 })];
+      if (name && !NEW_NAME_RE.test(name)) issues.push(["error", "Code : lettres sans accent, chiffres, _ . - uniquement (100 max)."]);
+      const k = fold(name), pk = fold(parent);
+      if (k && created.has(k)) issues.push(["error", `Code déjà créé ligne ${created.get(k)}.`]);
+      if (snapshot && k && snapshot.has(k)) issues.push(["error", "Ce membre existe déjà dans OneStream."]);
+      if (snapshot && pk && !snapshot.has(pk) && !created.has(pk)) issues.push(["error", "Parent introuvable (ni dans OneStream, ni créé plus haut dans la liste)."]);
+      const ex = extra(r, cfg);
+      issues.push(...ex.issues);
+      if (k && !created.has(k)) created.set(k, line);
+      const hasErr = issues.some((x) => x[0] === "error");
+      return { line, op: "AddMember", member: name, field: "Membre", before: null, after: r.description || "",
+        parent, props: ex.props, comment: r.comment || "", status: hasErr ? "error" : "would_create", issues };
+    });
+  }
+
+  /** Construit le plan d'un processus. snapshot : Map(fold(nom) -> {name, description, parent}) ou null */
+  function buildPlan(processId, rows, snapshot, cfg) {
+    const proc = PROCESSES[processId];
+    const dim = cfg.dims[proc.dimKey];
+    const items = proc.validate(rows, snapshot, cfg);
+    const general = [];
+    if (!rows.length) general.push(["error", "Aucune ligne."]);
+    if (!snapshot) general.push(["warning", "Liste actuelle non chargée : existence et valeurs actuelles seront vérifiées seulement au dry run OneStream."]);
+    const summary = {};
+    items.forEach((it) => (summary[it.status] = (summary[it.status] || 0) + 1));
+    const all = items.flatMap((it) => it.issues).concat(general);
+    const plan = {
+      schema: "osoutil.plan/1", createdAt: new Date().toISOString(), process: processId,
+      dimType: dim.dimType, dimName: dim.dimName, snapshotUsed: !!snapshot,
+      items, general, summary,
+      errors: all.filter((x) => x[0] === "error").length,
+      warnings: all.filter((x) => x[0] === "warning").length,
+    };
+    plan.hash = planHash(plan);
+    return plan;
+  }
+  function planHash(plan) {
+    const core = { process: plan.process, dimType: plan.dimType, dimName: plan.dimName,
+      items: plan.items.map((it) => [it.line, it.op, it.member, it.before, it.after, it.parent, it.props, it.status]) };
+    return sha256(JSON.stringify(core));
+  }
+  const ACTIONABLE = ["would_update", "would_create"];
+  const FINAL_OK = ["would_update", "would_create", "updated", "created", "unchanged"];
+
+  function snapshotFromRows(rows) {
+    const m = new Map();
+    rows.forEach((r) => {
+      const name = String(r.name || r.member || r.membername || "").trim();
+      if (name) m.set(fold(name), { name, description: r.description ?? r.beforevalue ?? "", parent: r.parent ?? r.aftervalue ?? "" });
+    });
+    return m;
+  }
+
+  // ------------------------------------------------------------------ client OneStream
+  class OneStreamError extends Error {}
+
+  function explainHttp(status, text) {
+    if (status === 401) return "Clé refusée (401) : jeton expiré, mal copié, ou mauvais type d'authentification.";
+    if (status === 403) return "Accès refusé (403) : l'utilisateur n'a pas les droits nécessaires dans OneStream.";
+    if (status === 404) return "Adresse introuvable (404) : vérifier l'URL, le chemin API et la version d'API.";
+    if (status === 400 && /api-version/i.test(text || "")) return "Version d'API refusée : essayer 7.2.0 puis 5.2.0.";
+    return `Erreur HTTP ${status} : ${String(text || "").slice(0, 300)}`;
+  }
+
+  /**
+   * transportFn(request) -> Promise<{status, text}> ; request = {url, method, headers, body}
+   * Le secret n'est jamais journalise.
+   */
+  function makeClient(cfg, secret, transportFn) {
+    const base = cfg.baseUrl.replace(/\/+$/, "");
+    const webServerUrl = cfg.webServerUrl || base + "/OneStreamWeb";
+    function headers() {
+      const h = { "Content-Type": "application/json", Accept: "application/json" };
+      if (cfg.authType === "cookie") h["Cookie"] = secret;
+      else h["Authorization"] = "Bearer " + secret;
+      return h;
+    }
+    async function post(endpoint, body) {
+      const url = `${base}${cfg.apiPath}/api/${endpoint}?api-version=${encodeURIComponent(cfg.apiVersion)}`;
+      const res = await transportFn({ url, method: "POST", headers: headers(), body: JSON.stringify(body) });
+      if (res.status >= 400 || res.status === 0) throw new OneStreamError(res.status === 0 ? res.text : explainHttp(res.status, res.text));
+      try { return JSON.parse(res.text); } catch (e) { return res.text; }
+    }
+    const baseBody = () => ({ BaseWebServerUrl: webServerUrl, ApplicationName: cfg.appName });
+    return {
+      async executeSequence(subst) {
+        const pairs = Object.entries(subst).map(([k, v]) => {
+          const s = String(v ?? "");
+          if (/[,=]/.test(s)) throw new OneStreamError(`Valeur interdite pour ${k}`);
+          return `${k}=${s}`;
+        }).join(", ");
+        return post("DataManagement/ExecuteSequence", Object.assign(baseBody(),
+          { SequenceName: cfg.sequenceName, CustomSubstVarsAsCommaSeparatedPairs: pairs }));
+      },
+      async sqlQuery(sql) {
+        const data = await post("DataProvider/GetAdoDataSetForSqlCommand", Object.assign(baseBody(),
+          { SqlQuery: sql, DbLocation: "Application", CustomSubstVarsAsCommaSeparatedPairs: "" }));
+        if (Array.isArray(data)) return data;
+        if (data && typeof data === "object") for (const v of Object.values(data)) if (Array.isArray(v)) return v;
+        return [];
+      },
+    };
+  }
+
+  function newRunId(prefix) {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    const rnd = Math.random().toString(36).slice(2, 6);
+    return `${prefix}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${rnd}`;
+  }
+
+  async function readLog(client, cfg, runId, mode) {
+    const sql = `SELECT RunId, Mode, LineNo, MemberName, BeforeValue, AfterValue, Status, Message, UserName, LoggedAt ` +
+      `FROM ${cfg.logTable} WHERE RunId = '${runId}' AND Mode = '${mode}' ORDER BY LogId`;
+    return client.sqlQuery(sql);
+  }
+
+  /** Test de bout en bout : la regle repond "pong" dans la table de journal. */
+  async function ping(client, cfg) {
+    const runId = newRunId("ping");
+    await client.executeSequence({ RunId: runId, Mode: "Ping", ChangeType: "ping", DimType: "UD7", DimName: cfg.dims.UD7.dimName, Chunk: 0, Payload: "" });
+    const rows = await readLog(client, cfg, runId, "Ping");
+    return { ok: rows.length > 0, rows, runId };
+  }
+
+  async function extract(client, cfg, dimKey) {
+    const dim = cfg.dims[dimKey];
+    const runId = newRunId("extract");
+    await client.executeSequence({ RunId: runId, Mode: "Extract", ChangeType: "extract", DimType: dim.dimType,
+      DimName: dim.dimName, Chunk: 0, MemberFilter: dim.filter, Payload: "" });
+    const rows = await readLog(client, cfg, runId, "Extract");
+    return rows.map((r) => ({ name: r.MemberName, description: r.BeforeValue ?? "", parent: r.AfterValue ?? "" }));
+  }
+
+  /** mode : "dry-run" | "apply". meta : {actor, reason, envName, onProgress} */
+  async function runPlan(plan, client, cfg, mode, meta) {
+    if (planHash(plan) !== plan.hash) throw new OneStreamError("Le plan a changé depuis son calcul : relancer le contrôle.");
+    if (plan.errors) throw new OneStreamError(`Le plan contient ${plan.errors} erreur(s) : corriger avant toute exécution.`);
+    const osMode = mode === "apply" ? "Apply" : "DryRun";
+    const runId = newRunId(mode === "apply" ? "apply" : "dry");
+    const actionable = plan.items.filter((it) => ACTIONABLE.includes(it.status));
+    const size = cfg.chunkSize || 100;
+    for (let i = 0, c = 0; i < actionable.length; i += size, c++) {
+      const chunk = actionable.slice(i, i + size).map((it) => ({ Line: it.line, Op: it.op, Member: it.member,
+        Before: it.before, After: it.after, Parent: it.parent, Props: it.props }));
+      if (meta.onProgress) meta.onProgress(`Envoi du lot ${c + 1} / ${Math.ceil(actionable.length / size)}…`);
+      await client.executeSequence({ RunId: runId, Mode: osMode, ChangeType: plan.process, DimType: plan.dimType,
+        DimName: plan.dimName, Chunk: c, Payload: b64urlEncode(JSON.stringify(chunk)) });
+    }
+    if (meta.onProgress) meta.onProgress("Lecture des résultats dans OneStream…");
+    const remote = new Map();
+    if (actionable.length) (await readLog(client, cfg, runId, osMode)).forEach((r) => remote.set(Number(r.LineNo), r));
+    const ts = new Date().toISOString();
+    const entries = plan.items.map((it) => {
+      const e = { run_id: runId, ts, mode, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
+        process: plan.process, dimension: plan.dimName, line: it.line, member: it.member, field: it.field,
+        before_planned: it.before, after: it.after, plan_hash: plan.hash };
+      if (ACTIONABLE.includes(it.status)) {
+        const r = remote.get(it.line);
+        if (!r) return Object.assign(e, { status: "missing_result", message: "Pas de réponse OneStream pour cette ligne.", before_onestream: null, onestream_user: null });
+        return Object.assign(e, { status: r.Status, message: r.Message || "", before_onestream: r.BeforeValue ?? null, onestream_user: r.UserName || null });
+      }
+      if (it.status === "unchanged") return Object.assign(e, { status: "unchanged", message: "Valeur identique : rien à faire.", before_onestream: null, onestream_user: null });
+      return Object.assign(e, { status: "error", message: it.issues.map((x) => x[1]).join(" "), before_onestream: null, onestream_user: null });
+    });
+    const counts = {};
+    entries.forEach((e) => (counts[e.status] = (counts[e.status] || 0) + 1));
+    const failed = entries.filter((e) => !FINAL_OK.includes(e.status)).length;
+    return { runId, mode, ts, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
+      process: plan.process, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries };
+  }
+
+  function entriesToCsv(entries) {
+    const cols = ["run_id", "ts", "mode", "env", "actor", "reason", "process", "dimension", "line", "member", "field",
+      "before_planned", "before_onestream", "after", "status", "message", "onestream_user", "plan_hash"];
+    return CSV.stringify(cols, entries.map((e) => cols.map((c) => e[c])));
+  }
+
+  // ------------------------------------------------------------------ OneStream de demonstration
+  /** Simule la regle OS_MetadataSync et la table de journal, a partir d'un etat en memoire. */
+  function createDemoBackend(state) {
+    state = state || demoInitialState();
+    const log = [];
+    function handle(req) {
+      const body = JSON.parse(req.body || "{}");
+      if (req.url.includes("ExecuteSequence")) {
+        const vars = {};
+        String(body.CustomSubstVarsAsCommaSeparatedPairs || "").split(", ").forEach((p) => {
+          const i = p.indexOf("="); if (i > 0) vars[p.slice(0, i)] = p.slice(i + 1);
+        });
+        const dim = state.dims[vars.DimType];
+        const add = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: vars.RunId, Mode: vars.Mode, UserName: "demo_user", LoggedAt: new Date().toISOString() }, o));
+        if (vars.Mode === "Ping") { add({ LineNo: 0, MemberName: "", Status: "pong", Message: "Démonstration : règle joignable." }); return ok({ Success: true }); }
+        if (!dim) return { status: 500, text: `Type de dimension inconnu : ${vars.DimType}` };
+        if (vars.Mode === "Extract") {
+          Object.values(dim).forEach((m) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: m.parent, Status: "snapshot" }));
+          return ok({ Success: true });
+        }
+        const items = JSON.parse(b64urlDecode(vars.Payload || ""));
+        items.forEach((it) => {
+          const k = fold(it.Member), cur = dim[k];
+          const base = { LineNo: it.Line, MemberName: it.Member, AfterValue: it.After };
+          if (it.Op === "UpdateDescription") {
+            if (!cur) return add(Object.assign(base, { Status: "not_found", Message: "Membre introuvable." }));
+            if (cur.description === it.After) return add(Object.assign(base, { BeforeValue: cur.description, Status: "unchanged", Message: "Déjà à jour." }));
+            if (it.Before != null && cur.description !== it.Before)
+              return add(Object.assign(base, { BeforeValue: cur.description, Status: "conflict", Message: "Valeur modifiée dans OneStream depuis la lecture de la liste." }));
+            if (vars.Mode === "DryRun") return add(Object.assign(base, { BeforeValue: cur.description, Status: "would_update", Message: "Dry run : rien n'est sauvegardé." }));
+            const old = cur.description; cur.description = it.After;
+            return add(Object.assign(base, { BeforeValue: old, Status: "updated", Message: "Description mise à jour et relue." }));
+          }
+          if (it.Op === "AddMember") {
+            if (cur) return add(Object.assign(base, { Status: "exists", Message: "Le membre existe déjà." }));
+            const parentOk = !!dim[fold(it.Parent)];
+            if (vars.Mode === "DryRun") return add(Object.assign(base, { Status: "would_create", Message: parentOk ? `Création possible sous ${it.Parent}.` : `Parent ${it.Parent} absent (OK s'il est créé plus haut).` }));
+            if (!parentOk) return add(Object.assign(base, { Status: "error", Message: "Parent introuvable." }));
+            dim[k] = { name: it.Member, description: it.After, parent: it.Parent };
+            return add(Object.assign(base, { Status: "created", Message: `Membre créé sous ${it.Parent}.` }));
+          }
+          add(Object.assign(base, { Status: "error", Message: "Opération inconnue." }));
+        });
+        return ok({ Success: true });
+      }
+      if (req.url.includes("GetAdoDataSetForSqlCommand")) {
+        const m = /RunId = '([^']+)' AND Mode = '([^']+)'/.exec(body.SqlQuery || "");
+        return ok({ Table: m ? log.filter((r) => r.RunId === m[1] && r.Mode === m[2]) : [] });
+      }
+      return { status: 404, text: "not found" };
+    }
+    function ok(o) { return { status: 200, text: JSON.stringify(o) }; }
+    return {
+      state,
+      transport: (req) => new Promise((res) => setTimeout(() => res(handle(req)), 250)),
+    };
+  }
+
+  function demoInitialState() {
+    const mk = (list) => {
+      const d = {};
+      list.forEach(([name, description, parent]) => (d[fold(name)] = { name, description, parent }));
+      return d;
+    };
+    return {
+      dims: {
+        UD7: mk([
+          ["Root", "Racine UD7", ""], ["UD7_CAPEX", "Capex", "Root"], ["UD7_OPEX", "Opex", "Root"],
+          ["UD7_RESTR", "Restructuration", "Root"], ["UD7_ACQ", "Acquisitions", "Root"],
+          ["UD7_CESS", "Cessions", "Root"], ["UD7_NONE", "Aucun", "Root"],
+        ]),
+        Entity: mk([
+          ["Root", "Racine entités", ""], ["GROUPE", "Groupe consolidé", "Root"], ["FR_HOLDING", "Holding SA", "GROUPE"],
+          ["FR_SUB1", "Filiale 1 SAS", "FR_HOLDING"], ["DE_SUB2", "Tochter GmbH", "FR_HOLDING"],
+        ]),
+        Account: mk([
+          ["Root", "Racine comptes", ""], ["60_ACHATS", "Achats", "Root"], ["6011000", "Achats de marchandises", "60_ACHATS"],
+          ["70_VENTES", "Ventes", "Root"], ["7061000", "Prestations de services", "70_VENTES"],
+        ]),
+      },
+    };
+  }
+
+  return { DEFAULT_CONFIG, CSV, sha256, b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash,
+    snapshotFromRows, makeClient, OneStreamError, ping, extract, runPlan, entriesToCsv, createDemoBackend,
+    demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId };
+});
+</script>
+<script>/* Interface de l'outil OneStream. Toute la logique metier est dans core.js (OSCore). */
+(function () {
+  "use strict";
+  const C = window.OSCore;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast("Stockage du navigateur plein : téléchargez puis videz le journal."); } },
+  };
+  const K = { profiles: "osoutil.profiles", current: "osoutil.currentProfile", mode: "osoutil.mode", demo: "osoutil.demoState",
+    history: "osoutil.history", draft: (p) => "osoutil.draft." + p };
+
+  // ------------------------------------------------------------------ relais local
+  const relayKey = (document.querySelector('meta[name="relay-key"]') || {}).content || "";
+  const relayAvailable = location.protocol.startsWith("http") && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && relayKey && !relayKey.startsWith("__");
+  const isPublicDemo = /github\.io$/.test(location.hostname);
+  const relayUser = (document.querySelector('meta[name="relay-user"]') || {}).content || "";
+  let actor = LS.get("osoutil.actor", "") || (relayUser.startsWith("__") ? "" : relayUser);
+
+  // ------------------------------------------------------------------ etat
+  let profiles = LS.get(K.profiles, []);
+  let currentProfile = LS.get(K.current, null);
+  let mode = isPublicDemo ? "demo" : LS.get(K.mode, "demo");
+  let secret = sessionStorage.getItem("osoutil.secret") || "";
+  let demo = C.createDemoBackend(LS.get(K.demo, null) || undefined);
+  let history = LS.get(K.history, []);
+  const proc = {}; // par processus : {rows, snapshot, snapshotInfo, plan, lastDry, lastRun, busy}
+
+  function cfg() {
+    if (mode === "demo") return Object.assign(structuredClone(C.DEFAULT_CONFIG), { name: "Démonstration", baseUrl: "https://demo.invalid", appName: "Demo" });
+    const p = profiles.find((x) => x.name === currentProfile);
+    return Object.assign(structuredClone(C.DEFAULT_CONFIG), p || {});
+  }
+  function saveDemo() { LS.set(K.demo, demo.state); }
+
+  // ------------------------------------------------------------------ transport
+  async function transport(req) {
+    if (mode === "demo") { const r = await demo.transport(req); saveDemo(); return r; }
+    const c = cfg();
+    if (c.transport === "relay") {
+      if (!relayAvailable) return { status: 0, text: "Relais local non détecté : fermez cette page et double-cliquez sur « Lancer-Outil.cmd »." };
+      try {
+        const res = await fetch("/__proxy", { method: "POST", headers: { "Content-Type": "application/json", "X-Relay-Key": relayKey }, body: JSON.stringify(req) });
+        const data = await res.json();
+        return { status: data.status, text: data.text };
+      } catch (e) { return { status: 0, text: "Le relais local ne répond plus : la fenêtre noire a-t-elle été fermée ?" }; }
+    }
+    if (req.headers.Cookie) return { status: 0, text: "Un navigateur ne peut pas envoyer de cookie en appel direct : utilisez le relais local." };
+    try {
+      const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body, mode: "cors" });
+      return { status: res.status, text: await res.text() };
+    } catch (e) {
+      return { status: 0, text: "Le navigateur a bloqué l'appel direct (CORS ou réseau). Utilisez le relais local." };
+    }
+  }
+  function client() {
+    const c = cfg();
+    if (mode !== "demo" && !secret) throw new C.OneStreamError("Clé d'accès manquante : onglet Connexion.");
+    if (mode !== "demo" && (!c.baseUrl || !c.appName)) throw new C.OneStreamError("Adresse ou application manquante : onglet Connexion.");
+    return C.makeClient(c, mode === "demo" ? "demo" : secret, transport);
+  }
+
+  async function writeLocalFile(name, content, header) {
+    if (mode === "demo" || !relayAvailable) return false;
+    try {
+      const res = await fetch("/__log", { method: "POST", headers: { "Content-Type": "application/json", "X-Relay-Key": relayKey },
+        body: JSON.stringify({ name, content, header: header || null }) });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  // ------------------------------------------------------------------ utilitaires UI
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 5000);
+  }
+  function download(name, content, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type: type || "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  function modal(title, bodyHtml, { okLabel = "Confirmer", danger = false, check } = {}) {
+    return new Promise((resolve) => {
+      $("modalTitle").textContent = title;
+      $("modalBody").innerHTML = bodyHtml;
+      const ok = $("modalOk");
+      ok.textContent = okLabel; ok.className = danger ? "danger" : "primary";
+      const refresh = () => (ok.disabled = check ? !check() : false);
+      $("modalBody").oninput = refresh; refresh();
+      $("modal").hidden = false;
+      const close = (v) => { $("modal").hidden = true; ok.onclick = $("modalCancel").onclick = null; resolve(v); };
+      ok.onclick = () => close(true);
+      $("modalCancel").onclick = () => close(false);
+    });
+  }
+  async function readFileText(file) { return C.CSV.decode(await file.arrayBuffer()); }
+  const STATUS = {
+    would_update: ["ok", "à modifier"], would_create: ["ok", "à créer"], updated: ["ok", "modifié"], created: ["ok", "créé"],
+    unchanged: ["info", "inchangé"], error: ["err", "erreur"], conflict: ["warn", "conflit"], not_found: ["err", "introuvable"],
+    exists: ["err", "existe déjà"], missing_result: ["warn", "sans réponse"],
+  };
+  const pill = (s) => { const [c, l] = STATUS[s] || ["err", s]; return `<span class="pill ${c}">${esc(l)}</span>`; };
+
+  // ------------------------------------------------------------------ onglets et bandeau
+  function showTab(name) {
+    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll("section[data-panel]").forEach((s) => s.classList.toggle("active", s.dataset.panel === name));
+    if (C.PROCESSES[name]) renderProcess(name);
+    if (name === "journal") renderJournal();
+    if (name === "connexion") fillConfigForm();
+    location.hash = name;
+  }
+  $("tabs").addEventListener("click", (e) => e.target.dataset.tab && showTab(e.target.dataset.tab));
+
+  function renderHeader() {
+    const c = cfg();
+    $("modeBadge").className = "badge " + (mode === "demo" ? "demo" : "");
+    $("modeBadge").textContent = mode === "demo" ? "DÉMONSTRATION" : "OneStream réel";
+    $("envBadge").className = "badge " + (mode === "demo" ? "" : c.isProd ? "prod" : "test");
+    $("envBadge").textContent = mode === "demo" ? "aucune donnée réelle" : (c.name || "profil ?") + (c.isProd ? " · PRODUCTION" : " · test");
+    $("prodBanner").hidden = !(mode === "real" && c.isProd);
+    const rs = $("relayStatus");
+    if (isPublicDemo) { rs.className = "callout warn small"; rs.innerHTML = "Version de présentation en ligne : seul le <b>mode démonstration</b> est utilisable ici. Pour travailler sur votre OneStream, téléchargez l'outil et lancez-le sur votre poste."; }
+    else if (relayAvailable) { rs.className = "callout ok small"; rs.textContent = "Relais local actif : les appels à OneStream passent par lui, et les journaux sont écrits dans le dossier « journaux »."; }
+    else { rs.className = "callout small"; rs.innerHTML = "Page ouverte directement, sans relais local. Pour OneStream réel, double-cliquez plutôt sur <code>Lancer-Outil.cmd</code>."; }
+  }
+
+  // ------------------------------------------------------------------ connexion
+  const FIELDS = ["name", "baseUrl", "appName", "apiPath", "webServerUrl", "apiVersion", "sequenceName", "logTable", "chunkSize", "maxDescriptionLength", "authType", "transport"];
+  const AUTH_HELP = {
+    pat: "Créé dans OneStream (menu de votre profil › Personal Access Tokens), ou fourni par l'administrateur. Commence souvent par « os_ ».",
+    bearer: "Jeton OAuth obtenu auprès du fournisseur d'identité (Entra ID…). Il expire en général au bout d'une heure.",
+    cookie: "Valeur d'en-tête Cookie d'une session OneStream. Non garanti : l'API REST attend normalement un jeton. À n'utiliser que sur avis de l'administrateur.",
+  };
+  function fillConfigForm() {
+    $("cfgMode").value = mode;
+    $("realConfig").hidden = mode === "demo";
+    $("cfgMode").disabled = isPublicDemo;
+    $("profileSelect").innerHTML = profiles.length ? profiles.map((p) => `<option ${p.name === currentProfile ? "selected" : ""}>${esc(p.name)}</option>`).join("") : "<option value=''>(aucun)</option>";
+    const c = cfg();
+    FIELDS.forEach((f) => { const el = $("f_" + f); if (el) el.value = mode === "demo" && f === "name" ? "" : c[f] ?? ""; });
+    $("f_isProd").value = String(!!c.isProd);
+    ["UD7", "Entity", "Account"].forEach((d) => { $(`d_${d}_dimName`).value = c.dims[d].dimName; $(`d_${d}_filter`).value = c.dims[d].filter; });
+    $("secret").value = secret;
+    $("rememberSecret").checked = !!sessionStorage.getItem("osoutil.secret");
+    $("authHelp").textContent = AUTH_HELP[$("f_authType").value];
+  }
+  function readConfigForm() {
+    const c = structuredClone(C.DEFAULT_CONFIG);
+    FIELDS.forEach((f) => { const v = $("f_" + f).value.trim(); if (v !== "") c[f] = ["chunkSize", "maxDescriptionLength"].includes(f) ? Number(v) : v; });
+    c.baseUrl = c.baseUrl.replace(/\/+$/, "").replace(/\/OneStreamWeb$/i, "");
+    c.isProd = $("f_isProd").value === "true";
+    ["UD7", "Entity", "Account"].forEach((d) => { c.dims[d].dimName = $(`d_${d}_dimName`).value.trim(); c.dims[d].filter = $(`d_${d}_filter`).value.trim(); });
+    return c;
+  }
+  $("f_authType").onchange = () => ($("authHelp").textContent = AUTH_HELP[$("f_authType").value]);
+  $("cfgMode").onchange = () => { mode = $("cfgMode").value; LS.set(K.mode, mode); resetProcessState(); fillConfigForm(); renderHeader(); };
+  $("profileSelect").onchange = () => { currentProfile = $("profileSelect").value; LS.set(K.current, currentProfile); resetProcessState(); fillConfigForm(); renderHeader(); };
+  $("profileNew").onclick = () => { currentProfile = null; mode = "real"; LS.set(K.mode, mode); fillConfigForm(); $("f_name").value = ""; $("f_name").focus(); renderHeader(); };
+  $("profileDelete").onclick = async () => {
+    if (!currentProfile) return;
+    if (!(await modal("Supprimer le profil", `<p>Supprimer le profil <b>${esc(currentProfile)}</b> ? (La clé n'est jamais enregistrée.)</p>`))) return;
+    profiles = profiles.filter((p) => p.name !== currentProfile); LS.set(K.profiles, profiles);
+    currentProfile = profiles[0]?.name || null; LS.set(K.current, currentProfile); fillConfigForm(); renderHeader();
+  };
+  $("toggleSecret").onclick = () => { const s = $("secret"); s.type = s.type === "password" ? "text" : "password"; $("toggleSecret").textContent = s.type === "password" ? "Afficher" : "Masquer"; };
+  $("secret").oninput = () => { secret = $("secret").value.trim(); if ($("rememberSecret").checked) sessionStorage.setItem("osoutil.secret", secret); };
+  $("rememberSecret").onchange = () => { if ($("rememberSecret").checked) sessionStorage.setItem("osoutil.secret", secret); else sessionStorage.removeItem("osoutil.secret"); };
+
+  $("saveCfg").onclick = () => {
+    if (mode === "demo") { toast("Mode démonstration : rien à enregistrer."); return; }
+    const c = readConfigForm();
+    if (!c.name) { toast("Donnez un nom au profil."); return; }
+    profiles = profiles.filter((p) => p.name !== c.name && p.name !== currentProfile).concat([c]);
+    currentProfile = c.name; LS.set(K.profiles, profiles); LS.set(K.current, currentProfile);
+    fillConfigForm(); renderHeader(); toast("Profil enregistré (sans la clé).");
+  };
+  $("exportCfg").onclick = () => download(`config-${(cfg().name || "onestream").replace(/[^\w-]+/g, "_")}.json`, JSON.stringify(cfg(), null, 2), "application/json");
+  $("importCfg").onchange = async (e) => {
+    try {
+      const c = Object.assign(structuredClone(C.DEFAULT_CONFIG), JSON.parse(await e.target.files[0].text()));
+      delete c.secret;
+      profiles = profiles.filter((p) => p.name !== c.name).concat([c]); currentProfile = c.name; mode = "real";
+      LS.set(K.profiles, profiles); LS.set(K.current, currentProfile); LS.set(K.mode, mode);
+      fillConfigForm(); renderHeader(); toast(`Profil « ${c.name} » importé.`);
+    } catch (err) { toast("Fichier de configuration illisible."); }
+    e.target.value = "";
+  };
+  $("resetDemo").onclick = () => { demo = C.createDemoBackend(); saveDemo(); resetProcessState(); toast("Démonstration remise à zéro."); };
+
+  $("testCfg").onclick = async () => {
+    if (mode === "real") $("saveCfg").click();
+    const ul = $("testResult");
+    const line = (state, text) => { const li = document.createElement("li"); li.innerHTML = `${state === "ok" ? "✅" : state === "ko" ? "❌" : '<span class="spinner"></span>'} ${text}`; ul.appendChild(li); return li; };
+    ul.innerHTML = "";
+    const c = cfg();
+    let cl;
+    try { cl = client(); line("ok", "Configuration complète."); }
+    catch (e) { line("ko", esc(e.message)); return; }
+    let li = line("wait", "Connexion à OneStream et vérification de la clé…");
+    try {
+      await cl.sqlQuery(`SELECT TOP 1 LogId FROM ${c.logTable}`);
+      li.innerHTML = "✅ OneStream joignable, clé acceptée, table de journal présente.";
+    } catch (e) { li.innerHTML = "❌ " + esc(e.message); return; }
+    li = line("wait", "Vérification de la règle et de la séquence…");
+    try {
+      const p = await C.ping(cl, c);
+      li.innerHTML = p.ok ? `✅ La règle répond (utilisateur OneStream : <b>${esc(p.rows[0].UserName || "?")}</b>). Tout est prêt.`
+        : "❌ La séquence s'exécute mais la règle n'a rien écrit : vérifier la règle OS_MetadataSync avec l'administrateur.";
+    } catch (e) { li.innerHTML = "❌ " + esc(e.message) + " <br><small>Vérifier que la séquence « " + esc(c.sequenceName) + " » existe et que vous y avez accès.</small>"; }
+  };
+
+  // ------------------------------------------------------------------ processus
+  const PROC_TEXT = {
+    rename: { intro: "Changer la description de membres existants. La dimension est réglée dans Connexion › Paramètres avancés (UD7 par défaut)." },
+    add_entity: { intro: "Créer de nouvelles entités sous un parent existant. Pour un périmètre détenu à 100 %, l'outil signale tout pourcentage différent de 100.",
+      note: "Le dry run des créations est opérationnel. L'application réelle doit d'abord être activée par l'administrateur OneStream, après validation en test." },
+    add_account: { intro: "Créer de nouveaux comptes sous un parent existant.",
+      note: "Le dry run des créations est opérationnel. L'application réelle doit d'abord être activée par l'administrateur OneStream, après validation en test." },
+  };
+  function P(id) {
+    if (!proc[id]) proc[id] = { rows: LS.get(K.draft(id), []), snapshot: null, snapshotInfo: "", plan: null, lastDry: null, lastRun: null, busy: false, reason: "" };
+    return proc[id];
+  }
+  function resetProcessState() { Object.keys(proc).forEach((k) => { proc[k].snapshot = null; proc[k].snapshotInfo = ""; proc[k].lastDry = null; proc[k].lastRun = null; }); }
+  function saveDraft(id) { LS.set(K.draft(id), P(id).rows); }
+
+  function renderProcess(id) {
+    const def = C.PROCESSES[id], st = P(id), c = cfg(), txt = PROC_TEXT[id];
+    const dim = c.dims[def.dimKey];
+    st.plan = C.buildPlan(id, st.rows, st.snapshot, c);
+    const plan = st.plan;
+    const panel = document.querySelector(`section[data-panel="${id}"]`);
+    const actionable = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
+    const dryOk = st.lastDry && st.lastDry.planHash === plan.hash && st.lastDry.failed === 0 && st.lastDry.modeKey === modeKey();
+    const showBefore = id === "rename";
+
+    panel.innerHTML = `
+      <h1>${esc(def.label)}</h1>
+      <p class="lead">${esc(txt.intro)}<br><span class="small">Dimension : <code>${esc(dim.dimName)}</code> · ${mode === "demo" ? "démonstration" : esc(c.name)}</span></p>
+      ${txt.note ? `<div class="callout warn small">${esc(txt.note)}</div>` : ""}
+
+      <div class="step"><span class="num">1</span><h2>Liste actuelle des membres</h2></div>
+      <div class="card"><div class="row">
+        <button id="${id}_extract" class="primary">Lire depuis OneStream</button>
+        <label class="btn">ou importer un CSV <input type="file" id="${id}_snapFile" accept=".csv,.txt" hidden></label>
+        <span class="small ${st.snapshot ? "" : "muted"}">${st.snapshot ? "✅ " + esc(st.snapshotInfo) : "Pas encore chargée : recommandé pour un contrôle complet."}</span>
+        ${st.snapshot ? `<button id="${id}_snapDl">Télécharger la liste</button>` : ""}
+      </div></div>
+
+      <div class="step"><span class="num">2</span><h2>Vos lignes</h2></div>
+      <div class="card">
+        <div class="row">
+          <label class="btn">Importer un CSV <input type="file" id="${id}_file" accept=".csv,.txt" hidden></label>
+          <button id="${id}_add">+ Ajouter une ligne</button>
+          <button id="${id}_template">Télécharger le modèle Excel (CSV)</button>
+          <button id="${id}_clear">Tout effacer</button>
+        </div>
+        <details style="margin-top:10px"><summary class="small">Coller depuis Excel</summary>
+          <p class="small muted">Copiez les colonnes dans cet ordre : ${def.columns.map((x) => esc(x.label)).join(" · ")}. Une ligne d'en-tête est ignorée.</p>
+          <textarea id="${id}_paste"></textarea>
+          <div class="row" style="margin-top:6px"><button id="${id}_pasteAdd">Ajouter ces lignes</button>
+            <label class="check small"><input type="checkbox" id="${id}_pasteReplace"> remplacer les lignes existantes</label></div>
+        </details>
+        <div class="kpis">${kpis(plan)}</div>
+        ${plan.general.map(([lvl, m]) => `<div class="callout ${lvl === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
+        <div class="tablebox"><table>
+          <thead><tr><th style="width:46px">Ligne</th>${def.columns.map((col, i) =>
+            (showBefore && i === 1 ? "<th>Description actuelle</th>" : "") + `<th style="${col.width ? "width:" + col.width : ""}">${esc(col.label)}</th>`).join("")}
+            <th style="width:100px">Contrôle</th><th style="width:22%">Remarques</th><th></th></tr></thead>
+          <tbody id="${id}_rows">${plan.items.map((it, i) => `<tr>
+            <td class="mono">${it.line}</td>
+            ${def.columns.map((col, j) => (showBefore && j === 1 ? `<td class="small">${it.before == null ? '<span class="muted">—</span>' : `<span class="${it.status === "would_update" ? "old" : ""}">${esc(it.before)}</span>`}</td>` : "") +
+              `<td><input data-i="${i}" data-k="${col.key}" value="${esc(st.rows[i][col.key])}" placeholder="${esc(col.placeholder || "")}" class="${showBefore && j === 1 && it.status === "would_update" ? "new" : ""}"></td>`).join("")}
+            <td>${pill(it.status)}</td>
+            <td class="small">${it.issues.map(([l, m]) => `<div class="issue-${l}">${esc(m)}</div>`).join("")}</td>
+            <td><button data-del="${i}" title="Supprimer la ligne">✕</button></td></tr>`).join("") ||
+            `<tr><td colspan="${def.columns.length + 4}" class="muted">Aucune ligne : importez un CSV, collez depuis Excel ou ajoutez une ligne.</td></tr>`}</tbody>
+        </table></div>
+        <div class="row"><button id="${id}_exportRows">Télécharger mes lignes (CSV)</button></div>
+      </div>
+
+      <div class="step"><span class="num">3</span><h2>Dry run : OneStream vérifie sans rien modifier</h2></div>
+      <div class="card">
+        <div class="row">
+          <label>Votre nom (journal)
+            <input id="${id}_actor" value="${esc(actor)}" placeholder="Prénom Nom"></label>
+          <label style="flex:1">Motif / référence (obligatoire, inscrit au journal)
+            <input id="${id}_reason" value="${esc(st.reason)}" placeholder="ex. Demande DAF du 12/01, ticket 123"></label>
+          <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run</button>
+        </div>
+        <p class="small muted" id="${id}_progress">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream.`}</p>
+        ${st.lastDry ? runBlock(st.lastDry, plan, "dry") : ""}
+      </div>
+
+      <div class="step"><span class="num">4</span><h2>Appliquer dans OneStream</h2></div>
+      <div class="card">
+        <p class="small">${dryOk ? "✅ Le dry run est réussi pour exactement ces lignes. Vous pouvez appliquer." :
+          st.lastDry && st.lastDry.planHash !== plan.hash ? "⚠️ Les lignes ont changé depuis le dry run : relancez-le." :
+          st.lastDry && st.lastDry.failed ? "❌ Le dry run a signalé des problèmes : corrigez puis relancez-le." : "L'application est possible seulement après un dry run réussi."}</p>
+        <button id="${id}_apply" class="${c.isProd && mode === "real" ? "danger" : "primary"}" ${dryOk && !st.busy ? "" : "disabled"}>Appliquer ${actionable} modification(s)</button>
+        ${st.lastRun ? runBlock(st.lastRun, plan, "apply") : ""}
+      </div>`;
+    bindProcess(id);
+  }
+
+  function kpis(plan) {
+    const n = (s) => plan.summary[s] || 0;
+    const w = plan.items.reduce((a, it) => a + it.issues.filter((x) => x[0] === "warning").length, 0);
+    return [[plan.items.length, "lignes"], [n("would_update") + n("would_create"), "à traiter"], [n("unchanged"), "inchangées"],
+      [n("error"), "en erreur"], [w, "avertissements"]].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+  }
+
+  function runBlock(run, plan, kind) {
+    const rows = run.entries.filter((e) => e.status !== "unchanged" || kind === "apply");
+    return `<h3 style="margin-top:14px">${kind === "dry" ? "Résultat du dry run" : "Résultat de l'application"} · ${new Date(run.ts).toLocaleString("fr-FR")}</h3>
+      <div class="kpis">${Object.entries(run.counts).map(([s, n]) => `<div class="kpi"><b>${n}</b><span>${pill(s)}</span></div>`).join("")}</div>
+      ${run.failed ? `<div class="callout err small">${run.failed} ligne(s) en anomalie : lire la colonne « Message ».</div>` : `<div class="callout ok small">Aucune anomalie.</div>`}
+      <div class="tablebox" style="max-height:320px"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant (lu dans OneStream)</th><th>Après</th><th>Résultat</th><th>Message</th></tr></thead><tbody>
+      ${rows.map((e) => `<tr><td class="mono">${e.line}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td>
+        <td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="row"><button data-dl="${esc(run.runId)}" data-fmt="csv">Journal CSV</button><button data-dl="${esc(run.runId)}" data-fmt="jsonl">Journal JSONL</button>
+      <span class="small muted">${run.savedTo ? "Enregistré dans " + esc(run.savedTo) : ""}</span></div>`;
+  }
+
+  function modeKey() { return mode === "demo" ? "demo" : "real:" + (cfg().name || ""); }
+
+  function bindProcess(id) {
+    const def = C.PROCESSES[id], st = P(id);
+    const g = (s) => $(`${id}_${s}`);
+    const rerender = () => renderProcess(id);
+    $(`${id}_rows`).addEventListener("input", (e) => {
+      const t = e.target; if (t.dataset.i === undefined) return;
+      st.rows[+t.dataset.i][t.dataset.k] = t.value; saveDraft(id);
+    });
+    $(`${id}_rows`).addEventListener("change", rerender);
+    $(`${id}_rows`).addEventListener("click", (e) => { if (e.target.dataset.del !== undefined) { st.rows.splice(+e.target.dataset.del, 1); saveDraft(id); rerender(); } });
+    g("add").onclick = () => { st.rows.push(Object.fromEntries(def.columns.map((c) => [c.key, ""]))); saveDraft(id); rerender(); };
+    g("clear").onclick = async () => { if (st.rows.length && !(await modal("Tout effacer", "<p>Effacer toutes les lignes saisies ?</p>"))) return; st.rows = []; saveDraft(id); rerender(); };
+    g("template").onclick = () => download(`modele-${id}.csv`, C.CSV.stringify(def.columns.map((c) => c.key), def.template));
+    g("exportRows").onclick = () => download(`${id}.csv`, C.CSV.stringify(def.columns.map((c) => c.key), st.rows.map((r) => def.columns.map((c) => r[c.key]))));
+    g("reason").oninput = (e) => (st.reason = e.target.value);
+    g("actor").oninput = (e) => { actor = e.target.value.trim(); LS.set("osoutil.actor", actor); };
+
+    g("file").onchange = async (e) => {
+      const p = C.CSV.parse(await readFileText(e.target.files[0]));
+      const missing = def.columns.filter((c) => c.required && !p.header.includes(c.key)).map((c) => c.key);
+      if (missing.length) { toast("Colonnes manquantes dans le fichier : " + missing.join(", ") + ". Partez du modèle."); return; }
+      if (p.records.some((r) => r._extra)) toast("Attention : des lignes ont plus de colonnes que l'en-tête (point-virgule dans une valeur ?).");
+      st.rows = p.records.map((r) => Object.fromEntries(def.columns.map((c) => [c.key, r[c.key] ?? ""])));
+      saveDraft(id); rerender(); toast(`${st.rows.length} ligne(s) importée(s).`);
+    };
+    g("pasteAdd").onclick = () => {
+      const text = g("paste").value; if (!text.trim()) return;
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+      const delim = C.CSV.delimiter(lines[0]);
+      const first = def.columns[0];
+      const add = lines.map((l) => l.split(delim))
+        .filter((cells) => ![first.key, first.label.toLowerCase()].includes(String(cells[0] || "").trim().toLowerCase()))
+        .map((cells) => Object.fromEntries(def.columns.map((c, i) => [c.key, cells[i] ?? ""])));
+      st.rows = g("pasteReplace").checked ? add : st.rows.concat(add);
+      saveDraft(id); rerender(); toast(`${add.length} ligne(s) ajoutée(s).`);
+    };
+    g("snapFile").onchange = async (e) => {
+      const f = e.target.files[0];
+      const p = C.CSV.parse(await readFileText(f));
+      if (!p.header.includes("name")) { toast("Le fichier doit avoir une colonne « name » (et « description »)."); return; }
+      st.snapshot = C.snapshotFromRows(p.records); st.snapshotInfo = `${st.snapshot.size} membres importés depuis ${f.name}`; rerender();
+    };
+    g("extract").onclick = async () => {
+      const btn = g("extract"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Lecture…';
+      try {
+        const rows = await C.extract(client(), cfg(), def.dimKey);
+        if (!rows.length) throw new C.OneStreamError("OneStream n'a renvoyé aucun membre : vérifier le nom de dimension et le filtre.");
+        st.snapshot = C.snapshotFromRows(rows); st.snapshotRows = rows;
+        st.snapshotInfo = `${rows.length} membres lus dans OneStream le ${new Date().toLocaleString("fr-FR")}`;
+        toast("Liste actuelle chargée.");
+      } catch (err) { toast(err.message); }
+      rerender();
+    };
+    if (g("snapDl")) g("snapDl").onclick = () => {
+      const rows = [...st.snapshot.values()].map((m) => [m.name, m.description, m.parent]);
+      download(`liste-${def.dimKey}.csv`, C.CSV.stringify(["name", "description", "parent"], rows));
+    };
+    g("dry").onclick = () => execute(id, "dry-run");
+    g("apply").onclick = () => execute(id, "apply");
+    document.querySelector(`section[data-panel="${id}"]`).addEventListener("click", (e) => {
+      const rid = e.target.dataset.dl; if (!rid) return;
+      const run = history.find((h) => h.runId === rid) || [st.lastDry, st.lastRun].find((r) => r && r.runId === rid);
+      if (run) downloadRun(run, e.target.dataset.fmt);
+    });
+  }
+
+  async function execute(id, runMode) {
+    const st = P(id), c = cfg(), plan = st.plan;
+    if (!actor) { toast("Indiquez votre nom : il est inscrit au journal."); $(`${id}_actor`).focus(); return; }
+    if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
+    if (runMode === "apply") {
+      const n = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
+      const prod = mode === "real" && c.isProd;
+      const ok = await modal(prod ? "Appliquer en PRODUCTION" : "Appliquer les modifications",
+        `<p>${n} modification(s) vont être appliquées sur <b>${esc(mode === "demo" ? "la démonstration" : c.name)}</b>, dimension <code>${esc(plan.dimName)}</code>.</p>
+         <p class="small">Motif : ${esc(st.reason)}</p>
+         ${prod ? `<p>Pour confirmer, tapez le nom de l'environnement : <b>${esc(c.name)}</b></p><input id="confirmName" style="width:100%">` : ""}`,
+        { okLabel: "Appliquer", danger: prod, check: prod ? () => ($("confirmName")?.value || "") === c.name : null });
+      if (!ok) return;
+    }
+    st.busy = true; renderProcess(id);
+    const progress = (m) => { const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
+    try {
+      const run = await C.runPlan(plan, client(), c, runMode, { actor, reason: st.reason, envName: mode === "demo" ? "Démonstration" : c.name, onProgress: progress });
+      run.modeKey = modeKey();
+      run.savedTo = await persistRun(run);
+      history.unshift(run); history = history.slice(0, 40); LS.set(K.history, history);
+      if (runMode === "dry-run") { st.lastDry = run; st.lastRun = null; }
+      else {
+        st.lastRun = run; st.lastDry = null;
+        if (!run.savedTo && mode === "real") downloadRun(run, "csv"); // trace garantie sur disque
+        // la liste actuelle n'est plus a jour apres une application
+        if (st.snapshot) { st.snapshot = null; st.snapshotInfo = ""; toast("Application terminée. Relisez la liste actuelle avant un nouveau changement."); }
+      }
+    } catch (err) {
+      toast(err.message);
+      progress(""); 
+    }
+    st.busy = false; renderProcess(id);
+  }
+
+  async function persistRun(run) {
+    const month = run.ts.slice(0, 7);
+    const name = `${month}/${run.runId}`;
+    const a = await writeLocalFile(`${name}.jsonl`, run.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    await writeLocalFile(`${name}.csv`, C.entriesToCsv(run.entries));
+    const sumHeader = "date;environnement;mode;processus;dimension;run;motif;resultats;anomalies\r\n";
+    const sum = [run.ts, run.env, run.mode, run.process, run.dimension, run.runId, run.reason,
+      Object.entries(run.counts).map(([k, v]) => `${k}=${v}`).join(" "), run.failed].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";") + "\r\n";
+    await writeLocalFile("historique.csv", sum, "\uFEFF" + sumHeader);
+    return a ? `journaux/${name}.jsonl` : "";
+  }
+  function downloadRun(run, fmt) {
+    if (fmt === "jsonl") download(`${run.runId}.jsonl`, run.entries.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson");
+    else download(`${run.runId}.csv`, C.entriesToCsv(run.entries));
+  }
+
+  // ------------------------------------------------------------------ journal
+  function renderJournal(detailId) {
+    $("journalRuns").innerHTML = history.map((r) => `<tr>
+      <td class="small">${esc(new Date(r.ts).toLocaleString("fr-FR"))}</td><td class="small">${esc(r.env)}</td>
+      <td>${r.mode === "apply" ? '<span class="pill warn">application</span>' : '<span class="pill info">dry run</span>'}</td>
+      <td class="small">${esc((C.PROCESSES[r.process] || {}).label || r.process)}<br><span class="muted">${esc(r.dimension)}</span></td>
+      <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}</span></td>
+      <td>${Object.entries(r.counts).map(([s, n]) => `${pill(s)} ${n}`).join(" ")}</td>
+      <td><button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}" data-fmt="csv">CSV</button></td></tr>`).join("") ||
+      `<tr><td colspan="7" class="muted">Aucune exécution pour l'instant.</td></tr>`;
+    const run = detailId && history.find((h) => h.runId === detailId);
+    $("journalDetail").innerHTML = run ? `<h2>Détail : ${esc(run.runId)}</h2><div class="tablebox"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant</th><th>Après</th><th>Résultat</th><th>Message</th><th>Utilisateur OneStream</th></tr></thead><tbody>
+      ${run.entries.map((e) => `<tr><td class="mono">${e.line}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td><td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td><td class="small">${esc(e.onestream_user || "")}</td></tr>`).join("")}
+      </tbody></table></div>` : "";
+  }
+  $("journalRuns").addEventListener("click", (e) => {
+    if (e.target.dataset.show) renderJournal(e.target.dataset.show);
+    if (e.target.dataset.dl) { const r = history.find((h) => h.runId === e.target.dataset.dl); if (r) downloadRun(r, "csv"); }
+  });
+  $("journalImport").onchange = async (e) => {
+    for (const f of e.target.files) {
+      const entries = (await f.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      if (!entries.length || history.some((h) => h.runId === entries[0].run_id)) continue;
+      const counts = {}; entries.forEach((x) => (counts[x.status] = (counts[x.status] || 0) + 1));
+      const e0 = entries[0];
+      history.push({ runId: e0.run_id, ts: e0.ts, mode: e0.mode, env: e0.env, actor: e0.actor, reason: e0.reason, process: e0.process, dimension: e0.dimension,
+        counts, failed: entries.filter((x) => !C.FINAL_OK.includes(x.status)).length, entries, imported: true });
+    }
+    history.sort((a, b) => b.ts.localeCompare(a.ts)); LS.set(K.history, history); renderJournal(); e.target.value = "";
+  };
+  $("journalExportAll").onclick = () => download("journal-complet.csv", C.entriesToCsv(history.flatMap((h) => h.entries)));
+  $("journalClear").onclick = async () => {
+    if (!(await modal("Vider l'historique", "<p>Effacer l'historique conservé dans ce navigateur ? Les fichiers déjà téléchargés ou écrits dans « journaux » ne sont pas touchés.</p>"))) return;
+    history = []; LS.set(K.history, history); renderJournal();
+  };
+
+  // ------------------------------------------------------------------ demarrage
+  $("startDemo").onclick = () => { mode = "demo"; LS.set(K.mode, mode); resetProcessState(); renderHeader(); showTab("rename"); };
+  $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); renderHeader(); showTab("connexion"); };
+  renderHeader();
+  const initial = location.hash.slice(1);
+  showTab(document.querySelector(`section[data-panel="${initial}"]`) ? initial : "start");
+})();
+</script>
+</body>
+</html>

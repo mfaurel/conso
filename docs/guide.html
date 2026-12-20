@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide utilisateur – Outil OneStream</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Guide utilisateur</h1>
+  <p class="lead">Aucune connaissance technique n'est nécessaire. Comptez dix minutes pour la première fois.</p>
+
+  <h2>1. Récupérer l'outil (une seule fois)</h2>
+  <ol class="steps">
+    <li>Cliquez sur <a href="telechargement/OneStream-Outil.zip"><b>Télécharger l'outil</b></a>. Un fichier <code>OneStream-Outil.zip</code> arrive dans vos Téléchargements.</li>
+    <li><b>Avant d'extraire</b> : clic droit sur le zip › <i>Propriétés</i>. Si une case <i>Débloquer</i> apparaît en bas, cochez-la puis cliquez sur OK. Windows saura ainsi que vous faites confiance à ce fichier.</li>
+    <li>Clic droit sur le zip › <i>Extraire tout…</i>, de préférence vers <code>Documents</code>. Vous obtenez un dossier <code>OutilOneStream</code>.</li>
+  </ol>
+  <div class="card small">
+    <b>Contenu du dossier</b>
+    <table>
+      <tr><td class="mono">Lancer-Outil.cmd</td><td>À double-cliquer pour démarrer.</td></tr>
+      <tr><td class="mono">OneStream-Outil.html</td><td>L'outil lui-même : une seule page qui contient tout.</td></tr>
+      <tr><td class="mono">relais.ps1</td><td>Le petit programme qui fait le lien avec OneStream. N'y touchez pas.</td></tr>
+      <tr><td class="mono">modeles\</td><td>Les modèles Excel (CSV) à remplir.</td></tr>
+      <tr><td class="mono">journaux\</td><td>Créé à la première exécution : la trace de tout ce qui a été fait.</td></tr>
+      <tr><td class="mono">pour-administrateur\</td><td>À transmettre à l'administrateur OneStream.</td></tr>
+      <tr><td class="mono">LISEZ-MOI.txt</td><td>Ce guide, en résumé.</td></tr>
+    </table>
+  </div>
+
+  <h2>2. Démarrer</h2>
+  <ol class="steps">
+    <li>Double-cliquez sur <code>Lancer-Outil.cmd</code>. Une fenêtre noire s'ouvre, puis l'outil s'affiche dans votre navigateur.</li>
+    <li><b>Laissez la fenêtre noire ouverte</b> : elle fait le lien avec OneStream. Vous pouvez la réduire. La fermer arrête l'outil.</li>
+    <li>Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <i>Informations complémentaires</i> puis sur <i>Exécuter quand même</i>.</li>
+  </ol>
+  <div class="callout small">Pour seulement découvrir l'outil, ouvrez directement <code>OneStream-Outil.html</code> (double-clic) ou la <a href="outil.html">démonstration en ligne</a>. Le mode démonstration fonctionne sans relais.</div>
+
+  <h2>3. Se connecter à OneStream</h2>
+  <p>Demandez à l'administrateur OneStream :</p>
+  <ul>
+    <li>l'<b>adresse</b> de OneStream (ex. <code>https://votre-societe.onestreamcloud.com</code>) et le <b>nom de l'application</b> ;</li>
+    <li>soit un <b>fichier de configuration</b> prêt à importer (recommandé), soit les paramètres avancés ;</li>
+    <li>comment obtenir votre <b>clé d'accès</b> (Personal Access Token).</li>
+  </ul>
+  <ol class="steps">
+    <li>Onglet <b>1 · Connexion</b>, choisissez le mode <i>OneStream réel</i>. Importez le fichier de configuration, ou remplissez les champs.</li>
+    <li>Donnez un nom au profil (ex. <i>Test</i>) et choisissez son type. <b>Commencez toujours par un environnement de test.</b></li>
+    <li>Collez votre clé. Elle n'est pas enregistrée : vous la recollerez à chaque ouverture, sauf si vous cochez la case pour la garder jusqu'à la fermeture du navigateur.</li>
+    <li>Cliquez sur <b>Tester la connexion</b>. Trois coches vertes signifient que tout est prêt. Sinon, le message dit quoi faire (voir aussi l'onglet <i>Aide</i>).</li>
+  </ol>
+
+  <h2>4. Faire une modification (exemple : renommage UD7)</h2>
+  <ol class="steps">
+    <li>Onglet <b>Renommage</b> › <b>Lire depuis OneStream</b> : l'outil récupère la liste actuelle. Elle sert à tout vérifier.</li>
+    <li>Saisissez vos lignes. Le plus simple est de copier deux colonnes dans Excel (membre, nouvelle description) et de les coller dans <i>Coller depuis Excel</i>. Vous pouvez aussi télécharger le modèle, le remplir et l'importer.</li>
+    <li>Regardez la colonne <b>Contrôle</b>. Corrigez tout ce qui est en rouge directement dans le tableau. L'orange est un avertissement à lire.</li>
+    <li>Indiquez votre <b>nom</b> et le <b>motif</b> (ex. référence de la demande), puis cliquez sur <b>Lancer le dry run</b>. OneStream vérifie tout <b>sans rien modifier</b>.</li>
+    <li>Si le résultat est vert, cliquez sur <b>Appliquer</b> et confirmez. En production, il faut retaper le nom de l'environnement.</li>
+    <li>Le résultat s'affiche ligne par ligne. Le journal est enregistré automatiquement dans <code>journaux\AAAA-MM\</code> (CSV pour Excel) et récapitulé dans <code>journaux\historique.csv</code>.</li>
+  </ol>
+  <div class="callout warn small">Si vous modifiez une ligne après le dry run, le bouton <i>Appliquer</i> se désactive : il faut relancer un dry run. C'est voulu, pour qu'on n'applique jamais autre chose que ce qui a été vérifié.</div>
+
+  <h2>5. Retrouver ce qui a été fait</h2>
+  <ul>
+    <li>Onglet <b>Journal</b> : l'historique des exécutions dans ce navigateur, avec le détail de chaque ligne.</li>
+    <li>Dossier <code>journaux</code> : les fichiers CSV et JSONL de chaque exécution, à archiver avec les pièces de clôture.</li>
+    <li>Côté OneStream : la table <code>XFC_MetadataSyncLog</code> et l'audit natif gardent leur propre trace.</li>
+  </ul>
+
+  <h2>Questions fréquentes</h2>
+  <details class="card"><summary>Puis-je casser quelque chose en essayant ?</summary><p class="small">Non en mode démonstration. Sur OneStream réel, la lecture, le contrôle et le dry run ne modifient rien. Seul le bouton <i>Appliquer</i> modifie, après confirmation. Commencez par un environnement de test.</p></details>
+  <details class="card"><summary>Comment annuler une modification ?</summary><p class="small">Le journal contient l'ancienne valeur de chaque ligne. Pour revenir en arrière, utilisez les colonnes « membre » et « avant » du journal CSV comme nouveau fichier de renommage, puis refaites un dry run et une application.</p></details>
+  <details class="card"><summary>La fenêtre noire se ferme tout de suite</summary><p class="small">Votre poste bloque peut-être PowerShell. Montrez le fichier <code>LISEZ-MOI.txt</code> au support informatique. En attendant, la démonstration reste utilisable en ouvrant directement <code>OneStream-Outil.html</code>.</p></details>
+  <details class="card"><summary>Ma clé est refusée (401)</summary><p class="small">Elle est expirée ou mal copiée (attention aux espaces au début et à la fin), ou le type de clé choisi ne correspond pas. Régénérez-la dans OneStream.</p></details>
+  <details class="card"><summary>Puis-je utiliser l'outil sur plusieurs environnements ?</summary><p class="small">Oui : créez un profil par environnement (Test, Production…). Le bandeau en haut de l'outil indique toujours où vous êtes, en rouge pour la production.</p></details>
+  <details class="card"><summary>Comment mettre l'outil à jour ?</summary><p class="small">Téléchargez à nouveau le zip et remplacez les fichiers. Gardez votre dossier <code>journaux</code>. Les profils (sans clé) sont conservés par le navigateur.</p></details>
+</main>
+<script src="assets/common.js"></script>
+</body>
+</html>

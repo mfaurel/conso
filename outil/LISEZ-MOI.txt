@@ -1,0 +1,61 @@
+OUTIL ONESTREAM - METADONNEES
+=============================
+
+Ce dossier contient tout ce qu'il faut. Aucune installation n'est necessaire.
+
+  OneStream-Outil.html   la page de l'outil (tout est dedans)
+  Lancer-Outil.cmd       a double-cliquer pour demarrer l'outil
+  relais.ps1             le petit programme lance par Lancer-Outil.cmd
+  modeles\               les modeles Excel (CSV) a remplir
+  journaux\              cree automatiquement : la trace de chaque execution
+  pour-administrateur\   ce que l'administrateur OneStream doit installer une fois
+
+
+DEMARRER
+--------
+1. Extraire tout le zip dans un dossier (par exemple Documents\OutilOneStream).
+   Ne pas lancer l'outil depuis l'interieur du zip.
+2. Double-cliquer sur Lancer-Outil.cmd.
+   Une fenetre noire s'ouvre, puis l'outil s'affiche dans votre navigateur.
+   Laisser la fenetre noire ouverte pendant tout le travail.
+3. Dans l'outil : onglet "Demarrer", puis "Utiliser la demonstration" pour
+   essayer sans risque, ou "Configurer la connexion" pour votre OneStream.
+
+Pour juste regarder ou s'entrainer, on peut aussi ouvrir directement
+OneStream-Outil.html (double-clic) : le mode demonstration fonctionne.
+
+
+SE CONNECTER A ONESTREAM
+------------------------
+Il vous faut (a demander a l'administrateur OneStream) :
+  - l'adresse de OneStream (ex. https://votre-societe.onestreamcloud.com)
+  - le nom de l'application
+  - une cle d'acces (Personal Access Token)
+Commencez TOUJOURS par un environnement de test.
+Bouton "Tester la connexion" : chaque etape est verifiee et expliquee.
+
+La cle n'est jamais enregistree sur le disque. Ne l'envoyez a personne
+et ne la collez nulle part ailleurs que dans l'outil.
+
+
+LE CIRCUIT D'UNE MODIFICATION
+-----------------------------
+1. Lire la liste actuelle des membres depuis OneStream
+2. Saisir ou coller vos lignes (ou importer le modele rempli)
+3. Corriger ce que le controle signale en rouge
+4. Lancer le DRY RUN : OneStream verifie tout sans rien modifier
+5. Si tout est vert : APPLIQUER
+6. Le journal est ecrit dans le dossier journaux\ (CSV lisible dans Excel)
+
+
+SI QUELQUE CHOSE NE MARCHE PAS
+------------------------------
+- "Windows a protege votre ordinateur" : cliquer "Informations
+  complementaires" puis "Executer quand meme" (le fichier vient d'Internet).
+  Sinon : clic droit sur le zip > Proprietes > cocher "Debloquer" avant
+  d'extraire.
+- La fenetre noire se ferme aussitot : votre poste bloque peut-etre
+  PowerShell. Contacter le support informatique en montrant ce fichier.
+- L'onglet "Aide" de l'outil explique les messages d'erreur.
+
+Documentation en ligne : https://mfaurel.github.io/conso/

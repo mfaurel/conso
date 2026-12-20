@@ -1,9 +1,11 @@
-name: "Site (GitHub Pages)"
+name: "Site de presentation (GitHub Pages)"
+
+# Publie docs/ tel quel. Aucun secret, aucun appel a OneStream :
+# GitHub sert uniquement a presenter l'outil et a le telecharger.
 
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "data/**/template.csv", "logs/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,18 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Assemblage du site
-        run: |
-          mkdir -p _site/modeles
-          cp -r docs/. _site/
-          cp data/ud7/template.csv _site/modeles/ud7_renames.csv
-          cp data/entities/template.csv _site/modeles/add_entities.csv
-          cp data/accounts/template.csv _site/modeles/add_accounts.csv
-          # Journaux publies seulement si explicitement demande (le site est public sur un depot public)
-          if [ "${{ vars.PUBLISH_LOGS }}" = "true" ]; then cp -r logs _site/logs; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Tests de la logique de l'outil
+        run: node --test tests/core.test.mjs
+      - name: Fichiers generes a jour (page unique, fiches, zip)
+        run: node build/build.mjs --check
+      - name: Zip a telecharger (regenere)
+        run: node build/build.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with: { path: _site }
+        with: { path: docs }
 
   deploy:
     needs: build

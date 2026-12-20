@@ -3,73 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conso · OneStream – Accueil</title>
+<title>Outil OneStream – présentation</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <main class="wrap">
-  <h1>Changements de métadonnées OneStream, tracés de bout en bout</h1>
-  <p class="lead">Chaque changement (description UD7, nouvelle entité, nouveau compte) part d'un fichier versionné dans GitHub.
-    Il est contrôlé hors ligne, vérifié dans OneStream par un <b>dry run</b>, appliqué après approbation, puis journalisé ligne à ligne (valeur avant, valeur après, statut, auteur).</p>
-
-  <div class="grid">
-    <div class="card"><h3>Renommer des descriptions UD7</h3>
-      <p class="small">Vous saisissez ou collez vos lignes, la page les contrôle dans le navigateur, montre l'avant/après et produit le CSV à déposer dans le dépôt.</p>
-      <a class="btn primary" href="ud7.html">Ouvrir l'outil</a></div>
-    <div class="card"><h3>Consulter le journal</h3>
-      <p class="small">L'historique des dry runs et applications : qui, quand, pourquoi, et ce qui a changé ligne à ligne.</p>
-      <a class="btn" href="journal.html">Voir le journal</a></div>
-    <div class="card"><h3>Que peut-on automatiser ?</h3>
-      <p class="small">Le catalogue d'automatisations pour un périmètre d'entités détenues à 100 %, avec les diagrammes de séquence.</p>
-      <a class="btn" href="automatisations.html">Catalogue</a></div>
-    <div class="card"><h3>Sécurité, clés, API</h3>
-      <p class="small">Jetons (PAT ou OAuth), secrets GitHub, environnements avec approbation, et pourquoi on n'utilise pas les cookies.</p>
-      <a class="btn" href="architecture.html">Architecture</a></div>
+  <div class="hero">
+    <div>
+      <h1>Modifier les métadonnées OneStream depuis son poste, en toute traçabilité</h1>
+      <p class="lead">Une page web à télécharger et à ouvrir sur votre ordinateur. Elle prépare et contrôle vos modifications, les fait vérifier par OneStream (<b>dry run</b>), les applique puis garde un <b>journal</b> de chaque ligne.
+        Ce site sert à la présenter, à la tester en démonstration et à valider ensemble qu'elle répond à vos besoins.</p>
+      <div class="big-actions">
+        <a class="btn primary" href="outil.html">Essayer la démonstration</a>
+        <a class="btn" href="telechargement/OneStream-Outil.zip">Télécharger l'outil (zip)</a>
+        <a class="btn" href="guide.html">Lire le guide</a>
+      </div>
+    </div>
+    <div class="card small">
+      <b>Ce qu'il faut savoir</b>
+      <ul>
+        <li>Tout s'exécute <b>sur votre poste</b>. GitHub ne sert qu'à héberger ce site et les fichiers à télécharger.</li>
+        <li>Votre clé OneStream reste dans votre navigateur et n'est <b>jamais</b> enregistrée sur disque ni envoyée ailleurs qu'à OneStream.</li>
+        <li>Aucune installation : un double-clic sur <code>Lancer-Outil.cmd</code> suffit.</li>
+        <li>Rien n'est modifié sans un dry run réussi sur exactement les mêmes lignes.</li>
+      </ul>
+    </div>
   </div>
 
-  <h2>Le circuit d'un changement</h2>
-  <ol class="steps">
-    <li><b>Préparer.</b> Saisir les lignes dans l'<a href="ud7.html">outil UD7</a>, ou éditer directement <code>data/ud7/renames.csv</code>.</li>
-    <li><b>Proposer.</b> Committer le fichier sur une branche et ouvrir une pull request. Le workflow <i>Contrôle des fichiers</i> fait un dry run hors ligne et affiche le plan avant/après dans la PR.</li>
-    <li><b>Vérifier dans OneStream.</b> Après la fusion, lancer <i>Actions › OneStream – changement de métadonnées</i> en mode <code>dry-run</code>. OneStream lit les valeurs réelles et dit ce qu'il ferait, sans rien sauvegarder.</li>
-    <li><b>Appliquer.</b> Relancer en mode <code>apply</code>. Le dry run est rejoué, puis l'application attend l'approbation d'un relecteur (environnement <code>onestream-prod</code>). Seul le plan identique, à l'empreinte SHA-256 près, peut être appliqué.</li>
-    <li><b>Tracer.</b> Les journaux JSONL sont publiés en artefacts du run, et commités dans <code>logs/</code> si l'option est activée. OneStream garde sa propre trace dans <code>XFC_GH_MetadataLog</code> et dans son audit.</li>
-  </ol>
-
+  <h2>Comment ça fonctionne</h2>
   <pre class="mermaid">
 flowchart LR
-  A[CSV versionné] --> B{Contrôle hors ligne<br/>+ plan}
-  B -- erreurs --> A
-  B -- OK --> C[Dry run OneStream<br/>lecture seule]
-  C -- conflit / introuvable --> A
-  C -- OK --> D{Approbation<br/>onestream-prod}
-  D -- refus --> A
-  D -- approuvé --> E[Apply<br/>+ relecture]
-  E --> F[(Journaux<br/>GitHub + OneStream)]
-  C --> F
+  subgraph Internet["GitHub (public)"]
+    S[Site de présentation<br/>+ démonstration]
+    Z[(Outil à télécharger<br/>zip)]
+  end
+  subgraph Poste["Votre ordinateur"]
+    H[Page de l'outil<br/>OneStream-Outil.html]
+    R[Relais local<br/>Lancer-Outil.cmd]
+    J[(Dossier journaux)]
+  end
+  OS[(OneStream<br/>API REST + règle)]
+  Z -- une fois --> H
+  H -- clé saisie par l'utilisateur --> R
+  R -- HTTPS --> OS
+  R --> J
   </pre>
+  <p class="small muted">Le relais local est un petit programme PowerShell, fourni avec Windows, qui ne tourne que sur votre machine.
+    Il est nécessaire parce qu'un navigateur ne peut normalement pas appeler directement OneStream depuis une page locale (règle de sécurité dite <i>CORS</i>). Voir <a href="securite.html">Clés &amp; sécurité</a>.</p>
 
-  <h2>Travailler en local</h2>
-  <p>Tout le dépôt se clone et fonctionne hors GitHub (Python 3.11 ou plus) :</p>
-<pre><code>git clone <span data-repo>https://github.com/mfaurel/conso</span>.git
-cd conso
-pip install -r requirements.txt
-copy .env.example .env          # puis renseigner l'URL OneStream et le jeton (jamais commité)
+  <h2>Le circuit d'une modification</h2>
+  <ol class="steps">
+    <li><b>Lire</b> la liste actuelle des membres depuis OneStream.</li>
+    <li><b>Saisir</b> les lignes, les coller depuis Excel ou importer un modèle rempli.</li>
+    <li><b>Contrôler</b> : l'outil signale en rouge doublons, membres inconnus, espaces parasites, caractères invisibles…</li>
+    <li><b>Dry run</b> : OneStream vérifie chaque ligne sur ses vraies données, sans rien modifier.</li>
+    <li><b>Appliquer</b> : seulement si le dry run est vert. En production, il faut retaper le nom de l'environnement pour confirmer.</li>
+    <li><b>Journal</b> : pour chaque ligne, la valeur avant, la valeur après, le résultat, l'auteur, le motif et la date. Il est écrit en CSV (lisible dans Excel) dans le dossier <code>journaux</code>.</li>
+  </ol>
 
-python -m osctl plan --type ud7_rename                  # dry run hors ligne + plan out/plan.json
-python -m osctl run  --mode dry-run --simulate          # tester le circuit sans OneStream
-python -m osctl run  --mode dry-run --reason "TICKET-12" # dry run réel dans OneStream
-python -m osctl run  --mode apply   --reason "TICKET-12" # application
-python -m osctl extract --dimension UD7                 # rafraîchir le snapshot
+  <h2>Ce que l'outil sait faire aujourd'hui</h2>
+  <div class="grid">
+    <div class="card"><h3>Renommage de descriptions</h3><p class="small"><span class="pill ok">disponible</span> UD7 par défaut. La dimension est paramétrable.</p><a href="processus/renommage-descriptions.html">Fiche</a> · <a href="outil.html#rename">Démo</a></div>
+    <div class="card"><h3>Ajout d'entités</h3><p class="small"><span class="pill warn">dry run disponible</span> Contrôles spécifiques au périmètre détenu à 100 %.</p><a href="processus/ajout-entites.html">Fiche</a> · <a href="outil.html#add_entity">Démo</a></div>
+    <div class="card"><h3>Ajout de comptes</h3><p class="small"><span class="pill warn">dry run disponible</span> Type de compte, parent, intercompagnie.</p><a href="processus/ajout-comptes.html">Fiche</a> · <a href="outil.html#add_account">Démo</a></div>
+    <div class="card"><h3>Et ensuite ?</h3><p class="small">Contrôle du périmètre à 100 %, contrôles post-consolidation, réconciliation IC, orchestration de clôture…</p><a href="processus/index.html">Tous les processus</a></div>
+  </div>
 
-# Voie manuelle sans API : patcher un extract XML OneStream puis le recharger
-python -m osctl patch-xml --xml extract_ud7.xml --out ud7_a_charger.xml</code></pre>
-  <p class="small muted">Les journaux d'un run GitHub se téléchargent depuis la page du run (artefacts <code>plan</code>, <code>logs-dry-run</code>, <code>logs-apply</code>).
-    Ils s'ouvrent dans la page <a href="journal.html">Journal</a>.</p>
+  <h2>Pour démarrer</h2>
+  <div class="grid">
+    <div class="card"><h3>Utilisateur</h3><p class="small">Télécharger le zip, l'extraire, double-cliquer sur <code>Lancer-Outil.cmd</code>, puis suivre le <a href="guide.html">guide pas à pas</a>.</p></div>
+    <div class="card"><h3>Administrateur OneStream</h3><p class="small">Installer une fois la règle, la séquence et la table de journal, en test d'abord : <a href="installation.html">installation</a>.</p></div>
+    <div class="card"><h3>Validation du besoin</h3><p class="small">Parcourir la <a href="outil.html">démonstration</a> et les <a href="processus/index.html">fiches processus</a>, puis noter ce qui manque.</p></div>
+  </div>
 </main>
-<footer>Dépôt : <a data-repo-href="" href="#">GitHub</a> · aucun secret n'est stocké dans ce site</footer>
 <script src="assets/common.js"></script>
-<script>document.querySelectorAll("[data-repo]").forEach(e => e.textContent = window.REPO);</script>
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
   mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });

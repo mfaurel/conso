@@ -1,60 +1,59 @@
-# Mise en place côté OneStream
+# Pour l'administrateur OneStream : installation unique
 
-À faire **d'abord sur une application de développement ou de test**, puis en production.
+L'Outil OneStream est une page web locale. Il passe uniquement par l'API REST de OneStream, qui ne sait pas modifier directement les métadonnées.
+Ce dossier contient donc ce qu'il faut installer **une fois** dans l'application, d'abord en **test** :
+
+| Fichier | Rôle |
+|---|---|
+| `sql/XFC_MetadataSyncLog.sql` | Table de journal : l'outil y relit le résultat de chaque ligne |
+| `business_rules/OS_MetadataSync.vb` | Règle d'extensibilité qui lit, vérifie et modifie les membres |
 
 ## 1. Table de journal
 
-Exécuter `sql/XFC_GH_MetadataLog.sql` sur la base **Application**, via un Data Adapter SQL ou un BR utilitaire.
-GitHub relit cette table pour construire ses journaux, et elle reste dans OneStream comme piste d'audit.
+Exécuter `sql/XFC_MetadataSyncLog.sql` sur la base **Application**, via un Data Adapter SQL ou une règle utilitaire.
 
 ## 2. Règle métier
 
-1. *Application > Tools > Business Rules > Extensibility Rules* : créer `GH_MetadataSync`.
-2. Coller le contenu de `business_rules/GH_MetadataSync.vb`, compiler et corriger les éventuels écarts de signature BRApi propres à votre version.
-3. Laisser `ENABLE_CREATE = False` : seuls le renommage et le dry run des créations sont actifs.
+1. *Application › Tools › Business Rules › Extensibility Rules* : créer `OS_MetadataSync`.
+2. Coller le contenu de `business_rules/OS_MetadataSync.vb`, compiler et ajuster les éventuels écarts de signature BRApi propres à votre version (le code a été écrit pour les versions 8.x / 9.x et n'a pas encore été compilé).
+3. Options en tête de règle :
+   - `ENABLE_CREATE = False` : l'ajout d'entités et de comptes reste en **dry run seulement**. Passer à `True` après validation de `CreateMember` en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode de consolidation).
+   - `APPLY_USERS` : vide par défaut, ce qui autorise toute personne ayant les droits. Renseigner des noms d'utilisateurs pour limiter l'**application** à certaines personnes. Les autres pourront toujours tester, lire et faire des dry runs.
 
 ## 3. Étape et séquence Data Management
 
 | Objet | Valeur |
 |---|---|
-| Étape | `GH_MetadataSync_Step`, type *Execute Business Rule*, règle `GH_MetadataSync` |
-| Séquence | `GH_MetadataSync`, qui contient uniquement l'étape ci-dessus |
-| Groupe d'accès | Un groupe dédié, par exemple `GRP_GitHub_Automation` |
+| Étape | `OS_MetadataSync_Step`, type *Execute Business Rule*, règle `OS_MetadataSync` |
+| Séquence | `OS_MetadataSync`, qui contient uniquement l'étape ci-dessus |
+| Groupe d'accès | Un groupe dédié, par exemple `GRP_Outil_Metadonnees` |
 
-Les variables envoyées par l'API (`RunId`, `Mode`, `Payload`…) arrivent dans `args.NameValuePairs`.
+Les variables envoyées par l'outil (`RunId`, `Mode`, `Payload`…) arrivent dans `args.NameValuePairs`.
 
-## 4. Utilisateurs techniques et jetons
+## 4. Accès des utilisateurs
 
-Deux utilisateurs **dédiés**, jamais des comptes nominatifs. Les modifications leur sont attribuées dans l'audit OneStream, et GitHub garde de son côté le nom de la personne qui a déclenché le run.
+- Chaque utilisateur se sert de **sa propre** clé, un Personal Access Token généré dans OneStream IdentityServer, avec une durée limitée. Ses actions lui sont ainsi attribuées dans l'audit OneStream et dans la table de journal (`UserName`).
+- Droits nécessaires : accès à l'application, membre du groupe de la séquence, droit de modifier les métadonnées des dimensions concernées. Pour une personne qui ne fait que des dry runs, aucun droit de modification n'est nécessaire.
+- L'API REST doit être activée sur l'environnement (cas standard en OneStream Cloud).
 
-| Utilisateur | Environnement GitHub | Droits |
-|---|---|---|
-| `svc_github_conso_read` | `onestream-dryrun` | Exécuter la séquence et écrire dans la table de journal. **Aucun droit de modification des métadonnées.** |
-| `svc_github_conso_write` | `onestream-prod` (avec approbation) | Les mêmes droits, plus la modification des métadonnées des dimensions concernées |
+## 5. Valeurs à communiquer aux utilisateurs
 
-- La règle refuse le mode `Apply` pour tout utilisateur absent de `APPLY_USERS`. Un jeton de dry run divulgué ne permet donc pas d'écrire.
-- Aucun des deux n'a de droit de saisie de données.
-- Générer pour chacun un **Personal Access Token** (OneStream IdentityServer), avec une durée limitée (90 jours conseillés) et une rotation notée au calendrier.
-- Ranger chaque jeton **uniquement** dans les secrets de son environnement GitHub (voir `docs/architecture.html`).
+Elles se saisissent dans l'outil, onglet *Connexion › Paramètres avancés*, ou via un fichier de configuration à importer (bouton *Exporter la configuration* depuis un poste déjà réglé) :
 
-## 5. Test
+- adresse OneStream, nom de l'application ;
+- version d'API acceptée (7.2.0, sinon 5.2.0) ;
+- noms des dimensions UD7, Entités et Comptes, et leur filtre de membres (ex. `U7#Root.Descendants`).
 
-```powershell
-# poste local, avec .env rempli sur l'application de DEV
-python -m osctl extract --dimension UD7
-python -m osctl plan --type ud7_rename
-python -m osctl run --mode dry-run --reason "premier test"
-```
+## 6. Vérification
 
-Contrôler le contenu de `XFC_GH_MetadataLog` et le journal d'erreurs OneStream (message `GH_MetadataSync run=...`).
+Dans l'outil, le bouton **Tester la connexion** vérifie trois choses dans l'ordre :
 
-## 6. Créations d'entités et de comptes
+1. la clé est acceptée et la table de journal existe ;
+2. la séquence s'exécute ;
+3. la règle répond (mode `Ping`).
 
-Le dry run des créations fonctionne déjà : il vérifie que le membre n'existe pas encore et que son parent existe.
-L'application réelle (`CreateMember`) doit être compilée et testée en développement avant de passer `ENABLE_CREATE = True`.
-Il faudra aussi compléter les propriétés suivantes :
+Côté OneStream, chaque exécution laisse aussi une ligne dans le journal d'erreurs (`OS_MetadataSync run=...`).
 
-- **Entité** : devise, IC. Sur la relation au parent : % de consolidation, % de détention, méthode.
-- **Compte** : type de compte, IC.
+## Purge
 
-En attendant, la voie la plus sûre pour ces ajouts reste le chargement XML, préparé et contrôlé ici.
+La table conserve tout. Les extractions de listes (`Mode = 'Extract'`) peuvent être purgées après 30 jours (requête en commentaire dans le script SQL).

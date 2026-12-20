@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrôle du périmètre détenu à 100 % – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Contrôle du périmètre détenu à 100 %</h1>
+<p><span class="pill info">Faisable : à construire</span></p>
+<p class="lead">Vérifier pour chaque entité que % de détention = % de consolidation = 100, que la méthode est l'intégration globale et que la devise est celle attendue. Lister toutes les exceptions.</p>
+
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur senior</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Avant chaque clôture, et après tout ajout d'entité</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Aucune (lecture seule) ; éventuellement une liste d'exceptions connues</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lecture des propriétés de relation des entités (par période et par scénario)</li><li>Comparaison avec la règle attendue (100 / 100 / FullConsolidation)</li><li>Liste des écarts, exportable</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U-&gt;&gt;O: Contrôler le périmètre (scénario, période)
+  O-&gt;&gt;OS: lecture des relations Entité / Parent
+  OS--&gt;&gt;O: % détention, % conso, méthode, devise
+  O--&gt;&gt;U: entités hors règle 100 % (à justifier)
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Lecture seule : aucun risque</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>ExecuteSequence (mode Extract enrichi des propriétés de relation)</li><li>ou GetAdoDataSetForAdapter sur un Data Adapter dédié</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Extension de la règle OS_MetadataSync, ou Data Adapter</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Les propriétés varient par scénario et par période : préciser lesquels contrôler</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

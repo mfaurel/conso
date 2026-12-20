@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renommage des descriptions (UD7 ou autre dimension) – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Renommage des descriptions (UD7 ou autre dimension)</h1>
+<p><span class="pill ok">Disponible dans l'outil</span></p>
+<p class="lead">Mettre à jour en masse les libellés de membres existants, avec un contrôle complet et un retour arrière documenté.</p>
+<p><a class="btn primary" href="../outil.html#rename" target="_blank" rel="noopener">Voir en démonstration</a></p>
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur, administrateur fonctionnel</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">À la demande : harmonisation des libellés, nouvelle nomenclature, traduction</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Liste des membres et de leurs nouvelles descriptions (Excel / CSV : member ; new_description ; comment)</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lire la liste actuelle des membres de la dimension depuis OneStream</li><li>Saisir ou coller les renommages, ou importer le modèle rempli</li><li>Contrôle automatique : membre inconnu, doublon, espaces parasites, caractères invisibles, longueur, description déjà utilisée</li><li>Dry run : OneStream relit chaque valeur actuelle et confirme ce qu'il ferait</li><li>Application après confirmation, puis relecture de chaque description écrite</li><li>Journal CSV / JSONL : valeur avant, valeur après, résultat, auteur, motif</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant O as Outil (page locale)
+  participant R as Relais local
+  participant OS as OneStream (API + règle)
+  U-&gt;&gt;O: Lire la liste actuelle
+  O-&gt;&gt;R: ExecuteSequence Mode=Extract
+  R-&gt;&gt;OS: appel API (clé de l'utilisateur)
+  OS--&gt;&gt;O: membres + descriptions (table de journal)
+  U-&gt;&gt;O: saisit / colle les renommages
+  O--&gt;&gt;U: contrôles + avant / après
+  U-&gt;&gt;O: Dry run (motif)
+  O-&gt;&gt;OS: ExecuteSequence Mode=DryRun
+  OS--&gt;&gt;O: would_update / unchanged / conflict / not_found
+  U-&gt;&gt;O: Appliquer (confirmation)
+  O-&gt;&gt;OS: ExecuteSequence Mode=Apply (mêmes lignes)
+  OS-&gt;&gt;OS: sauvegarde + relecture
+  OS--&gt;&gt;O: updated / conflict / error par ligne
+  O-&gt;&gt;R: écrit journaux/AAAA-MM/&lt;run&gt;.csv
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Membre existant dans la dimension ciblée</li><li>Pas de doublon</li><li>Valeur actuelle inchangée depuis la lecture (sinon « conflit »)</li><li>Relecture après écriture</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataManagement/ExecuteSequence (Extract, DryRun, Apply)</li><li>DataProvider/GetAdoDataSetForSqlCommand (lecture du journal)</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Règle OS_MetadataSync</li><li>Séquence OS_MetadataSync</li><li>Table XFC_MetadataSyncLog</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Description par défaut uniquement (pas encore les descriptions par langue)</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

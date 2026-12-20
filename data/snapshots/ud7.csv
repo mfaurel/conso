@@ -1,6 +1,0 @@
-﻿name;description;parent
-Root;Racine UD7;
-UD7_CAPEX;Capex;Root
-UD7_OPEX;Opex;Root
-UD7_RESTR;Restructuration;Root
-UD7_NONE;Aucun;Root

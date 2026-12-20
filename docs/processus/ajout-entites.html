@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajout d'entités (filiales détenues à 100 %) – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Ajout d'entités (filiales détenues à 100 %)</h1>
+<p><span class="pill warn">Dry run disponible, application à activer</span></p>
+<p class="lead">Créer de nouvelles entités sous la bonne holding, avec leur devise et leurs paramètres de consolidation, en signalant tout ce qui sort du périmètre détenu à 100 %.</p>
+<p><a class="btn primary" href="../outil.html#add_entity" target="_blank" rel="noopener">Voir en démonstration</a></p>
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur, administrateur</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Création ou acquisition de filiale</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>name ; description ; parent ; currency ; ownership_pct ; consolidation_pct ; method ; is_ic ; comment</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lire la liste actuelle des entités</li><li>Saisir les nouvelles entités (un parent peut être créé plus haut dans la liste)</li><li>Contrôles : code libre et valide, parent connu, devise ISO, % entre 0 et 100, avertissement si différent de 100, méthode connue</li><li>Dry run : OneStream vérifie que le code est libre et que le parent existe</li><li>Application (après activation par l'administrateur), puis relecture</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U-&gt;&gt;O: nouvelles entités (parent, devise, 100 %, méthode)
+  O--&gt;&gt;U: contrôles (code libre, parent connu, % = 100 ?)
+  U-&gt;&gt;O: Dry run
+  O-&gt;&gt;OS: DryRun : code libre ? parent existe ?
+  OS--&gt;&gt;O: would_create / exists
+  U-&gt;&gt;O: Appliquer
+  O-&gt;&gt;OS: Apply : membre + relation + propriétés
+  OS--&gt;&gt;O: created
+  Note over U,OS: étape suivante : profil Workflow + sécurité
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Code inexistant</li><li>Parent existant ou créé avant</li><li>% détention = % consolidation = 100, sinon avertissement</li><li>Méthode = FullConsolidation par défaut</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataManagement/ExecuteSequence</li><li>DataProvider/GetAdoDataSetForSqlCommand</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Règle OS_MetadataSync (CreateMember à valider)</li><li>Propriétés de relation : % consolidation, % détention, méthode</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Application réelle désactivée tant que CreateMember n'est pas validée en test</li><li>Profils Workflow et sécurité de la nouvelle entité : à ajouter (étape suivante)</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

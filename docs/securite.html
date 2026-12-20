@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clés et sécurité – Outil OneStream</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Clés, cookies et sécurité</h1>
+  <p class="lead">Le principe : <b>aucune clé ne quitte votre poste</b>, sauf vers OneStream. GitHub n'en voit jamais aucune, et ce site non plus.</p>
+
+  <h2>Où va votre clé</h2>
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant P as Page de l'outil (navigateur)
+  participant R as Relais local (localhost)
+  participant OS as OneStream
+  U->>P: colle sa clé (champ masqué)
+  Note over P: gardée en mémoire de l'onglet<br/>jamais écrite sur disque
+  P->>R: appel + clé (sur la machine, jamais sur le réseau)
+  R->>OS: HTTPS, en-tête Authorization (ou Cookie)
+  OS-->>R: réponse
+  R-->>P: réponse
+  R->>R: journal sans en-têtes ni clé
+  </pre>
+
+  <div class="grid">
+    <div class="card"><h3>Dans le navigateur</h3><p class="small">La clé est conservée en mémoire de l'onglet et effacée à sa fermeture. Option : la garder jusqu'à la fermeture du navigateur (stockage de session). Les profils enregistrés ne contiennent <b>jamais</b> la clé, ni l'export de configuration.</p></div>
+    <div class="card"><h3>Dans le relais local</h3><p class="small">Il écoute seulement sur <code>localhost</code>, ce qui le rend invisible depuis le réseau. Il exige une clé aléatoire différente à chaque lancement. Il ne transmet que vers des adresses <code>https</code> d'API, et n'écrit ni en-têtes ni clé dans ses journaux.</p></div>
+    <div class="card"><h3>Dans les journaux</h3><p class="small">Ils contiennent les membres, les valeurs avant et après, le résultat, votre nom, le motif et l'utilisateur OneStream. Jamais la clé.</p></div>
+    <div class="card"><h3>Sur GitHub</h3><p class="small">GitHub héberge uniquement ce site et le zip à télécharger. Aucune clé, aucune configuration, aucune donnée OneStream. En ligne, la page de démonstration est bloquée en mode démonstration.</p></div>
+  </div>
+
+  <h2>Quel type de clé ?</h2>
+  <div class="tablebox" style="max-height:none"><table>
+    <thead><tr><th>Type</th><th>Quand</th><th>Remarques</th></tr></thead>
+    <tbody>
+      <tr><td><b>Personal Access Token</b> (recommandé)</td><td>OneStream Cloud et utilisateurs d'un fournisseur d'identité externe</td><td>Généré dans OneStream IdentityServer, avec une durée limitée. Les actions sont attribuées à <b>votre</b> utilisateur dans l'audit OneStream. À régénérer à l'expiration.</td></tr>
+      <tr><td>Jeton OAuth (Bearer)</td><td>Installation fédérée (Entra ID, Okta…)</td><td>Durée courte (environ 1 h) : à recoller régulièrement.</td></tr>
+      <tr><td>Cookie de session</td><td>Seulement sur avis de l'administrateur</td><td>Passe obligatoirement par le relais local, car un navigateur interdit d'envoyer un cookie fourni par une page. Il est lié à une session qui expire sans prévenir et contourne les contrôles habituels de connexion. À éviter quand un PAT est possible.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Pourquoi un relais local ?</h2>
+  <p>Par sécurité, un navigateur interdit à une page d'appeler un autre site (ici OneStream), sauf si ce site l'autorise explicitement (en-têtes <i>CORS</i>). Une page ouverte depuis le disque n'a en général pas cette autorisation.
+    Le relais local contourne ce blocage proprement : la page s'adresse à <code>localhost</code>, qui transmet l'appel à OneStream comme le ferait n'importe quel programme.
+    Si votre administrateur autorise l'appel direct côté serveur, l'outil propose aussi le mode « appel direct », sans relais.</p>
+
+  <h2>Bonnes pratiques</h2>
+  <ul>
+    <li>Une clé <b>personnelle</b> par utilisateur, jamais partagée et jamais envoyée par e-mail ou par messagerie.</li>
+    <li>Une durée de vie courte, et une régénération dès qu'un doute existe.</li>
+    <li>Commencer par un environnement de <b>test</b>. L'outil affiche la production en rouge et y demande une confirmation renforcée.</li>
+    <li>Droits minimum : un utilisateur qui ne fait que des dry runs n'a pas besoin du droit de modifier les métadonnées. L'administrateur peut aussi réserver l'application à certaines personnes (<code>APPLY_USERS</code> dans la règle).</li>
+    <li>Archiver le dossier <code>journaux</code> avec les pièces de clôture.</li>
+  </ul>
+</main>
+<script src="assets/common.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

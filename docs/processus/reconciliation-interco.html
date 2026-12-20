@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réconciliation intercompagnie – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Réconciliation intercompagnie</h1>
+<p><span class="pill info">Faisable : à construire</span></p>
+<p class="lead">Afficher la matrice des écarts IC par paire d'entités et par compte, et suivre leur évolution d'un jour à l'autre pendant la clôture.</p>
+
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur, comptables des filiales</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Quotidien pendant la clôture</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Scénario, période, seuil de matérialité</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lecture du rapport de rapprochement IC</li><li>Filtre au-delà du seuil</li><li>Comparaison avec la veille</li><li>Export pour relance des filiales</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U-&gt;&gt;O: Rapprocher (période, seuil)
+  O-&gt;&gt;OS: Data Adapter IC
+  OS--&gt;&gt;O: paires, comptes, montants, écarts
+  O--&gt;&gt;U: écarts &gt; seuil, évolution vs veille, export
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Lecture seule</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataProvider/GetAdoDataSetForAdapter (Data Adapter IC)</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Data Adapter de rapprochement IC</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Dépend de la façon dont l'IC est modélisé dans l'application</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API OneStream et cas d'usage – Outil OneStream</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>API OneStream et cas d'usage</h1>
+  <p class="lead">Ce que l'API REST de OneStream permet, ce qu'elle ne permet pas, et ce que d'autres entreprises automatisent avec.
+    Les chemins et versions dépendent de la release : vérifiez-les dans le <i>REST API Implementation Guide</i> de votre version.</p>
+
+  <h2>Les points d'entrée</h2>
+  <div class="tablebox" style="max-height:none"><table>
+    <thead><tr><th>Endpoint</th><th>Rôle</th><th>Utilisé par l'outil</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">POST api/DataManagement/ExecuteSequence</td><td>Lance une séquence Data Management et renvoie succès ou échec. C'est le point d'entrée de toute automatisation « qui agit ».</td><td><span class="pill ok">oui</span></td></tr>
+      <tr><td class="mono">POST api/DataManagement/ExecuteStep</td><td>Lance une seule étape Data Management. Dans les versions récentes, sequence et step sont réunis dans un endpoint unique avec un paramètre.</td><td><span class="pill info">pistes</span></td></tr>
+      <tr><td class="mono">POST api/DataProvider/GetAdoDataSetForAdapter</td><td>Renvoie en JSON le résultat d'un Data Adapter de dashboard : Cube View, SQL, méthode… C'est le point d'entrée de toute automatisation « qui lit ». Un message d'obsolescence est signalé dans la communauté : vérifiez son remplaçant dans votre version.</td><td><span class="pill info">pistes</span></td></tr>
+      <tr><td class="mono">POST api/DataProvider/GetAdoDataSetForSqlCommand</td><td>Exécute une requête SQL en lecture sur la base de l'application ou du framework.</td><td><span class="pill ok">oui (journal)</span></td></tr>
+      <tr><td class="mono">POST api/Authentication/LogonAndReturnCookie</td><td>Ouverture de session qui renvoie un cookie, utilisée par les anciennes versions de l'API.</td><td><span class="pill info">option cookie</span></td></tr>
+      <tr><td class="mono">Variantes asynchrones (7.2.0+)</td><td>Recommandées pour les gros volumes et les traitements longs, comme une consolidation.</td><td><span class="pill info">pistes</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout"><b>À retenir :</b> l'API ne sait pas, à elle seule, créer un compte ou renommer un membre.
+    Le schéma standard, celui qu'utilise l'outil, consiste à lancer par l'API une séquence Data Management qui exécute une <b>règle métier</b> (Business Rule), puis à relire son résultat par un Data Adapter ou une requête SQL.
+    Toute nouvelle automatisation suit donc deux étapes : écrire la règle dans OneStream, puis l'appeler depuis l'extérieur.</div>
+
+  <h2>Authentification</h2>
+  <ul>
+    <li><b>Personal Access Token (PAT)</b> : obligatoire pour les environnements hébergés par OneStream et pour les utilisateurs d'un fournisseur d'identité externe. Il est envoyé en <code>Authorization: Bearer …</code>.</li>
+    <li><b>OAuth 2.0 / OpenID Connect</b> : pour les installations hébergées par le client, avec un fournisseur d'identité externe (Microsoft Entra ID, Okta, PingFederate).</li>
+    <li><b>Session / cookie</b> : historique (<code>LogonAndReturnCookie</code>). L'outil le propose en option, via le relais local uniquement, et sur avis de l'administrateur.</li>
+  </ul>
+
+  <h2>Ce que d'autres automatisent</h2>
+  <div class="grid">
+    <div class="card"><h3>Piloter le Data Management de l'extérieur</h3>
+      <p class="small">Un ordonnanceur ou un script externe déclenche des étapes ou des séquences DM (chargements, calculs) par l'API, au lieu de le faire à la main dans OneStream. C'est le cas d'usage que OneStream documente lui-même.</p>
+      <p class="small"><a href="https://documentation.onestream.com/docs/Content/Design%20and%20Reference/Foundation%20Guides/Exposing%20Data%20Management%20Automation.html" target="_blank" rel="noopener">OneStream : exposer l'automatisation DM</a> ·
+        <a href="https://community.onestreamsoftware.com/t5/Workflow-and-Data-Integration/Executing-DM-Step-using-RESTAPI/m-p/36266" target="_blank" rel="noopener">Communauté : exécuter une étape DM via REST</a></p></div>
+    <div class="card"><h3>Pousser des données et récupérer un compte rendu</h3>
+      <p class="small">Un système externe envoie des données dans OneStream, lance le traitement, puis lit un résultat détaillé via un Data Adapter. L'outil reprend ce schéma « agir puis relire ».</p>
+      <p class="small"><a href="https://community.onestreamsoftware.com/t5/Workflow-and-Data-Integration/REST-API-data-push-into-OneStream-How-can-we-create-a-custom/m-p/38251" target="_blank" rel="noopener">Communauté : push de données et réponse personnalisée</a></p></div>
+    <div class="card"><h3>Synchroniser les métadonnées depuis un référentiel</h3>
+      <p class="small">Des entités ou comptes mis à jour automatiquement depuis un outil de gestion des données de référence (MDM, ERP). La détection des changements se fait à l'extérieur, puis les modifications sont poussées dans OneStream. Power Automate est cité comme option.</p>
+      <p class="small"><a href="https://community.onestream.com/application-build-6/automatic-update-of-metadata-in-onestream-115" target="_blank" rel="noopener">Communauté : mise à jour automatique des métadonnées</a></p></div>
+    <div class="card"><h3>Reporting Power BI / Microsoft Fabric</h3>
+      <p class="small">Microsoft fournit un connecteur Power Query OneStream (Power BI, Dataflow Gen2) qui lit les Data Adapters. Il recommande de laisser la logique de consolidation dans OneStream et de seulement lire le résultat. Les pipelines Fabric ne sont pas encore pris en charge.</p>
+      <p class="small"><a href="https://learn.microsoft.com/power-query/connectors/onestream" target="_blank" rel="noopener">Microsoft Learn : connecteur OneStream</a></p></div>
+    <div class="card"><h3>Extraction vers un entrepôt de données</h3>
+      <p class="small">Des pipelines Python (par exemple avec la bibliothèque dlt) extraient les Data Adapters vers Fabric, DuckDB ou une base SQL pour l'analyse et l'archivage.</p>
+      <p class="small"><a href="https://dlthub.com/context/source/onestream" target="_blank" rel="noopener">dltHub : source OneStream</a></p></div>
+    <div class="card"><h3>Archiver les résultats dans une base externe</h3>
+      <p class="small">Une règle appelle un Data Adapter et écrit le résultat dans une base externe, par exemple pour garder l'historique des contrôles de clôture.</p>
+      <p class="small"><a href="https://community.onestreamsoftware.com/t5/Rules/Call-Data-Adapter-in-BR-and-Store-Results-in-External-Database/td-p/33408" target="_blank" rel="noopener">Communauté : Data Adapter vers base externe</a></p></div>
+  </div>
+
+  <h2>Ce que cela donne pour un consolidateur (périmètre à 100 %)</h2>
+  <p>Chaque idée ci-dessous a sa fiche, avec diagramme de séquence, contrôles et API utilisées :</p>
+  <div class="tablebox" style="max-height:none"><table>
+    <thead><tr><th>Besoin</th><th>Schéma API</th><th>Fiche</th></tr></thead>
+    <tbody>
+      <tr><td>Renommer, créer des membres</td><td>ExecuteSequence + règle, puis relecture SQL</td><td><a href="processus/renommage-descriptions.html">renommage</a>, <a href="processus/ajout-entites.html">entités</a>, <a href="processus/ajout-comptes.html">comptes</a></td></tr>
+      <tr><td>Vérifier que tout est à 100 % / intégration globale</td><td>Lecture via une règle ou un Data Adapter</td><td><a href="processus/controle-perimetre-100.html">contrôle du périmètre</a></td></tr>
+      <tr><td>Minoritaires nuls, titres éliminés, bilan équilibré</td><td>GetAdoDataSetForAdapter (Cube View)</td><td><a href="processus/controles-post-conso.html">contrôles post-conso</a></td></tr>
+      <tr><td>Écarts intercompagnie</td><td>GetAdoDataSetForAdapter</td><td><a href="processus/reconciliation-interco.html">réconciliation IC</a></td></tr>
+      <tr><td>Enchaîner statut, taux, consolidation et contrôles</td><td>ExecuteSequence (asynchrone) + lectures</td><td><a href="processus/orchestration-cloture.html">orchestration de clôture</a></td></tr>
+      <tr><td>Mapper les comptes locaux</td><td>ExecuteSequence + règle de transformation</td><td><a href="processus/mapping-comptes.html">mapping</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Sources</h2>
+  <ul class="small">
+    <li><a href="https://documentation.onestream.com/docs/Content/PDFs/REST_API_Implementation_Guide.pdf" target="_blank" rel="noopener">OneStream – REST API Implementation Guide</a></li>
+    <li><a href="https://documentation.onestream.com/docs/Content/REST%20API/OneStream%20Web%20API%20Endpoints.html" target="_blank" rel="noopener">OneStream – Web API Endpoints</a></li>
+    <li><a href="https://documentation.onestream.com/docs/Content/REST%20API/Data%20Provider%20API.html" target="_blank" rel="noopener">OneStream – Data Provider API</a></li>
+    <li><a href="https://documentation.onestream.com/1375907/Content/IDM/About%20Using%20Personal%20Access%20Tokens%20in%20APIs.html" target="_blank" rel="noopener">OneStream – Personal Access Tokens dans les API</a></li>
+    <li><a href="https://learn.microsoft.com/power-query/connectors/onestream" target="_blank" rel="noopener">Microsoft Learn – connecteur Power Query OneStream</a></li>
+  </ul>
+</main>
+<script src="assets/common.js"></script>
+</body>
+</html>

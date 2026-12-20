@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export des résultats vers Excel / Power BI – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Export des résultats vers Excel / Power BI</h1>
+<p><span class="pill info">Piste</span></p>
+<p class="lead">Récupérer les résultats consolidés pour le reporting. Pour Power BI, Microsoft propose déjà un connecteur OneStream.</p>
+
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Contrôle de gestion, direction financière</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Après clôture</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Cube View ou Data Adapter publié</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lecture du jeu de données</li><li>Export CSV / Excel daté</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant O as Outil ou Power BI
+  participant OS as OneStream
+  U-&gt;&gt;O: Exporter (période)
+  O-&gt;&gt;OS: Data Adapter de reporting
+  OS--&gt;&gt;O: résultats consolidés
+  O--&gt;&gt;U: fichier daté
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Lecture seule</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>GetAdoDataSetForAdapter</li><li>Connecteur Power Query OneStream (Power BI / Fabric)</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Data Adapter de reporting</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Pour Power BI, préférer le connecteur officiel</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrôles post-consolidation (spécial 100 %) – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Contrôles post-consolidation (spécial 100 %)</h1>
+<p><span class="pill info">Faisable : à construire</span></p>
+<p class="lead">Batterie de contrôles automatiques : bilan équilibré, ouverture + flux = clôture, titres éliminés contre capitaux propres, intérêts minoritaires nuls, dividendes intragroupe éliminés, écart de conversion expliqué.</p>
+
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur senior, commissaires aux comptes</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Après chaque consolidation</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Scénario, période</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Lecture des soldes consolidés clés</li><li>Application des règles de contrôle</li><li>Rapport OK / KO avec montants</li><li>Archivage dans le journal</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U-&gt;&gt;O: Contrôler (période)
+  O-&gt;&gt;OS: soldes consolidés (Data Adapter)
+  OS--&gt;&gt;O: bilan, flux, minoritaires, titres, dividendes
+  O--&gt;&gt;U: tableau OK / KO + écarts chiffrés
+  O-&gt;&gt;O: journal du contrôle
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Avec 100 % de détention : intérêts minoritaires = 0 sur toutes les entités</li><li>Titres de participation = 0 après élimination</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>GetAdoDataSetForAdapter (Cube View / Data Adapter)</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Data Adapter de contrôles</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>La liste des contrôles est à valider avec le consolidateur</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>
