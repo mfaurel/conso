@@ -3,6 +3,7 @@
 //   outil/modeles/*.csv                        (modeles a remplir)
 //   docs/outil.html                            (meme page, demonstration en ligne)
 //   docs/processus/*.html                      (une fiche par processus)
+//   docs/feuille-de-route.html, FEUILLE-DE-ROUTE.md (a faire, depuis src/site/roadmap.mjs)
 //   docs/telechargement/OneStream-Outil.zip    (tout le necessaire pour le poste local)
 // Usage : node build/build.mjs          -> ecrit les fichiers
 //         node build/build.mjs --check  -> echoue si les fichiers commites ne sont pas a jour
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { deflateRawSync } from "node:zlib";
 import { PROCESSES, STATUS } from "../src/site/processes.mjs";
+import { AXES, TYPES } from "../src/site/roadmap.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECK = process.argv.includes("--check");
@@ -99,6 +101,86 @@ Les processus « disponibles » se testent tout de suite en démonstration. Les 
 ${PROCESSES.map((p) => `<tr><td><a href="${p.id}.html"><b>${esc(p.title)}</b></a></td><td class="small">${esc(p.summary)}</td><td><span class="pill ${STATUS[p.status][0]}">${esc(STATUS[p.status][1])}</span></td></tr>`).join("\n")}
 </tbody></table></div>`;
 put("docs/processus/index.html", layout("Processus", index, 1));
+
+// ------------------------------------------------------------------ 3 bis. feuille de route (page + markdown)
+{
+  const PRIO = { P1: "Prochain lot", P2: "Ensuite", P3: "Si utile" };
+  const EFFORT = { S: "moins d'une journée", M: "quelques jours", L: "une semaine ou plus" };
+  const all = AXES.flatMap((a) => a.items.map((it, i) => ({ ...it, id: `${a.id}-${String(i + 1).padStart(2, "0")}` })));
+  const count = (f) => all.filter(f).length;
+  const preview = `<h2>Aperçu : connexion, confirmation et compte rendu</h2>
+<p class="small muted">Maquette des trois éléments prioritaires (ID-01, EX-01, EX-06). Valeurs fictives.</p>
+<div class="grid">
+  <div class="card"><h3>Badge en haut à droite</h3>
+    <p><span class="badge test">TEST</span> <span class="badge" style="background:var(--ok-soft);color:var(--ok)">● connecté</span></p>
+    <p class="small"><b>j.martin</b> · Jeanne Martin<br>Application <code>CONSO_TEST</code><br><span class="muted">vérifié il y a 2 min · peut appliquer</span></p>
+    <p class="small muted">Un clic ouvre le panneau « Où suis-je ? » : serveur, profil, dimension, filtre, liste lue le…</p></div>
+  <div class="card"><h3>Confirmation avant exécution</h3>
+    <p class="small"><b>Vous allez appliquer 42 modifications</b><br>
+    TEST · CONSO_TEST · utilisateur j.martin<br>Renommage · <code>UD7_Principal</code> (UD7#Root.Descendants)</p>
+    <p class="small">Résultat prévu (dry run de 10:42) : 42 modifiées, 3 inchangées ignorées, 0 erreur.<br>
+    <span class="old">Capex</span> → <span class="new">Investissements (CAPEX)</span> · …</p>
+    <p class="small muted">Réversible : retour arrière en un clic depuis le journal.</p>
+    <p class="row"><button>Annuler</button><button class="primary">Exécuter</button></p></div>
+  <div class="card"><h3>Compte rendu d'audit</h3>
+    <p class="small">Lot <code>apply-20261220-104512</code> · 6 s · j.martin<br>
+    <span class="pill ok">modifié</span> 42 &nbsp; <span class="pill info">inchangé</span> 3 &nbsp; <span class="pill err">erreur</span> 0</p>
+    <p class="small">Vérification après application : <b>0 écart</b>.<br>Journal : <code>journaux\\2026-12\\apply-…csv</code></p>
+    <p class="row"><button>Copier le résumé</button><button>Imprimer</button></p></div>
+</div>`;
+  const row = (it) => `<tr data-type="${it.type}" data-prio="${it.prio}">
+<td class="mono small">${esc(it.id)}</td>
+<td><b>${esc(it.t)}</b>${it.ask ? ' <span class="pill warn">demandé</span>' : ""}<div class="small muted">${esc(it.d)}</div>${it.dep ? `<div class="small">Dépend de : ${esc(it.dep)}</div>` : ""}</td>
+<td class="small">${esc(TYPES[it.type])}</td>
+<td><span class="pill ${it.prio === "P1" ? "err" : it.prio === "P2" ? "warn" : "info"}">${esc(it.prio)}</span></td>
+<td class="small" title="${esc(EFFORT[it.effort])}">${esc(it.effort)}</td></tr>`;
+  let n = 0;
+  const sections = AXES.map((a) => {
+    const items = a.items.map((it) => ({ ...it, id: all[n++].id }));
+    return `<h2 id="${a.id}">${esc(a.title)}</h2>
+<p class="small muted">${esc(a.intro)}</p>
+<div class="tablebox" style="max-height:none"><table>
+<thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
+<tbody>${items.map(row).join("\n")}</tbody></table></div>`;
+  }).join("\n");
+  const body = `<h1>Feuille de route</h1>
+<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Rien n'est encore engagé : cette liste sert à choisir ensemble le prochain lot.
+La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l'identité de connexion et la confirmation avant exécution.</p>
+<div class="kpis">
+  <div class="kpi"><b>${all.length}</b><span>éléments</span></div>
+  ${Object.entries(PRIO).map(([k, l]) => `<div class="kpi"><b>${count((i) => i.prio === k)}</b><span>${esc(k)} · ${esc(l)}</span></div>`).join("")}
+  <div class="kpi"><b>${count((i) => i.ask)}</b><span>demandés</span></div>
+  <div class="kpi"><b>${count((i) => i.dep)}</b><span>dépendent de OneStream ou de l'admin</span></div>
+</div>
+<div class="card"><div class="row">
+  <label>Priorité <select id="fPrio"><option value="">Toutes</option>${Object.entries(PRIO).map(([k, l]) => `<option value="${k}">${k} · ${esc(l)}</option>`).join("")}</select></label>
+  <label>Type <select id="fType"><option value="">Tous</option>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
+  <span class="small muted">Effort : S = ${esc(EFFORT.S)}, M = ${esc(EFFORT.M)}, L = ${esc(EFFORT.L)}.</span>
+</div>
+<p class="small" style="margin:10px 0 0">Thèmes : ${AXES.map((a) => `<a href="#${a.id}">${esc(a.title)}</a>`).join(" · ")}</p></div>
+${preview}
+${sections}
+<script>
+  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value;
+    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t); }); };
+  document.getElementById("fPrio").onchange = f; document.getElementById("fType").onchange = f;
+</script>`;
+  put("docs/feuille-de-route.html", layout("Feuille de route", body, 0));
+
+  const md = [`# Feuille de route`, ``,
+    `Généré depuis \`src/site/roadmap.mjs\` (ne pas modifier à la main). Version en ligne : page « Feuille de route » du site.`, ``,
+    `Priorité : P1 = ${PRIO.P1}, P2 = ${PRIO.P2}, P3 = ${PRIO.P3}. Effort : S = ${EFFORT.S}, M = ${EFFORT.M}, L = ${EFFORT.L}.`, ``];
+  n = 0;
+  for (const a of AXES) {
+    md.push(`## ${a.title}`, ``, a.intro, ``);
+    for (const it of a.items) {
+      const id = all[n++].id;
+      md.push(`- [ ] **${id} · ${it.t}** (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
+    }
+    md.push(``);
+  }
+  put("FEUILLE-DE-ROUTE.md", md.join("\n"));
+}
 
 // ------------------------------------------------------------------ 4. zip
 const crcTable = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });

@@ -6,10 +6,11 @@
     ["index.html", "Accueil"],
     ["outil.html", "Démonstration"],
     ["processus/index.html", "Processus"],
-    ["api.html", "API & cas d'usage"],
-    ["guide.html", "Guide utilisateur"],
+    ["api.html", "API"],
+    ["guide.html", "Guide"],
     ["securite.html", "Clés & sécurité"],
-    ["installation.html", "Installation OneStream"],
+    ["installation.html", "Installation"],
+    ["feuille-de-route.html", "Feuille de route"],
   ];
   const path = location.pathname;
   const isActive = (href) => {
