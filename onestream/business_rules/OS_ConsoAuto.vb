@@ -14,8 +14,8 @@
 '
 ' LANCEMENT PAR LE TASK SCHEDULER DE ONESTREAM : la tache planifiee ne fournit que Cube, Entity, Scenario,
 ' Time et CalcType (valeurs fixes saisies dans la tache). Sans RunId, l'etape Start en cree un
-' ("sched-AAAAMMJJ-HHMMSS") et l'etape Report retrouve le dernier lancement "sched-" non termine du meme
-' cube. Sans Payload, les controles sont ceux de SCHED_CHECKS ci-dessous (definis par l'administrateur).
+' ("sched-AAAAMMJJ-HHMMSS-xxxxxxxx") et l'etape Report retrouve le dernier lancement "sched-" non termine du
+' meme utilisateur, cube, entite, scenario et periode. Un RunId "sched-" fourni par un appelant est refuse. Sans RunId (lancement planifie), les controles sont toujours ceux de SCHED_CHECKS ci-dessous (definis par l'administrateur) et tout Payload envoye est ignore.
 '
 ' Journal (meme table que OS_MetadataSync, XFC_MetadataSyncLog) :
 '   Mode = ConsoStart  : une ligne "started" des que OneStream a recu la demande (ou "refused") ;
@@ -69,13 +69,19 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
                 ' Periode relative acceptee dans la tache planifiee : "M" (mois en cours) ou "M-1" (mois precedent).
                 job.Time = ResolveTime(job.Time)
                 Dim step As String = nvp.XFGetValue("Step", "")
-                If String.IsNullOrWhiteSpace(job.RunId) Then
+                ' Les identifiants "sched-" sont reserves aux lancements du planificateur : un appelant ne peut pas
+                ' en fournir un pour se faire passer pour l'un d'eux.
+                If Not String.IsNullOrWhiteSpace(job.RunId) AndAlso job.RunId.StartsWith("sched-", StringComparison.OrdinalIgnoreCase) Then
+                    Throw New XFException(si, "OS_ConsoAuto : identifiant reserve au planificateur.")
+                End If
+                Dim scheduled As Boolean = String.IsNullOrWhiteSpace(job.RunId)
+                If scheduled Then
                     ' Lancement par le Task Scheduler : pas de RunId fourni.
                     If step = "Start" Then
-                        job.RunId = "sched-" & DateTime.Now.ToString("yyyyMMdd-HHmmss")
+                        job.RunId = "sched-" & DateTime.Now.ToString("yyyyMMdd-HHmmss") & "-" & Guid.NewGuid().ToString("N").Substring(0, 8)
                     ElseIf step = "Report" Then
-                        job.RunId = FindOpenScheduledRun(si, job.Cube)
-                        If String.IsNullOrEmpty(job.RunId) Then Throw New XFException(si, "OS_ConsoAuto : aucun lancement planifie en attente de rapport pour le cube " & job.Cube & ".")
+                        job.RunId = FindOpenScheduledRun(si, job)
+                        If String.IsNullOrEmpty(job.RunId) Then Throw New XFException(si, "OS_ConsoAuto : aucun lancement planifie en attente de rapport pour ce perimetre et cet utilisateur.")
                     End If
                 End If
                 If String.IsNullOrWhiteSpace(job.RunId) OrElse Not Regex.IsMatch(job.RunId, "^[A-Za-z0-9_-]{1,80}$") Then Throw New XFException(si, "OS_ConsoAuto : RunId manquant ou invalide.")
@@ -98,8 +104,9 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
 
                     Case "Report"
                         Dim checks As JArray
-                        If String.IsNullOrEmpty(nvp.XFGetValue("Payload", "")) Then
-                            ' Lancement planifie : controles definis dans la regle (SCHED_CHECKS).
+                        If scheduled Then
+                            ' Lancement planifie : controles definis dans la regle (SCHED_CHECKS) ; toute charge utile
+                            ' envoyee par l'appelant est ignoree.
                             checks = New JArray()
                             For Each sc In SCHED_CHECKS
                                 checks.Add(New JObject From {{"Label", sc(0)}, {"Script", sc(1)}, {"Expected", sc(2)}, {"Tolerance", sc(3)}})
@@ -152,12 +159,16 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
             End Try
         End Function
 
-        ''' <summary>Dernier lancement planifie (RunId sched-...) du cube, demarre mais sans rapport.</summary>
-        Private Function FindOpenScheduledRun(ByVal si As SessionInfo, ByVal cube As String) As String
+        ''' <summary>Dernier lancement planifie (RunId sched-...) demarre par le MEME utilisateur, avec les memes cube, entite,
+        ''' scenario et periode (memorises a l'etape Start), et qui n'a pas encore de rapport.</summary>
+        Private Function FindOpenScheduledRun(ByVal si As SessionInfo, ByVal job As ConsoJob) As String
             Dim sql As String = "SELECT TOP 1 s.RunId FROM " & LOG_TABLE & " s WHERE s.Mode = 'ConsoStart' AND s.Status = 'started' AND s.RunId LIKE 'sched-%'" &
-                " AND s.DimName = @Cube AND NOT EXISTS (SELECT 1 FROM " & LOG_TABLE & " r WHERE r.RunId = s.RunId AND r.Mode = 'ConsoReport' AND r.LineNo = 0)" &
+                " AND s.DimName = @Cube AND s.MemberName = @Entity AND s.BeforeValue = @Pov AND s.UserName = @User AND NOT EXISTS (SELECT 1 FROM " & LOG_TABLE & " r WHERE r.RunId = s.RunId AND r.Mode = 'ConsoReport' AND r.LineNo = 0)" &
                 " ORDER BY s.LogId DESC"
-            Dim p As New List(Of DbParamInfo) From {New DbParamInfo("@Cube", cube)}
+            Dim p As New List(Of DbParamInfo) From {
+                New DbParamInfo("@Cube", job.Cube), New DbParamInfo("@Entity", job.Entity),
+                New DbParamInfo("@Pov", String.Format("{0} / {1} / {2}", job.Cube, job.Scenario, job.Time)),
+                New DbParamInfo("@User", si.UserName)}
             Using dbConn As DbConnInfo = BRApi.Database.CreateApplicationDbConnInfo(si)
                 Dim dt As DataTable = BRApi.Database.ExecuteSql(dbConn, sql, p, False)
                 If dt IsNot Nothing AndAlso dt.Rows.Count > 0 Then Return Convert.ToString(dt.Rows(0)(0))

@@ -82,7 +82,7 @@ Les requêtes de lecture du paramétrage, modifiables et importables avec une co
 
 La planification de l'outil tourne dans le navigateur : la page et le relais doivent rester ouverts, poste allumé. Pour une planification indépendante de tout poste (recommandé), planifier la séquence dans le *Task Scheduler* de OneStream : une tâche par créneau, avec `Cube`, `Entity`, `Scenario`, `Time` et `CalcType` (le guide pas à pas est sur la page *Automatisation* du site). Particularités de ce mode :
 
-- l'outil n'envoie alors ni `RunId` ni liste de contrôles : l'étape `Start` génère un identifiant `sched-AAAAMMJJ-HHMMSS`, l'étape `Report` retrouve le dernier lancement planifié du même cube sans rapport ;
+- l'outil n'envoie alors ni `RunId` ni liste de contrôles : l'étape `Start` génère un identifiant unique `sched-AAAAMMJJ-HHMMSS-xxxxxxxx` (un identifiant `sched-` fourni par un appelant est refusé), l'étape `Report` retrouve le dernier lancement planifié sans rapport du même utilisateur, cube, entité, scénario et période ;
 - les contrôles sont ceux de `SCHED_CHECKS` en tête de règle (à renseigner : vide par défaut, le rapport ne contient alors que la ligne de synthèse) ;
 - `Time` accepte `M-1` (mois précédent) et `M` (mois en cours), résolus à chaque lancement : rien à modifier chaque mois ;
 - le compte qui exécute la tâche doit figurer dans `CONSO_USERS` ;
