@@ -13,15 +13,11 @@ Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte O
 
 Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.
 
-- [ ] **EX-09 · Barre de progression et arrêt propre** (P2, M, Confort d'usage)  
-  Pourcentage par paquet et bouton « Arrêter après le paquet en cours » pour les gros lots. Le journal indique où l'exécution s'est arrêtée.
 
 ## Voir la structure : arborescence et contexte
 
 Savoir sur quel membre, quel parent et quelle branche on agit.
 
-- [ ] **NAV-04 · Fiche membre au survol** (P2, S, Confort d'usage)  
-  Description, parent, nombre d'enfants, propriétés principales (devise, type de compte, IC) lorsqu'elles sont lues.
 - [ ] **NAV-05 · Lecture des propriétés des membres** (P2, M, OneStream / admin, dépend de : Règle OS_MetadataSync)  
   Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.
 - [ ] **NAV-06 · Parents multiples** (P3, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
@@ -45,12 +41,6 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
   Avec contrôle de cycle et aperçu de l'arbre avant / après.
 - [ ] **FN-10 · Modifier des propriétés** (P2, L, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
   Devise d'entité, type de compte, caractère IC, textes. Même circuit que le renommage, avec retour arrière.
-- [ ] **FN-11 · Comparer deux environnements** (P2, M, Fonctionnalité)  
-  Lire la même dimension sur TEST et PRODUCTION et afficher les écarts (membres manquants, descriptions, parents). Génère au choix les lignes pour aligner l'un sur l'autre.
-- [ ] **FN-12 · Comparer à un référentiel Excel** (P2, S, Fonctionnalité)  
-  Importer le référentiel de la DAF et produire automatiquement les lignes de renommage ou d'ajout nécessaires.
-- [ ] **FN-13 · Promouvoir un lot de TEST vers PRODUCTION** (P2, S, Fonctionnalité)  
-  Rejouer un journal appliqué en test sur la production, avec un nouveau dry run obligatoire.
 - [ ] **FN-14 · Contrôle du périmètre détenu à 100 %** (P2, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
   Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.
 - [ ] **FN-16 · Désactivation / suppression de membres** (P3, L, Fonctionnalité, dépend de : Administrateur OneStream)  
@@ -60,8 +50,6 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
 
 Rendre la saisie plus rapide et moins sujette aux erreurs.
 
-- [ ] **QOL-10 · Listes très longues** (P2, M, Confort d'usage)  
-  Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.
 
 ## Tests et qualité
 
@@ -69,16 +57,8 @@ Prouver que chaque version fonctionne avant de la publier.
 
 - [ ] **TST-03 · Recette de la règle en environnement de test** (P1, M, Test, dépend de : Administrateur OneStream)  
   Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.
-- [ ] **TST-04 · Tests de volume** (P2, S, Test)  
-  5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.
-- [ ] **TST-06 · Navigateurs** (P2, S, Test)  
-  Edge, Chrome, Firefox ; ouverture directe et via le relais.
-- [ ] **TST-07 · Accessibilité** (P2, M, Test)  
-  Navigation complète au clavier, lecteurs d'écran, contrastes de la charte.
 - [ ] **TST-08 · Poste verrouillé** (P1, S, Test, dépend de : Support informatique)  
   Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.
-- [ ] **TST-09 · Analyse statique** (P3, S, Test)  
-  ESLint pour le JavaScript, PSScriptAnalyzer pour le relais, vérification des liens du site.
 
 ## Sécurité
 
@@ -114,12 +94,6 @@ Faire tourner les tâches répétitives sans y penser. Principe retenu : le lanc
   Entités certifiées, taux, consolidation, contrôles, rapport : une seule séquence planifiée, qui s'arrête proprement au premier écart bloquant.
 - [ ] **AUTO-06 · E-mail de synthèse en fin de consolidation** (P2, S, OneStream / admin, dépend de : Administrateur OneStream)  
   Envoi depuis OneStream (notifications de tâche ou règle) : statut, contrôles en écart, lien vers l'outil. Utile quand personne n'a l'outil ouvert.
-- [ ] **AUTO-07 · Relais démarré avec la session Windows** (P2, S, Mise à jour)  
-  Raccourci ou tâche Windows qui lance le relais à l'ouverture de session, pour qu'un poste dédié soit prêt pour la planification de l'outil sans manipulation.
-- [ ] **AUTO-08 · Poste dédié à la surveillance** (P3, M, Confort d'usage)  
-  Mode d'affichage plein écran avec statut des consolidations du jour, pour un écran de suivi pendant la clôture.
-- [ ] **AUTO-09 · Archivage automatique des journaux** (P3, S, Mise à jour)  
-  Copie planifiée du dossier journaux vers un partage réseau (tâche Windows), avec purge des fichiers anciens.
 - [ ] **AUTO-10 · Alerte Teams ou webhook** (P3, M, Sécurité, dépend de : Sécurité informatique)  
   Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.
 
@@ -127,9 +101,5 @@ Faire tourner les tâches répétitives sans y penser. Principe retenu : le lanc
 
 Garder l'utilisateur non technique autonome.
 
-- [ ] **DOC-02 · Versions publiées** (P2, S, Mise à jour)  
-  Une version GitHub par livraison, avec le zip attaché et la liste des nouveautés.
 - [ ] **DOC-03 · Démonstration animée** (P2, S, Documentation)  
   Courte animation du circuit complet sur l'accueil.
-- [ ] **DOC-04 · Guide imprimable** (P3, S, Documentation)  
-  Version PDF du guide utilisateur.

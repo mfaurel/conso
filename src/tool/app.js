@@ -107,7 +107,7 @@
 
   // ------------------------------------------------------------------ utilitaires UI
   function toast(msg) {
-    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    const t = $("toast"); t.setAttribute("role", "status"); t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 6000);
   }
   function download(name, content, type) {
@@ -123,13 +123,23 @@
       $("modalBody").innerHTML = bodyHtml;
       $("modalBox").classList.toggle("wide", wide);
       const ok = $("modalOk"), cancel = $("modalCancel");
+      const back = document.activeElement;
       ok.textContent = okLabel; ok.className = danger ? "danger" : "primary";
       cancel.textContent = cancelLabel; cancel.hidden = hideCancel;
       const refresh = () => (ok.disabled = check ? !check() : false);
       $("modalBody").oninput = refresh; $("modalBody").onchange = refresh; refresh();
       $("modal").hidden = false;
-      const close = (v) => { $("modal").hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener("keydown", onKey); resolve(v); };
-      const onKey = (e) => { if (e.key === "Escape") close(false); };
+      const close = (v) => { $("modal").hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener("keydown", onKey); if (back && back.focus && document.contains(back)) back.focus(); resolve(v); };
+      const onKey = (e) => {
+        if (e.key === "Escape") close(false);
+        if (e.key === "Tab") { // le focus reste dans la fenetre
+          const f = [...$("modalBox").querySelectorAll("button, input, select, textarea, summary, a[href]")].filter((x) => !x.disabled && x.offsetParent !== null);
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !$("modalBox").contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (document.activeElement === last || !$("modalBox").contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+        }
+      };
       document.addEventListener("keydown", onKey);
       ok.onclick = () => close(true);
       cancel.onclick = () => close(false);
@@ -156,7 +166,7 @@
     exists: ["err", "existe déjà"], missing_result: ["warn", "sans réponse"],
     ok: ["ok", "conforme"], ko: ["err", "écart"], info: ["info", "information"], started: ["info", "lancée"], running: ["warn", "en cours"],
     finished: ["ok", "terminée"], finished_with_issues: ["warn", "terminée avec écarts"], failed: ["err", "échec"], timeout: ["err", "sans rapport"],
-    refused: ["err", "refusée"], missed: ["warn", "manquée"],
+    not_sent: ["warn", "non envoyée"], refused: ["err", "refusée"], missed: ["warn", "manquée"],
   };
   const pill = (s) => { const [c, l] = STATUS[s] || ["err", s]; return `<span class="pill ${c}">${esc(l)}</span>`; };
 
@@ -194,11 +204,39 @@
     } });
   }
 
+  // ------------------------------------------------------------------ fiche membre au survol
+  let cardSnap = null;
+  const kidsCache = new WeakMap();
+  function memberCard(snap, name, anchor) {
+    const m = snap && name ? snap.map.get(C.fold(name)) : null;
+    let el = $("memberCard");
+    if (!m) { if (el) el.hidden = true; return; }
+    let kids = kidsCache.get(snap);
+    if (!kids) { kids = new Map(); snap.map.forEach((x) => { const p = C.fold(x.parent || ""); if (p) kids.set(p, (kids.get(p) || 0) + 1); }); kidsCache.set(snap, kids); }
+    if (!el) { el = document.createElement("div"); el.id = "memberCard"; el.className = "member-card"; el.setAttribute("role", "tooltip"); document.body.appendChild(el); }
+    const path = pathOf(snap, m.name);
+    el.innerHTML = `<b>${esc(m.name)}</b><div>${esc(m.description || "(sans description)")}</div>
+      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
+    el.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 320)) + "px";
+    el.style.top = r.bottom + window.scrollY + 6 + "px";
+  }
+  const hideCard = () => { const el = $("memberCard"); if (el) el.hidden = true; };
+  document.addEventListener("mouseover", (e) => {
+    const pick = e.target.closest && e.target.closest("button.pick");
+    if (pick && cardSnap) { const v = pick.querySelector(".v"); if (v && !pick.classList.contains("empty")) { memberCard(cardSnap, v.textContent, pick); return; } }
+    const row = e.target.closest && e.target.closest(".picker-item[data-i]");
+    if (row && cardSnap) { const v = row.querySelector(".v"); if (v) { memberCard(cardSnap, v.textContent, row); return; } }
+    hideCard();
+  });
+  document.addEventListener("scroll", hideCard, true);
+
   // ------------------------------------------------------------------ selecteur de membres (liste avec recherche, ordre de l'arbre)
   // items : [{value, label, parent, depth, path, disabled, note}] ; options : {multi, current, allowClear, onPick(values)}
   const Picker = (function () {
     let items = [], opts = {}, selected = new Set(), focusIdx = 0, shown = [];
-    const MAX = 400;
+    const STEP = 400; let MAX = STEP;
     function render() {
       const q = C.fold($("pickerSearch").value);
       shown = items.filter((it) => !q || C.fold(it.value).includes(q) || C.fold(it.label).includes(q));
@@ -211,6 +249,7 @@
         <span class="v">${esc(it.value)}</span><span class="d">${esc(it.label)}</span>
         <span class="p">${it.note ? esc(it.note) : q && it.parent ? "↳ " + esc(it.parent) : ""}</span></div>`).join("") ||
         `<div class="picker-item used"><span class="d">Aucun membre ne correspond.</span></div>`;
+      if (shown.length > visible.length) $("pickerList").insertAdjacentHTML("beforeend", `<button type="button" class="picker-more" id="pickMore">Afficher ${Math.min(STEP, shown.length - visible.length)} de plus (${shown.length - visible.length} masqués)</button>`);
       $("pickerFoot").innerHTML = opts.multi
         ? `<button id="pickAll">Tout cocher (filtre)</button><button id="pickNone">Tout décocher</button><span style="flex:1"></span><button id="pickCancel">Annuler</button><button id="pickOk" class="primary" ${selected.size ? "" : "disabled"}>Ajouter ${selected.size} ligne(s)</button>`
         : `<span class="small muted">Entrée pour choisir · Échap pour fermer</span><span style="flex:1"></span>${opts.allowClear ? '<button id="pickClear">Vider</button>' : ""}<button id="pickCancel">Fermer</button>`;
@@ -225,7 +264,8 @@
     }
     function close() { $("picker").hidden = true; document.removeEventListener("mousedown", outside, true); }
     function outside(e) { if (!$("picker").contains(e.target)) close(); }
-    $("pickerSearch").addEventListener("input", () => { focusIdx = 0; render(); });
+    $("pickerSearch").addEventListener("input", () => { focusIdx = 0; MAX = STEP; render(); });
+    $("pickerList").addEventListener("click", (e) => { if (e.target.id === "pickMore") { MAX += STEP; render(); } });
     $("pickerSearch").addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") { focusIdx = Math.min(focusIdx + 1, Math.min(shown.length, MAX) - 1); render(); e.preventDefault(); }
       else if (e.key === "ArrowUp") { focusIdx = Math.max(focusIdx - 1, 0); render(); e.preventDefault(); }
@@ -244,7 +284,7 @@
     });
     return {
       open(anchor, list, options) {
-        items = list; opts = options || {}; selected = new Set(); focusIdx = 0;
+        items = list; opts = options || {}; selected = new Set(); focusIdx = 0; MAX = STEP;
         const box = $("picker"); box.hidden = false;
         const r = anchor.getBoundingClientRect();
         const left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8);
@@ -262,7 +302,7 @@
 
   // ------------------------------------------------------------------ onglets et bandeau
   function showTab(name) {
-    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("active", b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     document.querySelectorAll("section[data-panel]").forEach((s) => s.classList.toggle("active", s.dataset.panel === name));
     if (C.PROCESSES[name]) renderProcess(name);
     if (panels[name]) panels[name]();
@@ -582,7 +622,7 @@
   function getSnapshot(dimKey) {
     const k = snapKey(dimKey);
     if (!snaps[k]) {
-      const saved = LS.get(K.snap(k), null);
+      const saved = LS.get(K.snap(k), null) || idb.cache.get(k) || null;
       if (saved && Array.isArray(saved.rows)) snaps[k] = { rows: saved.rows, map: C.snapshotFromRows(saved.rows), info: saved.info, at: saved.at };
     }
     return snaps[k] || null;
@@ -591,9 +631,30 @@
     const k = snapKey(dimKey), at = new Date().toISOString();
     const info = `${rows.length} membres ${how} le ${fmtDate(at)}`;
     snaps[k] = { rows, map: C.snapshotFromRows(rows), info, at };
-    if (!LS.set(K.snap(k), { rows, info, at })) LS.del(K.snap(k)); // trop gros pour le navigateur : gardee en memoire seulement
+    if (LS.set(K.snap(k), { rows, info, at })) idb.del(k);
+    else { LS.del(K.snap(k)); idb.put(k, { rows, info, at }); } // trop grosse pour localStorage : IndexedDB (plusieurs centaines de Mo)
   }
-  function dropSnapshot(dimKey) { const k = snapKey(dimKey); delete snaps[k]; LS.del(K.snap(k)); }
+  function dropSnapshot(dimKey) { const k = snapKey(dimKey); delete snaps[k]; LS.del(K.snap(k)); idb.del(k); }
+  /** Stockage des grandes listes (au-dela des ~5 Mo de localStorage). Chargement en memoire au demarrage, ecriture asynchrone. */
+  const idb = (function () {
+    const cache = new Map();
+    let db = null;
+    const open = () => db ? Promise.resolve(db) : new Promise((resolve) => {
+      try {
+        const r = indexedDB.open("osoutil", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("snaps");
+        r.onsuccess = () => { db = r.result; resolve(db); };
+        r.onerror = r.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    const run = (mode, f) => open().then((d) => d && new Promise((res) => { try { const t = d.transaction("snaps", mode); f(t.objectStore("snaps")); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch (e) { res(false); } }));
+    return {
+      cache,
+      put(k, v) { cache.set(k, v); return run("readwrite", (s) => s.put(v, k)); },
+      del(k) { if (!cache.has(k) && !db) return; cache.delete(k); return run("readwrite", (s) => s.delete(k)); },
+      load() { return open().then((d) => d && new Promise((res) => { try { const rq = d.transaction("snaps").objectStore("snaps").openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { cache.set(c.key, c.value); c.continue(); } else res(); }; rq.onerror = () => res(); } catch (e) { res(); } })); },
+    };
+  })();
   function memberItems(snap, used, extra) {
     const list = C.buildTree(snap.rows).map((m) => {
       const isUsed = !!(used && used.has(C.fold(m.name)));
@@ -666,18 +727,18 @@
       const createdAbove = col.kind === "parent" && v && rows.slice(0, i).some((r) => C.fold(r.name) === C.fold(v));
       const bad = v && !m && !createdAbove;
       const path = m ? pathOf(snap, v) : [];
-      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button" ${path.length ? `title="${esc(path.join(" › ") + " › " + v)}"` : ""}>
+      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button" aria-label="${esc(col.label)}, ligne ${i + 2} : ${esc(v || "à choisir")}" ${path.length ? `title="${esc(path.join(" › ") + " › " + v)}"` : ""}>
         <span class="v">${v ? esc(v) : "— choisir —"}</span>${m ? `<span class="d">${esc(m.description)}</span>${path.length ? `<span class="d path">${esc(path.slice(-3).join(" › "))}</span>` : ""}` : createdAbove ? '<span class="d">créé plus haut</span>' : bad ? '<span class="d">inconnu dans la liste</span>' : ""}</button>`;
     }
     if (col.kind === "select") {
       const opts = col.options(c);
       const known = opts.includes(v);
-      return `<select data-i="${i}" data-k="${col.key}" class="${v && !known ? "bad" : ""}">
+      return `<select data-i="${i}" data-k="${col.key}" aria-label="${esc(col.label)}, ligne ${i + 2}" class="${v && !known ? "bad" : ""}">
         ${v ? "" : '<option value="" selected>— choisir —</option>'}
         ${!known && v ? `<option selected value="${esc(v)}">⚠ ${esc(v)}</option>` : ""}
         ${opts.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     }
-    return `<input data-i="${i}" data-k="${col.key}" value="${esc(v)}" placeholder="${esc(col.placeholder || "")}"
+    return `<input data-i="${i}" data-k="${col.key}" value="${esc(v)}" placeholder="${esc(col.placeholder || "")}" aria-label="${esc(col.label)}, ligne ${i + 2}"
       class="${def.id === "rename" && col.key === "new_description" && it.status === "would_update" ? "new" : ""}">`;
   }
   function rowMatches(it, f) {
@@ -701,6 +762,7 @@
       return;
     }
     const st = W(id, dim.key), snap = getSnapshot(dim.key);
+    cardSnap = snap;
     const plan = C.buildPlan(id, st.rows, snap ? snap.map : null, c, dim.key);
     st.plan = plan;
     const actionable = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
@@ -739,13 +801,13 @@
         </div>
         <details style="margin-top:10px"><summary class="small">Coller depuis Excel</summary>
           <p class="small muted">Colonnes dans cet ordre : ${def.columns.map((x) => esc(x.label)).join(" · ")}. Une ligne d'en-tête est ignorée.</p>
-          <textarea id="${id}_paste"></textarea>
+          <textarea id="${id}_paste" aria-label="Lignes collées depuis Excel"></textarea>
           <div class="row" style="margin-top:6px"><button id="${id}_pasteAdd">Ajouter ces lignes</button>
             <label class="check small"><input type="checkbox" id="${id}_pasteReplace"> remplacer les lignes existantes</label></div>
         </details>
         ${isRename ? `<details style="margin-top:6px"><summary class="small">Outils de masse sur les nouvelles descriptions</summary>
           <div class="row" style="margin-top:8px">
-            <input id="${id}_find" placeholder="Rechercher" style="width:180px"><input id="${id}_repl" placeholder="Remplacer par" style="width:180px">
+            <input id="${id}_find" aria-label="Texte à rechercher" placeholder="Rechercher" style="width:180px"><input id="${id}_repl" aria-label="Texte de remplacement" placeholder="Remplacer par" style="width:180px">
             <button id="${id}_doRepl">Remplacer partout</button>
             <button id="${id}_doTrim">Supprimer les espaces en trop</button>
             <button id="${id}_doFill">Reprendre la description actuelle si vide</button>
@@ -754,7 +816,7 @@
         ${plan.general.map(([lvl, m]) => `<div class="callout ${lvl === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
         ${plan.items.length ? `<div class="row filterbar">
           <label class="row" style="flex-direction:row;align-items:center;gap:6px">Afficher <select id="${id}_filter">${Object.entries(FILTERS).map(([k, l]) => `<option value="${k}" ${st.filter === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          <input id="${id}_q" type="search" placeholder="Rechercher dans le tableau" value="${esc(st.q)}" style="width:240px">
+          <input id="${id}_q" type="search" aria-label="Rechercher dans le tableau" placeholder="Rechercher dans le tableau" value="${esc(st.q)}" style="width:240px">
           <span class="small muted" id="${id}_count"></span></div>` : ""}
         <div class="tablebox"><table>
           <thead><tr><th style="width:46px">Ligne</th>${def.columns.map((col, i) =>
@@ -766,7 +828,7 @@
               `<td>${cellHtml(def, col, st.rows, i, it, snap, c)}</td>`).join("")}
             <td>${pill(it.status)}</td>
             <td class="small">${it.issues.map(([l, m]) => `<div class="issue-${l}">${esc(m)}</div>`).join("")}</td>
-            <td><button data-del="${i}" title="Supprimer la ligne">✕</button></td></tr>`).join("") ||
+            <td><button data-del="${i}" title="Supprimer la ligne" aria-label="Supprimer la ligne ${i + 2}">✕</button></td></tr>`).join("") ||
             `<tr><td colspan="${def.columns.length + 5}" class="muted">Aucune ligne pour l'instant. ${isRename && snap ? "Cliquez sur « Ajouter des membres depuis la liste »." : snap ? "Cliquez sur « Ajouter une ligne »." : "Commencez par lire la liste actuelle."}</td></tr>`}</tbody>
         </table></div>
         <div class="row"><button id="${id}_exportRows">Télécharger mes lignes (CSV)</button><button id="${id}_exportPlan">Télécharger le contrôle avant/après (CSV)</button>
@@ -783,7 +845,8 @@
             <input id="${id}_reason" value="${esc(st.reason)}" placeholder="ex. Demande DAF du 12/01, ticket 123"></label>
           <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run…</button>
         </div>
-        <p class="small muted" id="${id}_progress">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream. Un récapitulatif s'affiche avant l'envoi.`}</p>
+        ${st.busy ? `<div class="row"><progress id="${id}_bar" max="100" value="${st.pct || 0}" style="flex:1" aria-label="Avancement"></progress><button id="${id}_stop" class="danger" ${st.stopRequested ? "disabled" : ""}>${st.stopRequested ? "Arrêt demandé…" : "Arrêter après le paquet en cours"}</button></div>` : ""}
+        <p class="small muted" id="${id}_progress" role="status">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream. Un récapitulatif s'affiche avant l'envoi.`}</p>
         ${st.lastDry ? runBlock(st.lastDry, "dry") : ""}
       </div>
 
@@ -997,6 +1060,7 @@
     if (g("tree")) g("tree").onclick = () => treeModal(`Arborescence : ${dim.label} (${dim.dimName})`, snap.rows);
     if (g("snapDl")) g("snapDl").onclick = () => download(`liste-${dim.key}-${new Date().toISOString().slice(0, 10)}.csv`,
       C.CSV.stringify(["name", "description", "parent"], snap.rows.map((m) => [m.name, m.description, m.parent])));
+    if (g("stop")) g("stop").onclick = () => { st.stopRequested = true; g("stop").disabled = true; g("stop").textContent = "Arrêt demandé…"; };
     g("dry").onclick = () => execute(id, dim, "dry-run");
     g("apply").onclick = () => execute(id, dim, "apply");
     panel.querySelectorAll("[data-dl],[data-undo],[data-report]").forEach((b) => (b.onclick = () => {
@@ -1073,16 +1137,20 @@
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
     if (!(await recheckIdentity())) { renderProcess(id); return; }
     if (!(await confirmRun(id, dim, runMode, plan, st))) return;
-    st.busy = true; renderProcess(id);
-    const progress = (m) => { const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
+    st.busy = true; st.stopRequested = false; st.pct = 0; renderProcess(id);
+    const progress = (m, done, total) => {
+      const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m);
+      if (total) { st.pct = Math.round((done / total) * 100); const bar = $(`${id}_bar`); if (bar) bar.value = st.pct; }
+    };
     const t0 = Date.now();
     let run = null;
     try {
       const cl = client();
-      run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: envLabel(), onProgress: progress });
+      run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: envLabel(), onProgress: progress, shouldStop: () => st.stopRequested });
       run.modeKey = modeKey();
       run.dimLabel = dim.label;
       run.identity = identity && !identity.error ? { user: identity.user, fullName: identity.fullName, app: identity.app } : null;
+      if (run.stopped) toast(`Arrêt demandé : ${run.packets.sent} paquet(s) sur ${run.packets.total} envoyé(s). Relisez la liste avant de poursuivre.`);
       if (runMode === "apply") {
         // la liste n'est plus a jour : on la relit, puis on compare attendu / obtenu
         try {
@@ -1103,7 +1171,7 @@
         st.rows = []; saveDraft(id, dim.key);
       }
     } catch (err) { toast(err.message); }
-    st.busy = false; renderProcess(id);
+    st.busy = false; st.stopRequested = false; renderProcess(id);
     if (run) showReport(run);
   }
 
@@ -1135,6 +1203,7 @@
       `Utilisateur OneStream : ${who} · auteur : ${run.actor}`,
       `Processus : ${p ? p.label : run.process} · dimension ${run.dimLabel ? run.dimLabel + " / " : ""}${run.dimension}`,
       `Motif : ${run.reason}`,
+      run.stopped ? `ARRÊT DEMANDÉ : ${run.packets.sent} paquet(s) envoyé(s) sur ${run.packets.total}. Les lignes non envoyées n'ont pas été traitées.` : "",
       `Résultats : ${Object.entries(run.counts).map(([s, n]) => `${(STATUS[s] || [0, s])[1]} ${n}`).join(", ")}`,
       run.verification ? `Vérification après application : ${run.verification.issues.length ? run.verification.issues.length + " écart(s)" : "0 écart"} sur ${run.verification.checked} ligne(s)` : "",
       run.savedTo ? `Journal : ${run.savedTo}` : "Journal : historique du navigateur (téléchargeable en CSV)",
@@ -1177,6 +1246,45 @@
     if (fmt === "jsonl") download(`${run.runId}.jsonl`, run.entries.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson");
     else download(`${run.runId}.csv`, C.entriesToCsv(run.entries));
   }
+  /** Ajoute des lignes au brouillon d'un processus (sans rien effacer ; annulable). Renvoie le nombre de lignes ajoutees. */
+  function addDraftRows(processId, dim, rows, reason) {
+    const st = W(processId, dim.key), key = processId === "rename" ? "member" : "name";
+    const have = new Set(st.rows.map((r) => C.fold(r[key])));
+    const fresh = rows.filter((r) => !have.has(C.fold(r[key])));
+    st.rows = st.rows.concat(fresh);
+    if (reason && !st.reason) st.reason = reason;
+    st.lastDry = null; st.lastRun = null; saveDraft(processId, dim.key);
+    LS.set(K.dimChoice(processId), dim.key);
+    return fresh.length;
+  }
+  /** FN-13 : rejouer sur un autre profil un lot applique (dry run obligatoire sur la cible). */
+  async function promoteRun(run) {
+    const done = run.entries.filter((e) => e.status === "updated" || e.status === "created");
+    if (!done.length) { toast("Ce lot n'a rien modifié : rien à rejouer."); return; }
+    const targets = profiles.map((p) => p.name).filter((n) => !(mode === "real" && n === currentProfile && run.env.startsWith(n)));
+    if (!targets.length) { toast("Aucun autre profil enregistré : créez d'abord le profil de destination (onglet Connexion)."); return; }
+    let target = targets[0];
+    const noParent = run.process !== "rename" && done.some((e) => !e.parent);
+    const ok = await modal("Rejouer ce lot sur un autre environnement", `<p>Lot <code>${esc(run.runId)}</code> (${esc(run.env)}) : <b>${done.length}</b> ${run.process === "rename" ? "renommage(s)" : "création(s)"} appliqué(s).</p>
+      <label>Profil de destination <select id="promoTarget">${targets.map((n) => `<option>${esc(n)}</option>`).join("")}</select></label>
+      <div class="callout warn small">L'outil va <b>vous déconnecter</b> (la clé ne change jamais d'environnement), basculer sur le profil choisi et y préparer les lignes. Rien n'est envoyé : vous reconnecterez, relirez la liste, puis il faudra un <b>nouveau dry run</b> avant toute application.</div>
+      ${noParent ? '<div class="callout warn small">Ce lot est ancien : le parent des créations n\'est pas dans le journal. Complétez-le dans le tableau.</div>' : ""}`,
+      { okLabel: "Préparer sur ce profil", onOpen: (box) => { box.querySelector("#promoTarget").onchange = (e) => (target = e.target.value); } });
+    if (!ok) return;
+    currentProfile = target; mode = "real"; LS.set(K.current, currentProfile); LS.set(K.mode, mode);
+    logout("Changement de profil : clé et identité effacées, reconnectez-vous.");
+    const d = C.dimsFor(run.process, cfg()).find((x) => x.dimName === run.dimension);
+    if (!d) { renderHeader(); showTab("connexion"); toast(`Profil « ${target} » : la dimension ${run.dimension} n'est pas encore connue. Connectez-vous (lecture du paramétrage), puis rejouez le lot depuis le journal.`); return; }
+    const rows = done.map((e) => {
+      if (run.process === "rename") return { member: e.member, new_description: e.after, comment: "Promotion de " + run.runId };
+      const pr = e.props || {};
+      return { name: e.member, description: e.after, parent: e.parent || "", currency: pr.Currency || "EUR", ownership_pct: pr.OwnershipPct ?? "", consolidation_pct: pr.ConsolidationPct ?? "",
+        method: pr.Method || "FullConsolidation", is_ic: pr.IsIC ? "oui" : "non", account_type: pr.AccountType || "", comment: "Promotion de " + run.runId };
+    }).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => C.PROCESSES[run.process].columns.some((c) => c.key === k))));
+    const n = addDraftRows(run.process, d, rows, `Promotion du lot ${run.runId} (${run.env})`);
+    renderHeader(); showTab(run.process);
+    toast(`${n} ligne(s) préparée(s) sur « ${target} ». Connectez-vous, relisez la liste, puis dry run.`);
+  }
   async function prepareUndo(run) {
     const d = C.dimsFor("rename", cfg()).find((x) => x.key === run.dimKey || x.dimName === run.dimension);
     if (!d) { toast("La dimension de ce journal n'est pas disponible dans ce profil."); return; }
@@ -1199,7 +1307,8 @@
       <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}${r.identity ? " · " + esc(r.identity.user) : ""}</span></td>
       <td>${Object.entries(r.counts || {}).map(([s, n]) => `${pill(s)} ${esc(n)}`).join(" ")}</td>
       <td><button data-report="${esc(r.runId)}">Compte rendu</button> <button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}">CSV</button>
-        ${r.mode === "apply" && r.process === "rename" && (r.counts || {}).updated ? `<button data-undo="${esc(r.runId)}">Retour arrière</button>` : ""}</td></tr>`).join("") ||
+        ${r.mode === "apply" && r.process === "rename" && (r.counts || {}).updated ? `<button data-undo="${esc(r.runId)}">Retour arrière</button>` : ""}
+        ${r.mode === "apply" && ((r.counts || {}).updated || (r.counts || {}).created) ? `<button data-promote="${esc(r.runId)}" title="Rejouer ce lot sur un autre profil, avec un nouveau dry run">Rejouer ailleurs</button>` : ""}</td></tr>`).join("") ||
       `<tr><td colspan="7" class="muted">Aucune exécution pour l'instant.</td></tr>`;
     const run = detailId && runs.find((h) => h.runId === detailId);
     $("journalDetail").innerHTML = run ? `<h2>Détail : ${esc(run.runId)}</h2><div class="tablebox"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant</th><th>Après</th><th>Résultat</th><th>Message</th><th>Utilisateur OneStream</th></tr></thead><tbody>
@@ -1209,7 +1318,8 @@
   $("journalRuns").addEventListener("click", (e) => {
     const t = e.target;
     if (t.dataset.show) renderJournal(t.dataset.show);
-    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo || t.dataset.report));
+    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo || t.dataset.report || t.dataset.promote));
+    if (r && t.dataset.promote) promoteRun(r);
     if (r && t.dataset.dl) downloadRun(r, "csv");
     if (r && t.dataset.undo) prepareUndo(r);
     if (r && t.dataset.report) showReport(r);
@@ -1299,7 +1409,7 @@
     identity: () => identity, discovery: () => discovery, actor: () => actor, setActor,
     setDiscovery: (d) => { discovery = d; LS.set(K.discovery(modeKey()), d); },
     profilesList: () => profiles.map((p) => p.name), snapPrefix: (mk) => K.snap(mk + "|"), discoveryOf: (mk) => LS.get(K.discovery(mk), null),
-    getSnapshot, storeSnapshot, writeLocalFile, relayAvailable, showTab, renderHeader,
+    getSnapshot, storeSnapshot, addDraftRows, writeLocalFile, relayAvailable, showTab, renderHeader,
     registerPanel: (name, fn) => (panels[name] = fn),
     addLeaveGuard: (fn) => leaveGuards.push(fn),
   };
@@ -1311,7 +1421,8 @@
   };
   $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); logout(); renderHeader(); showTab("connexion"); };
   loadDiscovery();
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
+    await idb.load();
     $("shortcutList").innerHTML = shortcutsHtml();
     installHelp();
     renderHeader();

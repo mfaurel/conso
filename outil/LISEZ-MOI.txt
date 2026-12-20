@@ -6,6 +6,8 @@ Ce dossier contient tout ce qu'il faut. Aucune installation n'est necessaire.
   OneStream-Outil.html   la page de l'outil (tout est dedans)
   Lancer-Outil.cmd       a double-cliquer pour demarrer l'outil
   relais.ps1             le petit programme lance par Lancer-Outil.cmd
+  Demarrage-Automatique.cmd   (facultatif) lance le relais a l'ouverture de session Windows
+  archiver-journaux.ps1       (facultatif) copie les journaux vers un partage reseau
   modeles\               les modeles Excel (CSV) a remplir
   journaux\              cree automatiquement : la trace de chaque execution
   pour-administrateur\   ce que l'administrateur OneStream doit installer une fois
@@ -69,6 +71,21 @@ Onglet Consolidation : lancement a la demande ou a heures fixes
 (ex. 7h, 13h, 18h, 22h). La page et la fenetre noire doivent rester
 ouvertes, ordinateur allume. Autoriser les notifications pour etre
 prevenu au lancement et a la fin. Rapports dans journaux\conso\.
+
+
+AUTOMATISER LE POSTE (facultatif)
+
+Demarrage-Automatique.cmd : installe (I) ou retire (R) un raccourci qui
+demarre le relais, reduit, a l'ouverture de votre session Windows. L'outil
+s'ouvre ensuite sur http://localhost:8787/ .
+
+archiver-journaux.ps1 : copie le dossier journaux vers un partage reseau,
+verifie les copies, puis purge en local les fichiers archives de plus de
+90 jours. A planifier dans le Planificateur de taches Windows ; exemple et
+details dans la page "Automatisation" du site.
+
+Le relais ecrit aussi journaux\relais-AAAA-MM-JJ.log : une ligne par appel
+(heure, serveur, chemin, statut, duree), jamais la cle.
 
 
 SERVEURS AUTORISES

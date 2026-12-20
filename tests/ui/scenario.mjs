@@ -191,6 +191,66 @@ try {
   check("aide contextuelle d'un champ", await waitFor(`document.getElementById("modalTitle").textContent === "Adresse OneStream"`));
   await click("#modalOk");
   check("connexion : dimensions en lecture automatique", (await ev(`document.querySelector('input[name="dimSource"][value="auto"]').checked`)) && (await text("#dimsEditor")).includes("UD2_Produits"));
+
+  // 6 bis. comparer a un referentiel Excel puis preparer l'alignement ; rejouer un lot ; ecran de surveillance
+  await click('#tabs [data-tab="referentiel"]'); await sleep(250);
+  await setVal("#refXlsDim", "ud7_principal", "change");
+  await ev(`{ const dt = new DataTransfer(); dt.items.add(new File(["name;description;parent\\nUD7_CAPEX;Dépenses d'investissement;UD7_TOP\\nUD7_NEWX;Nouveau membre;UD7_TOP\\n"], "ref-daf.csv", { type: "text/csv" })); const i = document.getElementById("refXlsFile"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  check("référentiel Excel : écarts calculés", await waitFor(`!!document.getElementById("refAlign")`, 5000), await text("#refDiff"));
+  const diffTxt = await text("#refDiff");
+  check("référentiel Excel : 1 renommage et 1 création proposés", diffTxt.includes("1 renommage") && diffTxt.includes("1 création"), diffTxt.slice(0, 300));
+  await click("#refAlign");
+  check("alignement : lignes préparées dans Renommage", await waitFor(`document.querySelector("section.active").dataset.panel === "rename"`, 3000)
+    && (await ev(`[...document.querySelectorAll('#rename_rows .pick .v')].map(x => x.textContent).join(",")`)).includes("UD7_CAPEX"));
+  await click('#tabs [data-tab="add_member"]'); await sleep(200);
+  check("alignement : création préparée avec son parent", (await ev(`[...document.querySelectorAll('#add_member_rows input[data-k="name"]')].map(x => x.value).join(",")`)).includes("UD7_NEWX"));
+  await click('#tabs [data-tab="journal"]');
+  check("journal : « Rejouer ailleurs » proposé", (await ev(`document.querySelectorAll("[data-promote]").length`)) >= 1);
+  await ev(`document.querySelector("[data-promote]").click()`); await sleep(300);
+  check("rejouer sans autre profil : message clair", (await text("#toast")).includes("Aucun autre profil"), await text("#toast"));
+  await click('#tabs [data-tab="conso"]'); await sleep(200);
+  await click("#cWall");
+  check("écran de surveillance : ouvert", await waitFor(`!!document.querySelector(".wall") && document.querySelector(".wall").textContent.includes("Créneaux du jour")`, 3000));
+  await ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  check("écran de surveillance : Échap le ferme", await waitFor(`!document.querySelector(".wall")`, 3000));
+
+  // 7. accessibilite : noms accessibles, contrastes, structure (TST-07)
+  const AUDIT = `(() => {
+    const out = { unnamed: [], lowContrast: [] };
+    const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const rgba = (s) => (s.match(/[\\d.]+/g) || []).map(Number);
+    const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c.length === 3 || (c.length === 4 && c[3] > 0.9)) return c.slice(0, 3); } return [255, 255, 255]; };
+    const visible = (el) => !!(el.offsetWidth || el.offsetHeight) && getComputedStyle(el).visibility !== "hidden";
+    document.querySelectorAll("section.active button, section.active input, section.active select, section.active textarea, header button, nav button").forEach((el) => {
+      if (!visible(el) || el.type === "hidden") return;
+      const labelled = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.title || (el.labels && el.labels.length) || (el.textContent || "").trim() || el.closest("label") || (el.tagName === "INPUT" && el.type === "file");
+      if (!labelled) out.unnamed.push(el.tagName + "#" + (el.id || "") + "[" + (el.dataset.k || el.className || "") + "]");
+    });
+    const seen = new Set();
+    document.querySelectorAll("section.active *, header *, nav *").forEach((el) => {
+      if (!visible(el)) return;
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1);
+      if (!own || el.disabled || el.closest("[disabled]")) return;
+      const cs = getComputedStyle(el), fg = rgba(cs.color).slice(0, 3), bg = bgOf(el);
+      const a = lum(fg) + 0.05, b = lum(bg) + 0.05, ratio = Math.max(a, b) / Math.min(a, b);
+      const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && parseInt(cs.fontWeight) >= 700);
+      const key = cs.color + "|" + bg.join(",");
+      if (ratio < (big ? 3 : 4.5) && !seen.has(key)) { seen.add(key); out.lowContrast.push(el.tagName + "." + el.className + " " + ratio.toFixed(2) + " " + cs.color); }
+    });
+    return JSON.stringify(out);
+  })()`;
+  for (const tab of ["start", "connexion", "referentiel", "rename", "add_entity", "conso", "journal", "aide"]) {
+    await click(`#tabs [data-tab="${tab}"]`); await sleep(250);
+    const r = JSON.parse(await ev(AUDIT));
+    check(`accessibilité ${tab} : tous les contrôles ont un nom`, r.unnamed.length === 0, r.unnamed.slice(0, 6).join(" | "));
+    check(`accessibilité ${tab} : contrastes suffisants (4,5 : 1)`, r.lowContrast.length === 0, r.lowContrast.slice(0, 4).join(" | "));
+  }
+  check("accessibilité : langue, repères et lien d'évitement", await ev(`document.documentElement.lang === "fr" && !!document.querySelector("main") && !!document.querySelector("nav[aria-label]") && !!document.querySelector("a.skip")`));
+  await click("#idBadge");
+  await waitFor(`!document.getElementById("modal").hidden`);
+  check("accessibilité : fenêtre modale (rôle, titre, focus dedans)", await ev(`(() => { const b = document.getElementById("modalBox"); return b.getAttribute("role") === "dialog" && b.getAttribute("aria-modal") === "true" && b.getAttribute("aria-labelledby") === "modalTitle" && b.contains(document.activeElement); })()`));
+  await ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  check("accessibilité : Échap ferme la fenêtre", await waitFor(`document.getElementById("modal").hidden`, 3000));
 } catch (e) {
   failures++;
   console.log("ÉCHEC  exception : " + e.message);

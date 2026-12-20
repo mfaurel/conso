@@ -12,9 +12,9 @@
 <p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
 les autres servent à choisir ensemble le prochain lot.</p>
 <div class="kpis">
-  <div class="kpi"><b>40</b><span>éléments</span></div>
+  <div class="kpi"><b>25</b><span>éléments</span></div>
   <div class="kpi"><b>0</b><span>livrés</span></div>
-  <div class="kpi"><b>4</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>27</b><span>P2 · Ensuite</span></div><div class="kpi"><b>9</b><span>P3 · Si utile</span></div>
+  <div class="kpi"><b>4</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>16</b><span>P2 · Ensuite</span></div><div class="kpi"><b>5</b><span>P3 · Si utile</span></div>
   <div class="kpi"><b>0</b><span>demandés</span></div>
   <div class="kpi"><b>22</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
@@ -54,23 +54,12 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">EX-09</td>
-<td><b>Barre de progression et arrêt propre</b><div class="small muted">Pourcentage par paquet et bouton « Arrêter après le paquet en cours » pour les gros lots. Le journal indique où l'exécution s'est arrêtée.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr></tbody></table></div>
+<tbody></tbody></table></div>
 <h2 id="NAV">Voir la structure : arborescence et contexte</h2>
 <p class="small muted">Savoir sur quel membre, quel parent et quelle branche on agit.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">NAV-04</td>
-<td><b>Fiche membre au survol</b><div class="small muted">Description, parent, nombre d'enfants, propriétés principales (devise, type de compte, IC) lorsqu'elles sont lues.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tbody><tr data-type="admin" data-prio="P2" data-done="0">
 <td class="mono small">NAV-05</td>
 <td><b>Lecture des propriétés des membres</b><div class="small muted">Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
@@ -129,24 +118,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr>
 <tr data-type="feat" data-prio="P2" data-done="0">
-<td class="mono small">FN-11</td>
-<td><b>Comparer deux environnements</b><div class="small muted">Lire la même dimension sur TEST et PRODUCTION et afficher les écarts (membres manquants, descriptions, parents). Génère au choix les lignes pour aligner l'un sur l'autre.</div></td>
-<td class="small">Fonctionnalité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
-<td class="mono small">FN-12</td>
-<td><b>Comparer à un référentiel Excel</b><div class="small muted">Importer le référentiel de la DAF et produire automatiquement les lignes de renommage ou d'ajout nécessaires.</div></td>
-<td class="small">Fonctionnalité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
-<td class="mono small">FN-13</td>
-<td><b>Promouvoir un lot de TEST vers PRODUCTION</b><div class="small muted">Rejouer un journal appliqué en test sur la production, avec un nouveau dry run obligatoire.</div></td>
-<td class="small">Fonctionnalité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
 <td class="mono small">FN-14</td>
 <td><b>Contrôle du périmètre détenu à 100 %</b><div class="small muted">Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
@@ -162,12 +133,7 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Rendre la saisie plus rapide et moins sujette aux erreurs.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">QOL-10</td>
-<td><b>Listes très longues</b><div class="small muted">Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr></tbody></table></div>
+<tbody></tbody></table></div>
 <h2 id="TST">Tests et qualité</h2>
 <p class="small muted">Prouver que chaque version fonctionne avant de la publier.</p>
 <div class="tablebox" style="max-height:none"><table>
@@ -178,35 +144,11 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P2" data-done="0">
-<td class="mono small">TST-04</td>
-<td><b>Tests de volume</b><div class="small muted">5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.</div></td>
-<td class="small">Test</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2" data-done="0">
-<td class="mono small">TST-06</td>
-<td><b>Navigateurs</b><div class="small muted">Edge, Chrome, Firefox ; ouverture directe et via le relais.</div></td>
-<td class="small">Test</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2" data-done="0">
-<td class="mono small">TST-07</td>
-<td><b>Accessibilité</b><div class="small muted">Navigation complète au clavier, lecteurs d'écran, contrastes de la charte.</div></td>
-<td class="small">Test</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
 <tr data-type="test" data-prio="P1" data-done="0">
 <td class="mono small">TST-08</td>
 <td><b>Poste verrouillé</b><div class="small muted">Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.</div><div class="small">Dépend de : Support informatique</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P3" data-done="0">
-<td class="mono small">TST-09</td>
-<td><b>Analyse statique</b><div class="small muted">ESLint pour le JavaScript, PSScriptAnalyzer pour le relais, vérification des liens du site.</div></td>
-<td class="small">Test</td>
-<td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
 <h2 id="SEC">Sécurité</h2>
 <p class="small muted">Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.</p>
@@ -280,24 +222,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="maint" data-prio="P2" data-done="0">
-<td class="mono small">AUTO-07</td>
-<td><b>Relais démarré avec la session Windows</b><div class="small muted">Raccourci ou tâche Windows qui lance le relais à l'ouverture de session, pour qu'un poste dédié soit prêt pour la planification de l'outil sans manipulation.</div></td>
-<td class="small">Mise à jour</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P3" data-done="0">
-<td class="mono small">AUTO-08</td>
-<td><b>Poste dédié à la surveillance</b><div class="small muted">Mode d'affichage plein écran avec statut des consolidations du jour, pour un écran de suivi pendant la clôture.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill info">P3</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="maint" data-prio="P3" data-done="0">
-<td class="mono small">AUTO-09</td>
-<td><b>Archivage automatique des journaux</b><div class="small muted">Copie planifiée du dossier journaux vers un partage réseau (tâche Windows), avec purge des fichiers anciens.</div></td>
-<td class="small">Mise à jour</td>
-<td><span class="pill info">P3</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
 <tr data-type="secu" data-prio="P3" data-done="0">
 <td class="mono small">AUTO-10</td>
 <td><b>Alerte Teams ou webhook</b><div class="small muted">Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.</div><div class="small">Dépend de : Sécurité informatique</div></td>
@@ -308,23 +232,11 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Garder l'utilisateur non technique autonome.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="maint" data-prio="P2" data-done="0">
-<td class="mono small">DOC-02</td>
-<td><b>Versions publiées</b><div class="small muted">Une version GitHub par livraison, avec le zip attaché et la liste des nouveautés.</div></td>
-<td class="small">Mise à jour</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="doc" data-prio="P2" data-done="0">
+<tbody><tr data-type="doc" data-prio="P2" data-done="0">
 <td class="mono small">DOC-03</td>
 <td><b>Démonstration animée</b><div class="small muted">Courte animation du circuit complet sur l'accueil.</div></td>
 <td class="small">Documentation</td>
 <td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="doc" data-prio="P3" data-done="0">
-<td class="mono small">DOC-04</td>
-<td><b>Guide imprimable</b><div class="small muted">Version PDF du guide utilisateur.</div></td>
-<td class="small">Documentation</td>
-<td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
 <script>
   const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value, d = document.getElementById("fDone").value;

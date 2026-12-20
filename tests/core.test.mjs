@@ -300,3 +300,64 @@ test("jwtExpiry : date d'expiration d'un JWT, null pour un jeton opaque", () => 
   assert.equal(C.jwtExpiry("abcdef0123456789"), null);
   assert.equal(C.jwtExpiry("a.b.c"), null);
 });
+
+// ---- EX-09 : arrêt propre entre deux paquets
+test("runPlan : arrêt demandé entre deux paquets, lignes non envoyées signalées", async () => {
+  const demo = C.createDemoBackend();
+  const small = Object.assign({}, demoCfg, { baseUrl: "https://demo", chunkSize: 1 });
+  const client = C.makeClient(small, "secret", demo.transport);
+  const s = C.snapshotFromRows(await C.extract(client, small, "ud7_principal"));
+  const names = [...s.keys()].slice(0, 3);
+  const plan = C.buildPlan("rename", names.map((m, i) => ({ member: s.get(m).name, new_description: "Nouveau " + i })), s, small);
+  const progress = [];
+  let calls = 0;
+  const run = await C.runPlan(plan, client, small, "apply", { actor: "t", onProgress: (m, d, t) => progress.push([d, t]), shouldStop: () => ++calls >= 1 });
+  assert.equal(run.stopped, true);
+  assert.equal(run.counts.updated, 1);
+  assert.equal(run.counts.not_sent, 2);
+  assert.equal(run.packets.sent, 1);
+  assert.ok(run.failed >= 2); // un lot interrompu n'est jamais « sans écart »
+  assert.deepEqual(progress[0], [0, 3]);
+  assert.equal(run.entries.filter((e) => e.status === "not_sent").length, 2);
+});
+test("journal : le parent et les propriétés d'une création sont conservés (promotion vers un autre environnement)", async () => {
+  const demo = C.createDemoBackend();
+  const client = C.makeClient(Object.assign({}, demoCfg, { baseUrl: "https://demo" }), "secret", demo.transport);
+  const s = C.snapshotFromRows(await C.extract(client, demoCfg, "entites"));
+  const parent = [...s.values()][0].name;
+  const plan = C.buildPlan("add_entity", [{ name: "NEW_E1", description: "Nouvelle", parent, currency: "EUR", ownership_pct: "100", consolidation_pct: "100", method: "FullConsolidation", is_ic: "non" }], s, demoCfg, "entites");
+  const run = await C.runPlan(plan, client, demoCfg, "dry-run", { actor: "t" });
+  assert.equal(run.entries[0].parent, parent);
+  assert.equal(run.entries[0].props.Currency, "EUR");
+});
+
+// ---- TST-04 : volumes
+function bigList(n) {
+  const rows = [{ name: "ROOT", description: "Racine", parent: "" }];
+  for (let i = 1; i < n; i++) rows.push({ name: "M" + String(i).padStart(6, "0"), description: "Membre numéro " + i, parent: i < 50 ? "ROOT" : "M" + String(Math.floor(i / 20)).padStart(6, "0") });
+  return rows;
+}
+for (const n of [5000, 20000]) {
+  test(`volume : ${n} membres, arbre, index et contrôle d'un lot de ${Math.min(n, 5000)} lignes`, () => {
+    const rows = bigList(n);
+    let t = Date.now();
+    const snap = C.snapshotFromRows(rows);
+    const tree = C.buildTree(rows);
+    assert.equal(tree.length, n);
+    assert.ok(Date.now() - t < 5000, `arbre + index : ${Date.now() - t} ms`);
+    const lines = rows.slice(1, Math.min(n, 5001)).map((r, i) => ({ member: r.name, new_description: r.description + " (révisé)" }));
+    t = Date.now();
+    const plan = C.buildPlan("rename", lines, snap, cfg);
+    assert.equal(plan.errors, 0);
+    assert.equal(plan.items.filter((i) => i.status === "would_update").length, lines.length);
+    assert.ok(Date.now() - t < 5000, `contrôle : ${Date.now() - t} ms`);
+    assert.equal(Math.ceil(lines.length / cfg.chunkSize), Math.ceil(lines.length / 100)); // découpage en paquets de 100
+  });
+}
+test("volume : différences entre deux listes de 20 000 membres", () => {
+  const a = bigList(20000), b = bigList(20000).map((r, i) => (i % 100 === 0 ? { ...r, description: r.description + "!" } : r)).slice(0, 19990);
+  const t = Date.now();
+  const d = C.diffMembers(a.map((r) => ({ ...r, dimension: "X" })), b.map((r) => ({ ...r, dimension: "X" })));
+  assert.ok(d.filter((x) => x.change === "removed").length === 10);
+  assert.ok(Date.now() - t < 5000, `${Date.now() - t} ms`);
+});

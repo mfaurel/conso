@@ -8,6 +8,7 @@
 </head>
 <body>
 <main class="wrap">
+  <button class="print-btn no-print" onclick="window.print()" title="Ouvre l'impression : choisissez « Enregistrer au format PDF » pour obtenir un PDF">Imprimer / PDF</button>
   <h1>Guide utilisateur</h1>
   <p class="lead">Aucune connaissance technique n'est nécessaire. Comptez dix minutes pour la première fois.</p>
 
@@ -24,6 +25,8 @@
       <tr><td class="mono">Lancer-Outil.cmd</td><td>À double-cliquer pour démarrer.</td></tr>
       <tr><td class="mono">OneStream-Outil.html</td><td>L'outil lui-même : une seule page qui contient tout.</td></tr>
       <tr><td class="mono">relais.ps1</td><td>Le petit programme qui fait le lien avec OneStream. N'y touchez pas.</td></tr>
+      <tr><td class="mono">Demarrage-Automatique.cmd</td><td>Facultatif : démarre le relais à l'ouverture de session Windows.</td></tr>
+      <tr><td class="mono">archiver-journaux.ps1</td><td>Facultatif : copie les journaux vers un partage réseau. <a href="automatisation.html">Voir Automatisation</a>.</td></tr>
       <tr><td class="mono">modeles\</td><td>Les modèles Excel (CSV) à remplir.</td></tr>
       <tr><td class="mono">journaux\</td><td>Créé à la première exécution : la trace de tout ce qui a été fait.</td></tr>
       <tr><td class="mono">pour-administrateur\</td><td>À transmettre à l'administrateur OneStream.</td></tr>

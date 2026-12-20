@@ -2,6 +2,31 @@
 
 Les éléments de la feuille de route (`FEUILLE-DE-ROUTE.md`) sont retirés dès qu'ils sont livrés : ils sont décrits ici, version par version.
 
+## 0.10.0 – 20/12/2026
+
+**Comparer, aligner, rejouer**
+- **FN-11 Comparer deux environnements** : la comparaison entre profils (Référentiel) prépare maintenant, au choix, les lignes qui alignent l'environnement courant sur la référence : renommages des descriptions différentes et créations des membres manquants (avec leur parent). Les parents différents sont comptés, les membres présents d'un seul côté ne sont jamais supprimés.
+- **FN-12 Comparer à un référentiel Excel** : import du CSV de la DAF pour une dimension, écarts avec la liste lue, puis préparation des lignes de renommage et d'ajout.
+- **FN-13 Rejouer un lot sur un autre environnement** : bouton « Rejouer ailleurs » dans le journal. L'outil déconnecte, bascule sur le profil choisi et prépare les lignes ; un nouveau dry run reste obligatoire. Le journal conserve désormais le parent et les propriétés des créations.
+
+**Exécution et lecture**
+- **EX-09 Barre de progression et arrêt propre** : « Arrêter après le paquet en cours ». Les lignes non envoyées sont journalisées (« non envoyée ») et le compte rendu indique l'arrêt ; l'application reste impossible tant que le dry run n'est pas complet.
+- **NAV-04 Fiche membre au survol** : description, parent, nombre d'enfants et chemin, dans le tableau et dans le sélecteur.
+- **QOL-10 Listes très longues** : affichage progressif dans le sélecteur (« Afficher 400 de plus ») et stockage des listes trop grosses pour le navigateur dans IndexedDB. Le contrôle d'un lot sur une liste de 20 000 membres passe de plus de 5 s à quelques centaines de millisecondes (index des descriptions).
+
+**Poste et automatisation**
+- **AUTO-07 Relais démarré avec la session Windows** : `Demarrage-Automatique.cmd` (installer / retirer), sans droit administrateur.
+- **AUTO-08 Écran de surveillance** (onglet Consolidation) : plein écran, créneaux du jour, exécutions de l'outil et du Task Scheduler, état global vert / orange / rouge, écran maintenu allumé.
+- **AUTO-09 Archivage des journaux** : `archiver-journaux.ps1` copie vers un partage réseau, vérifie, purge en local les fichiers archivés anciens, écrit `archivage.log`. À planifier dans le Planificateur de tâches Windows (voir la page Automatisation).
+
+**Tests, qualité, documentation**
+- **TST-04 Tests de volume** : 5 000 et 20 000 membres (arbre, index, contrôle, différences) avec seuils de durée.
+- **TST-06 Navigateurs** : scénario complet exécuté dans Chrome (Linux) et Edge (Windows) en CI. Firefox n'est pas couvert (scénario basé sur le protocole Chrome DevTools).
+- **TST-07 Accessibilité** : noms accessibles sur tous les contrôles, contrastes vérifiés automatiquement (4,5 : 1), lien d'évitement, fenêtres modales (rôle, titre, focus piégé et rendu), focus clavier visible, repères de page. Le scénario contrôle ces points sur 8 onglets.
+- **TST-09 Analyse statique** : syntaxe de tous les scripts JavaScript, liens et ancres du site, contenu et somme SHA-256 du zip (`tests/static.test.mjs`) ; PSScriptAnalyzer (erreurs) sur les scripts PowerShell en CI ; analyse de syntaxe des `.ps1` dans les tests du relais.
+- **DOC-02 Versions publiées** : un tag `vX.Y.Z` crée une version GitHub avec le zip, la somme SHA-256 et les nouveautés tirées du CHANGELOG.
+- **DOC-04 Guide imprimable** : bouton « Imprimer / PDF » et mise en page d'impression du guide et de la page Automatisation.
+
 ## 0.9.0 – 20/12/2026
 
 - **QOL-02 Annuler / rétablir** la dernière saisie du tableau (Ctrl+Z, Ctrl+Y, boutons ↶ ↷) : ajouts, suppressions, remplacements, imports, tris. Les frappes successives dans une cellule comptent pour une seule annulation.

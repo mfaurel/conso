@@ -21,12 +21,14 @@ L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md) ; ce qui reste
 | `src/site/processes.mjs` | Description des processus, dont sont générées les fiches `docs/processus/*.html` |
 | `docs/` | Site de présentation (GitHub Pages), démonstration, zip à télécharger |
 | `build/build.mjs` | Assemble la page unique, les fiches et le zip |
-| `tests/` | Tests de la logique (`node --test tests/core.test.mjs`) |
+| `tests/` | `core.test.mjs` (logique, volumes), `static.test.mjs` (syntaxe, liens, zip), `ui/scenario.mjs` (navigateur), `relais/relais.tests.ps1` (relais, Windows) |
 
 ## Développement
 
 ```powershell
-node --test tests/core.test.mjs   # tests
+node --test tests/core.test.mjs tests/static.test.mjs   # logique, volumes, analyse statique
+node tests/ui/scenario.mjs "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"   # scénario navigateur
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/relais/relais.tests.ps1   # relais local (Windows)
 node build/build.mjs              # régénère outil/, docs/outil.html, docs/processus/, le zip
 ```
 

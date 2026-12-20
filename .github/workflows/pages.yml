@@ -24,8 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - name: Tests de la logique de l'outil
-        run: node --test tests/core.test.mjs
+      - name: Tests de la logique de l'outil, volumes, analyse statique (syntaxe, liens, zip)
+        run: node --test tests/core.test.mjs tests/static.test.mjs
       - name: Fichiers generes a jour (page unique, fiches, zip)
         run: node build/build.mjs --check
       - name: Scenario navigateur complet (mode demonstration, Chrome sans interface)

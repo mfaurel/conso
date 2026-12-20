@@ -224,6 +224,9 @@ const zipFiles = [
   { name: Z + "OneStream-Outil.html", data: outputs.get("outil/OneStream-Outil.html") },
   { name: Z + "Lancer-Outil.cmd", data: crlf(read("outil/Lancer-Outil.cmd")) },
   { name: Z + "relais.ps1", data: bom(read("outil/relais.ps1")) }, // BOM : PowerShell 5.1
+  { name: Z + "demarrage-automatique.ps1", data: bom(read("outil/demarrage-automatique.ps1")) },
+  { name: Z + "Demarrage-Automatique.cmd", data: crlf(read("outil/Demarrage-Automatique.cmd")) },
+  { name: Z + "archiver-journaux.ps1", data: bom(read("outil/archiver-journaux.ps1")) },
   { name: Z + "LISEZ-MOI.txt", data: crlf(read("outil/LISEZ-MOI.txt")) },
   { name: Z + "serveurs-autorises.txt", data: crlf(read("outil/serveurs-autorises.txt")) },
   ...Object.entries(csvModels).map(([n, c]) => ({ name: Z + "modeles/" + n, data: Buffer.from(c, "utf8") })),

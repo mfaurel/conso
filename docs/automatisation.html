@@ -8,6 +8,7 @@
 </head>
 <body>
 <main class="wrap">
+  <button class="print-btn no-print" onclick="window.print()">Imprimer / PDF</button>
   <h1>Automatiser les consolidations</h1>
   <p class="lead">Lancer la consolidation chaque jour à 7 h, 13 h, 18 h et 22 h sans y penser, et recevoir le rapport. Cette page explique comment, même si vous n'avez jamais utilisé le planificateur de OneStream.</p>
 
@@ -126,8 +127,24 @@ Merci !</pre>
     </tbody>
   </table></div>
 
+  <h2>Automatiser le poste : relais au démarrage et archivage des journaux</h2>
+  <p>Deux petits scripts, livrés dans le dossier de l'outil, évitent de penser à ces deux tâches. Ils ne demandent <b>aucun droit administrateur</b> et ne touchent à aucune clé OneStream.</p>
+  <h3>Démarrer le relais avec la session Windows</h3>
+  <ol class="steps">
+    <li>Double-cliquez sur <code>Demarrage-Automatique.cmd</code>, puis tapez <b>I</b> (Installer).</li>
+    <li>À chaque ouverture de session, le relais démarre <b>réduit</b> dans la barre des tâches, sans ouvrir le navigateur. Ouvrez l'outil avec <code>http://localhost:8787/</code> (ajoutez-le aux favoris).</li>
+    <li>Pour arrêter ce comportement : relancez le même fichier et tapez <b>R</b> (Retirer). Si vous déplacez le dossier de l'outil, réinstallez.</li>
+  </ol>
+  <p class="small muted">Principe : un simple raccourci est déposé dans le dossier Démarrage de votre profil (<code>shell:startup</code>). Rien d'autre n'est modifié.</p>
+  <h3>Archiver les journaux sur un partage réseau</h3>
+  <p>Le script <code>archiver-journaux.ps1</code> copie le dossier <code>journaux</code> vers un emplacement de votre choix, vérifie chaque copie (même taille), puis ne supprime en local que les fichiers déjà archivés et plus anciens que la durée de conservation. Le résultat est écrit dans <code>archivage.log</code>, dans l'archive.</p>
+  <p>Pour le planifier : Planificateur de tâches Windows › <i>Créer une tâche de base</i> › déclencheur <i>Chaque semaine</i> › action <i>Démarrer un programme</i> :</p>
+  <pre class="small">Programme : powershell.exe
+Arguments : -NoProfile -ExecutionPolicy Bypass -File "C:\...\OutilOneStream\archiver-journaux.ps1" -Destination "\\serveur\partage\onestream\journaux" -ConserverJours 90</pre>
+  <p class="small muted">Un code de sortie 1 (visible dans l'historique de la tâche) signale un problème : rien n'est alors purgé pour les fichiers concernés. Le dossier de destination doit être accessible au compte qui exécute la tâche.</p>
+
   <h2>Et ensuite : d'autres automatisations</h2>
-  <p>La <a href="feuille-de-route.html#AUTO">feuille de route</a> regroupe les pistes déjà identifiées : lecture quotidienne du référentiel avec alerte en cas de modification, contrôles de clôture planifiés (périmètre à 100 %, intercompagnie), enchaînement certification → taux → consolidation → contrôles, e-mail de synthèse, démarrage automatique du relais sur un poste dédié.</p>
+  <p>La <a href="feuille-de-route.html#AUTO">feuille de route</a> regroupe les pistes déjà identifiées : lecture quotidienne du référentiel avec alerte en cas de modification, contrôles de clôture planifiés (périmètre à 100 %, intercompagnie), enchaînement certification → taux → consolidation → contrôles, e-mail de synthèse.</p>
 
   <div class="callout small">
     <b>Sources</b> (documentation OneStream, à consulter pour votre version) :

@@ -306,6 +306,17 @@
   };
 
   /** rows : [{...colonnes}] ; numero de ligne CSV = index + 2 (ligne 1 = en-tete) */
+  /** Index « description repliee -> membres » d'une liste : calcule une fois par liste (une liste lue ne change plus). */
+  const descCache = new WeakMap();
+  function descIndex(snapshot) {
+    let idx = descCache.get(snapshot);
+    if (!idx) {
+      idx = new Map();
+      for (const [key, m] of snapshot) { const d = fold(m.description); if (!d) continue; if (!idx.has(d)) idx.set(d, []); idx.get(d).push({ key, name: m.name }); }
+      descCache.set(snapshot, idx);
+    }
+    return idx;
+  }
   function validateRename(rows, snapshot, cfg) {
     const max = cfg.maxDescriptionLength;
     const seen = new Map(), newOwner = new Map();
@@ -329,8 +340,7 @@
         if (newOwner.has(nk) && newOwner.get(nk) !== k) issues.push(["warning", `Même nouvelle description qu'une autre ligne.`]);
         if (!newOwner.has(nk)) newOwner.set(nk, k);
         if (snapshot) {
-          const clash = [];
-          for (const [sk, s] of snapshot) if (sk !== k && fold(s.description) === nk) clash.push(s.name);
+          const clash = (descIndex(snapshot).get(nk) || []).filter((x) => x.key !== k).map((x) => x.name);
           if (clash.length) issues.push(["warning", `Description déjà portée par : ${clash.slice(0, 5).join(", ")}.`]);
         }
       }
@@ -634,11 +644,11 @@
     const out = [];
     B.forEach((r, k) => {
       const o = A.get(k);
-      if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "" }); return; }
-      if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "" });
+      if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "", parent: r.parent || "" }); return; }
+      if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "", parent: r.parent || "" });
       if (fold(o.parent || "") !== fold(r.parent || "")) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: o.parent || "", after: r.parent || "" });
     });
-    A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "" }); });
+    A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "", parent: o.parent || "" }); });
     const order = { removed: 0, added: 1, parent: 2, description: 3 };
     return out.sort((x, y) => String(x.dimension).localeCompare(String(y.dimension)) || order[x.change] - order[y.change] || x.name.localeCompare(y.name));
   }
@@ -762,14 +772,18 @@
     const runId = newRunId(mode === "apply" ? "apply" : "dry");
     const actionable = plan.items.filter((it) => ACTIONABLE.includes(it.status));
     const size = cfg.chunkSize || 100;
+    const total = Math.ceil(actionable.length / size), sent = new Set();
+    let stopped = false;
     for (let i = 0, c = 0; i < actionable.length; i += size, c++) {
+      if (c > 0 && meta.shouldStop && meta.shouldStop()) { stopped = true; break; }
       const chunk = actionable.slice(i, i + size).map((it) => ({ Line: it.line, Op: it.op, Member: it.member,
         Before: it.before, After: it.after, Parent: it.parent, Props: it.props }));
-      if (meta.onProgress) meta.onProgress(`Envoi du lot ${c + 1} / ${Math.ceil(actionable.length / size)}…`);
+      if (meta.onProgress) meta.onProgress(`Envoi du lot ${c + 1} / ${total}…`, c, total);
       await client.executeSequence({ RunId: runId, Mode: osMode, ChangeType: plan.process, DimType: plan.dimType,
         DimName: plan.dimName, Chunk: c, Payload: b64urlEncode(JSON.stringify(chunk)) });
+      actionable.slice(i, i + size).forEach((it) => sent.add(it.line));
     }
-    if (meta.onProgress) meta.onProgress("Lecture des résultats dans OneStream…");
+    if (meta.onProgress) meta.onProgress("Lecture des résultats dans OneStream…", total, total);
     const remote = new Map();
     if (actionable.length) (await readLog(client, cfg, runId, osMode)).forEach((r) => remote.set(Number(r.LineNo), r));
     const ts = new Date().toISOString();
@@ -777,6 +791,8 @@
       const e = { run_id: runId, ts, mode, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
         process: plan.process, dimension: plan.dimName, line: it.line, member: it.member, field: it.field,
         before_planned: it.before, after: it.after, plan_hash: plan.hash };
+      e.parent = it.parent || ""; e.props = it.props || null;
+      if (ACTIONABLE.includes(it.status) && !sent.has(it.line)) return Object.assign(e, { status: "not_sent", message: "Arrêt demandé : ce paquet n'a pas été envoyé à OneStream.", before_onestream: null, onestream_user: null });
       if (ACTIONABLE.includes(it.status)) {
         const r = remote.get(it.line);
         if (!r) return Object.assign(e, { status: "missing_result", message: "Pas de réponse OneStream pour cette ligne.", before_onestream: null, onestream_user: null });
@@ -789,7 +805,7 @@
     entries.forEach((e) => (counts[e.status] = (counts[e.status] || 0) + 1));
     const failed = entries.filter((e) => !FINAL_OK.includes(e.status)).length;
     return { runId, mode, ts, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
-      process: plan.process, dimKey: plan.dimKey, dimType: plan.dimType, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries };
+      process: plan.process, dimKey: plan.dimKey, dimType: plan.dimType, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries, stopped, packets: { sent: Math.ceil(sent.size / size), total } };
   }
 
   function entriesToCsv(entries) {

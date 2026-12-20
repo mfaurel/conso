@@ -180,3 +180,17 @@ header.top a.dl { grid-area: d; justify-self: end; margin-left: 0; }
 header.top nav { grid-area: n; justify-content: center; gap: 6px 18px; border-top: 1px solid var(--line); padding: 4px 0; }
 header.top nav a { padding: 10px 2px; }
 @media (max-width: 820px) { header.top .wrap { grid-template-columns: 1fr; grid-template-areas: "b" "d" "n"; justify-items: center; } header.top a.dl { justify-self: center; } }
+
+/* Impression / PDF : guide et pages du site sans navigation, liens lisibles, pas de coupure au milieu d'un bloc */
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .site-nav, nav, header, footer, .no-print, button { display: none !important; }
+  .wrap { max-width: none; margin: 0; padding: 0; }
+  a { color: #000; text-decoration: none; }
+  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #444; word-break: break-all; }
+  h1, h2, h3 { break-after: avoid; }
+  .card, .callout, table, pre, .steps li, .tablebox { break-inside: avoid; }
+  .tablebox { max-height: none !important; overflow: visible !important; }
+  @page { margin: 18mm 16mm; }
+}
+.print-btn { float: right; }

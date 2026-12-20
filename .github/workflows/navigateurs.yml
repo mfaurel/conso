@@ -1,0 +1,32 @@
+name: "Scenario navigateur : Chrome et Edge"
+
+# Le meme scenario de bout en bout (mode demonstration) dans Chrome sur Linux et dans Edge sur Windows.
+# Firefox n'est pas couvert : le scenario pilote le navigateur par le protocole Chrome DevTools.
+on:
+  push:
+    paths: ["src/**", "outil/**", "tests/ui/**", "build/**", ".github/workflows/navigateurs.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenario:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, nom: Chrome, bin: 'google-chrome' }
+          - { os: windows-latest, nom: Edge, bin: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' }
+    name: ${{ matrix.nom }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Fichiers generes a jour
+        run: node build/build.mjs --check
+      - name: Scenario complet
+        shell: bash
+        run: node tests/ui/scenario.mjs "${{ matrix.bin }}"

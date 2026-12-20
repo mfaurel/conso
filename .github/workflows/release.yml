@@ -1,0 +1,41 @@
+name: "Version publiee"
+
+# Un tag vX.Y.Z (egal au fichier VERSION) cree une version GitHub : zip a telecharger, somme SHA-256 et
+# nouveautes tirees de CHANGELOG.md. Les verifications habituelles passent d'abord.
+#   git tag v0.9.0 && git push origin v0.9.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Le tag correspond a la version de l'outil
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "Le tag ${GITHUB_REF_NAME} ne correspond pas a VERSION ($v)"; exit 1; }
+      - name: Tests et fichiers generes
+        run: |
+          node --test tests/core.test.mjs tests/static.test.mjs
+          node build/build.mjs --check
+          node tests/ui/scenario.mjs "$(command -v google-chrome || command -v chromium)"
+      - name: Zip et somme de controle
+        run: node build/build.mjs
+      - name: Nouveautes de cette version
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "Aucune entree $v dans CHANGELOG.md"; exit 1; }
+          printf '\nVerifier le fichier : `Get-FileHash OneStream-Outil.zip` doit donner la somme de OneStream-Outil.zip.sha256.\n' >> notes.md
+      - name: Publier la version
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          gh release create "${GITHUB_REF_NAME}" docs/telechargement/OneStream-Outil.zip docs/telechargement/OneStream-Outil.zip.sha256 \
+            --title "Outil OneStream ${GITHUB_REF_NAME}" --notes-file notes.md

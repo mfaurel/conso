@@ -10,7 +10,7 @@
 <style>:root {
   --bg: #f5f6f8; --card: #fff; --ink: #1d2433; --muted: #5d6778; --line: #dfe3ea;
   --accent: #1f4e8c; --accent-soft: #e8eef8;
-  --ok: #1e7a46; --ok-soft: #e6f4ec; --warn: #9a6200; --warn-soft: #fdf3e0;
+  --ok: #1e7a46; --ok-soft: #e6f4ec; --warn: #8a5600; --warn-soft: #fdf3e0;
   --err: #b3261e; --err-soft: #fbe9e8; --info-soft: #eef1f5;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
@@ -127,7 +127,7 @@ td select.bad { border-color: var(--err); background: var(--err-soft); }
 :root {
   --bg: #faf8f5; --card: #ffffff; --ink: #141414; --muted: #6f675f; --line: #e7e1d9;
   --accent: #8a5a3b; --accent-soft: #f4ede6; --accent-deep: #5e3b25;
-  --ok: #46684f; --ok-soft: #edf2ec; --warn: #9a6a24; --warn-soft: #f8f0e2;
+  --ok: #46684f; --ok-soft: #edf2ec; --warn: #85571a; --warn-soft: #f8f0e2;
   --err: #962d2a; --err-soft: #f7e9e7; --info-soft: #f1eee9;
   --serif: "Didot", "Bodoni 72", "Bodoni MT", "Playfair Display", "Times New Roman", Georgia, serif;
   --sans: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
@@ -285,11 +285,40 @@ body.print-modal::before { display: none; }
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover { background: var(--accent-soft); }
 button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-radius: 50%; font-size: 12px; line-height: 1; font-weight: 700; vertical-align: middle; }
+.member-card { position: absolute; z-index: 40; max-width: 320px; background: #fff; border: 1px solid #b9c2d0; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 8px 12px; font-size: 13px; pointer-events: none; }
+.picker-more { display: block; width: 100%; margin: 6px 0; }
+progress { height: 14px; accent-color: var(--accent); }
+
+/* Accessibilite : focus clavier toujours visible, lien d'evitement */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible, th.sortable:focus-visible, .picker-item:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+a.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 6px; }
+a.skip:focus { top: 8px; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } * { scroll-behavior: auto !important; } }
+
+/* Ecran de surveillance des consolidations (plein ecran) */
+.wall { position: fixed; inset: 0; z-index: 200; background: #10141c; color: #f3f5f8; padding: 28px 40px; overflow: auto; font-size: 20px; }
+.wall h2 { margin: 28px 0 10px; font-size: 18px; text-transform: uppercase; letter-spacing: .12em; color: #b8c2d4; }
+.wall .muted, .wall .small { color: #b8c2d4; }
+.wall-head { display: flex; align-items: center; gap: 28px; border-left: 14px solid var(--ok); padding-left: 20px; }
+.wall-head.warn { border-color: #e0a030; } .wall-head.err { border-color: #e5534b; }
+.wall-clock { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wall-state { font-size: 34px; font-weight: 700; flex: 1; }
+.wall-head button { align-self: flex-start; }
+.wall-running { margin-top: 18px; font-size: 26px; color: #ffd27a; }
+.wall-slots { display: flex; flex-wrap: wrap; gap: 14px; }
+.wall-slot { border: 2px solid #3a4558; border-radius: 12px; padding: 14px 22px; display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 140px; }
+.wall-slot b { font-size: 40px; font-variant-numeric: tabular-nums; }
+.wall-slot.finished { border-color: #3fae6a; } .wall-slot.failed, .wall-slot.missed, .wall-slot.timeout, .wall-slot.refused { border-color: #e5534b; }
+.wall-slot.running, .wall-slot.late, .wall-slot.finished_with_issues { border-color: #e0a030; }
+.wall-table { border-collapse: collapse; width: 100%; } .wall-table td { padding: 10px 14px; border-bottom: 1px solid #2c3546; }
+.wall .pill { font-size: 18px; padding: 4px 12px; }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Aller au contenu</a>
 <header class="bar">
-  <div class="brand">Outil OneStream <span class="muted">· v0.9.0</span></div>
+  <div class="brand">Outil OneStream <span class="muted">· v0.10.0</span></div>
   <div class="bar-right">
     <span id="modeBadge" class="badge"></span>
     <span id="envBadge" class="badge"></span>
@@ -297,7 +326,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   </div>
 </header>
 <div id="prodBanner" class="prod-banner" hidden>PRODUCTION : chaque application modifie réellement OneStream.</div>
-<nav class="tabs" id="tabs">
+<nav class="tabs" id="tabs" aria-label="Sections de l'outil">
   <button data-tab="start">Démarrer</button>
   <button data-tab="connexion">Connexion</button>
   <button data-tab="referentiel">Référentiel</button>
@@ -309,7 +338,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   <button data-tab="journal">Journal</button>
   <button data-tab="aide">Aide</button>
 </nav>
-<main>
+<main id="main" tabindex="-1">
   <section data-panel="start">
     <h1>Bienvenue</h1>
     <p class="lead">Cet outil prépare, vérifie et applique des modifications de métadonnées OneStream depuis votre ordinateur.
@@ -484,7 +513,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
 </main>
 
 <div id="modal" class="modal" hidden>
-  <div class="modal-box" id="modalBox">
+  <div class="modal-box" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle"></h2>
     <div id="modalBody"></div>
     <div class="row" style="justify-content:flex-end;margin-top:16px">
@@ -493,11 +522,11 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     </div>
   </div>
 </div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="picker" class="picker" hidden>
-  <input id="pickerSearch" type="search" placeholder="Rechercher un code ou une description…" autocomplete="off">
+  <input id="pickerSearch" type="search" aria-label="Rechercher un membre" placeholder="Rechercher un code ou une description…" autocomplete="off">
   <div id="pickerInfo" class="small muted"></div>
-  <div id="pickerList" class="picker-list" role="listbox"></div>
+  <div id="pickerList" class="picker-list" role="listbox" aria-label="Membres"></div>
   <div id="pickerPath" class="picker-path small muted"></div>
   <div id="pickerFoot" class="row"></div>
 </div>
@@ -809,6 +838,17 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   };
 
   /** rows : [{...colonnes}] ; numero de ligne CSV = index + 2 (ligne 1 = en-tete) */
+  /** Index « description repliee -> membres » d'une liste : calcule une fois par liste (une liste lue ne change plus). */
+  const descCache = new WeakMap();
+  function descIndex(snapshot) {
+    let idx = descCache.get(snapshot);
+    if (!idx) {
+      idx = new Map();
+      for (const [key, m] of snapshot) { const d = fold(m.description); if (!d) continue; if (!idx.has(d)) idx.set(d, []); idx.get(d).push({ key, name: m.name }); }
+      descCache.set(snapshot, idx);
+    }
+    return idx;
+  }
   function validateRename(rows, snapshot, cfg) {
     const max = cfg.maxDescriptionLength;
     const seen = new Map(), newOwner = new Map();
@@ -832,8 +872,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
         if (newOwner.has(nk) && newOwner.get(nk) !== k) issues.push(["warning", `Même nouvelle description qu'une autre ligne.`]);
         if (!newOwner.has(nk)) newOwner.set(nk, k);
         if (snapshot) {
-          const clash = [];
-          for (const [sk, s] of snapshot) if (sk !== k && fold(s.description) === nk) clash.push(s.name);
+          const clash = (descIndex(snapshot).get(nk) || []).filter((x) => x.key !== k).map((x) => x.name);
           if (clash.length) issues.push(["warning", `Description déjà portée par : ${clash.slice(0, 5).join(", ")}.`]);
         }
       }
@@ -1137,11 +1176,11 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     const out = [];
     B.forEach((r, k) => {
       const o = A.get(k);
-      if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "" }); return; }
-      if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "" });
+      if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "", parent: r.parent || "" }); return; }
+      if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "", parent: r.parent || "" });
       if (fold(o.parent || "") !== fold(r.parent || "")) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: o.parent || "", after: r.parent || "" });
     });
-    A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "" }); });
+    A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "", parent: o.parent || "" }); });
     const order = { removed: 0, added: 1, parent: 2, description: 3 };
     return out.sort((x, y) => String(x.dimension).localeCompare(String(y.dimension)) || order[x.change] - order[y.change] || x.name.localeCompare(y.name));
   }
@@ -1265,14 +1304,18 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     const runId = newRunId(mode === "apply" ? "apply" : "dry");
     const actionable = plan.items.filter((it) => ACTIONABLE.includes(it.status));
     const size = cfg.chunkSize || 100;
+    const total = Math.ceil(actionable.length / size), sent = new Set();
+    let stopped = false;
     for (let i = 0, c = 0; i < actionable.length; i += size, c++) {
+      if (c > 0 && meta.shouldStop && meta.shouldStop()) { stopped = true; break; }
       const chunk = actionable.slice(i, i + size).map((it) => ({ Line: it.line, Op: it.op, Member: it.member,
         Before: it.before, After: it.after, Parent: it.parent, Props: it.props }));
-      if (meta.onProgress) meta.onProgress(`Envoi du lot ${c + 1} / ${Math.ceil(actionable.length / size)}…`);
+      if (meta.onProgress) meta.onProgress(`Envoi du lot ${c + 1} / ${total}…`, c, total);
       await client.executeSequence({ RunId: runId, Mode: osMode, ChangeType: plan.process, DimType: plan.dimType,
         DimName: plan.dimName, Chunk: c, Payload: b64urlEncode(JSON.stringify(chunk)) });
+      actionable.slice(i, i + size).forEach((it) => sent.add(it.line));
     }
-    if (meta.onProgress) meta.onProgress("Lecture des résultats dans OneStream…");
+    if (meta.onProgress) meta.onProgress("Lecture des résultats dans OneStream…", total, total);
     const remote = new Map();
     if (actionable.length) (await readLog(client, cfg, runId, osMode)).forEach((r) => remote.set(Number(r.LineNo), r));
     const ts = new Date().toISOString();
@@ -1280,6 +1323,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       const e = { run_id: runId, ts, mode, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
         process: plan.process, dimension: plan.dimName, line: it.line, member: it.member, field: it.field,
         before_planned: it.before, after: it.after, plan_hash: plan.hash };
+      e.parent = it.parent || ""; e.props = it.props || null;
+      if (ACTIONABLE.includes(it.status) && !sent.has(it.line)) return Object.assign(e, { status: "not_sent", message: "Arrêt demandé : ce paquet n'a pas été envoyé à OneStream.", before_onestream: null, onestream_user: null });
       if (ACTIONABLE.includes(it.status)) {
         const r = remote.get(it.line);
         if (!r) return Object.assign(e, { status: "missing_result", message: "Pas de réponse OneStream pour cette ligne.", before_onestream: null, onestream_user: null });
@@ -1292,7 +1337,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     entries.forEach((e) => (counts[e.status] = (counts[e.status] || 0) + 1));
     const failed = entries.filter((e) => !FINAL_OK.includes(e.status)).length;
     return { runId, mode, ts, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
-      process: plan.process, dimKey: plan.dimKey, dimType: plan.dimType, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries };
+      process: plan.process, dimKey: plan.dimKey, dimType: plan.dimType, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries, stopped, packets: { sent: Math.ceil(sent.size / size), total } };
   }
 
   function entriesToCsv(entries) {
@@ -1597,7 +1642,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
 
   // ------------------------------------------------------------------ utilitaires UI
   function toast(msg) {
-    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    const t = $("toast"); t.setAttribute("role", "status"); t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 6000);
   }
   function download(name, content, type) {
@@ -1613,13 +1658,23 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       $("modalBody").innerHTML = bodyHtml;
       $("modalBox").classList.toggle("wide", wide);
       const ok = $("modalOk"), cancel = $("modalCancel");
+      const back = document.activeElement;
       ok.textContent = okLabel; ok.className = danger ? "danger" : "primary";
       cancel.textContent = cancelLabel; cancel.hidden = hideCancel;
       const refresh = () => (ok.disabled = check ? !check() : false);
       $("modalBody").oninput = refresh; $("modalBody").onchange = refresh; refresh();
       $("modal").hidden = false;
-      const close = (v) => { $("modal").hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener("keydown", onKey); resolve(v); };
-      const onKey = (e) => { if (e.key === "Escape") close(false); };
+      const close = (v) => { $("modal").hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener("keydown", onKey); if (back && back.focus && document.contains(back)) back.focus(); resolve(v); };
+      const onKey = (e) => {
+        if (e.key === "Escape") close(false);
+        if (e.key === "Tab") { // le focus reste dans la fenetre
+          const f = [...$("modalBox").querySelectorAll("button, input, select, textarea, summary, a[href]")].filter((x) => !x.disabled && x.offsetParent !== null);
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !$("modalBox").contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (document.activeElement === last || !$("modalBox").contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+        }
+      };
       document.addEventListener("keydown", onKey);
       ok.onclick = () => close(true);
       cancel.onclick = () => close(false);
@@ -1646,7 +1701,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     exists: ["err", "existe déjà"], missing_result: ["warn", "sans réponse"],
     ok: ["ok", "conforme"], ko: ["err", "écart"], info: ["info", "information"], started: ["info", "lancée"], running: ["warn", "en cours"],
     finished: ["ok", "terminée"], finished_with_issues: ["warn", "terminée avec écarts"], failed: ["err", "échec"], timeout: ["err", "sans rapport"],
-    refused: ["err", "refusée"], missed: ["warn", "manquée"],
+    not_sent: ["warn", "non envoyée"], refused: ["err", "refusée"], missed: ["warn", "manquée"],
   };
   const pill = (s) => { const [c, l] = STATUS[s] || ["err", s]; return `<span class="pill ${c}">${esc(l)}</span>`; };
 
@@ -1684,11 +1739,39 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     } });
   }
 
+  // ------------------------------------------------------------------ fiche membre au survol
+  let cardSnap = null;
+  const kidsCache = new WeakMap();
+  function memberCard(snap, name, anchor) {
+    const m = snap && name ? snap.map.get(C.fold(name)) : null;
+    let el = $("memberCard");
+    if (!m) { if (el) el.hidden = true; return; }
+    let kids = kidsCache.get(snap);
+    if (!kids) { kids = new Map(); snap.map.forEach((x) => { const p = C.fold(x.parent || ""); if (p) kids.set(p, (kids.get(p) || 0) + 1); }); kidsCache.set(snap, kids); }
+    if (!el) { el = document.createElement("div"); el.id = "memberCard"; el.className = "member-card"; el.setAttribute("role", "tooltip"); document.body.appendChild(el); }
+    const path = pathOf(snap, m.name);
+    el.innerHTML = `<b>${esc(m.name)}</b><div>${esc(m.description || "(sans description)")}</div>
+      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
+    el.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 320)) + "px";
+    el.style.top = r.bottom + window.scrollY + 6 + "px";
+  }
+  const hideCard = () => { const el = $("memberCard"); if (el) el.hidden = true; };
+  document.addEventListener("mouseover", (e) => {
+    const pick = e.target.closest && e.target.closest("button.pick");
+    if (pick && cardSnap) { const v = pick.querySelector(".v"); if (v && !pick.classList.contains("empty")) { memberCard(cardSnap, v.textContent, pick); return; } }
+    const row = e.target.closest && e.target.closest(".picker-item[data-i]");
+    if (row && cardSnap) { const v = row.querySelector(".v"); if (v) { memberCard(cardSnap, v.textContent, row); return; } }
+    hideCard();
+  });
+  document.addEventListener("scroll", hideCard, true);
+
   // ------------------------------------------------------------------ selecteur de membres (liste avec recherche, ordre de l'arbre)
   // items : [{value, label, parent, depth, path, disabled, note}] ; options : {multi, current, allowClear, onPick(values)}
   const Picker = (function () {
     let items = [], opts = {}, selected = new Set(), focusIdx = 0, shown = [];
-    const MAX = 400;
+    const STEP = 400; let MAX = STEP;
     function render() {
       const q = C.fold($("pickerSearch").value);
       shown = items.filter((it) => !q || C.fold(it.value).includes(q) || C.fold(it.label).includes(q));
@@ -1701,6 +1784,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
         <span class="v">${esc(it.value)}</span><span class="d">${esc(it.label)}</span>
         <span class="p">${it.note ? esc(it.note) : q && it.parent ? "↳ " + esc(it.parent) : ""}</span></div>`).join("") ||
         `<div class="picker-item used"><span class="d">Aucun membre ne correspond.</span></div>`;
+      if (shown.length > visible.length) $("pickerList").insertAdjacentHTML("beforeend", `<button type="button" class="picker-more" id="pickMore">Afficher ${Math.min(STEP, shown.length - visible.length)} de plus (${shown.length - visible.length} masqués)</button>`);
       $("pickerFoot").innerHTML = opts.multi
         ? `<button id="pickAll">Tout cocher (filtre)</button><button id="pickNone">Tout décocher</button><span style="flex:1"></span><button id="pickCancel">Annuler</button><button id="pickOk" class="primary" ${selected.size ? "" : "disabled"}>Ajouter ${selected.size} ligne(s)</button>`
         : `<span class="small muted">Entrée pour choisir · Échap pour fermer</span><span style="flex:1"></span>${opts.allowClear ? '<button id="pickClear">Vider</button>' : ""}<button id="pickCancel">Fermer</button>`;
@@ -1715,7 +1799,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     }
     function close() { $("picker").hidden = true; document.removeEventListener("mousedown", outside, true); }
     function outside(e) { if (!$("picker").contains(e.target)) close(); }
-    $("pickerSearch").addEventListener("input", () => { focusIdx = 0; render(); });
+    $("pickerSearch").addEventListener("input", () => { focusIdx = 0; MAX = STEP; render(); });
+    $("pickerList").addEventListener("click", (e) => { if (e.target.id === "pickMore") { MAX += STEP; render(); } });
     $("pickerSearch").addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") { focusIdx = Math.min(focusIdx + 1, Math.min(shown.length, MAX) - 1); render(); e.preventDefault(); }
       else if (e.key === "ArrowUp") { focusIdx = Math.max(focusIdx - 1, 0); render(); e.preventDefault(); }
@@ -1734,7 +1819,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     });
     return {
       open(anchor, list, options) {
-        items = list; opts = options || {}; selected = new Set(); focusIdx = 0;
+        items = list; opts = options || {}; selected = new Set(); focusIdx = 0; MAX = STEP;
         const box = $("picker"); box.hidden = false;
         const r = anchor.getBoundingClientRect();
         const left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8);
@@ -1752,7 +1837,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
 
   // ------------------------------------------------------------------ onglets et bandeau
   function showTab(name) {
-    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("active", b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     document.querySelectorAll("section[data-panel]").forEach((s) => s.classList.toggle("active", s.dataset.panel === name));
     if (C.PROCESSES[name]) renderProcess(name);
     if (panels[name]) panels[name]();
@@ -2072,7 +2157,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   function getSnapshot(dimKey) {
     const k = snapKey(dimKey);
     if (!snaps[k]) {
-      const saved = LS.get(K.snap(k), null);
+      const saved = LS.get(K.snap(k), null) || idb.cache.get(k) || null;
       if (saved && Array.isArray(saved.rows)) snaps[k] = { rows: saved.rows, map: C.snapshotFromRows(saved.rows), info: saved.info, at: saved.at };
     }
     return snaps[k] || null;
@@ -2081,9 +2166,30 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     const k = snapKey(dimKey), at = new Date().toISOString();
     const info = `${rows.length} membres ${how} le ${fmtDate(at)}`;
     snaps[k] = { rows, map: C.snapshotFromRows(rows), info, at };
-    if (!LS.set(K.snap(k), { rows, info, at })) LS.del(K.snap(k)); // trop gros pour le navigateur : gardee en memoire seulement
+    if (LS.set(K.snap(k), { rows, info, at })) idb.del(k);
+    else { LS.del(K.snap(k)); idb.put(k, { rows, info, at }); } // trop grosse pour localStorage : IndexedDB (plusieurs centaines de Mo)
   }
-  function dropSnapshot(dimKey) { const k = snapKey(dimKey); delete snaps[k]; LS.del(K.snap(k)); }
+  function dropSnapshot(dimKey) { const k = snapKey(dimKey); delete snaps[k]; LS.del(K.snap(k)); idb.del(k); }
+  /** Stockage des grandes listes (au-dela des ~5 Mo de localStorage). Chargement en memoire au demarrage, ecriture asynchrone. */
+  const idb = (function () {
+    const cache = new Map();
+    let db = null;
+    const open = () => db ? Promise.resolve(db) : new Promise((resolve) => {
+      try {
+        const r = indexedDB.open("osoutil", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("snaps");
+        r.onsuccess = () => { db = r.result; resolve(db); };
+        r.onerror = r.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    const run = (mode, f) => open().then((d) => d && new Promise((res) => { try { const t = d.transaction("snaps", mode); f(t.objectStore("snaps")); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch (e) { res(false); } }));
+    return {
+      cache,
+      put(k, v) { cache.set(k, v); return run("readwrite", (s) => s.put(v, k)); },
+      del(k) { if (!cache.has(k) && !db) return; cache.delete(k); return run("readwrite", (s) => s.delete(k)); },
+      load() { return open().then((d) => d && new Promise((res) => { try { const rq = d.transaction("snaps").objectStore("snaps").openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { cache.set(c.key, c.value); c.continue(); } else res(); }; rq.onerror = () => res(); } catch (e) { res(); } })); },
+    };
+  })();
   function memberItems(snap, used, extra) {
     const list = C.buildTree(snap.rows).map((m) => {
       const isUsed = !!(used && used.has(C.fold(m.name)));
@@ -2156,18 +2262,18 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       const createdAbove = col.kind === "parent" && v && rows.slice(0, i).some((r) => C.fold(r.name) === C.fold(v));
       const bad = v && !m && !createdAbove;
       const path = m ? pathOf(snap, v) : [];
-      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button" ${path.length ? `title="${esc(path.join(" › ") + " › " + v)}"` : ""}>
+      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button" aria-label="${esc(col.label)}, ligne ${i + 2} : ${esc(v || "à choisir")}" ${path.length ? `title="${esc(path.join(" › ") + " › " + v)}"` : ""}>
         <span class="v">${v ? esc(v) : "— choisir —"}</span>${m ? `<span class="d">${esc(m.description)}</span>${path.length ? `<span class="d path">${esc(path.slice(-3).join(" › "))}</span>` : ""}` : createdAbove ? '<span class="d">créé plus haut</span>' : bad ? '<span class="d">inconnu dans la liste</span>' : ""}</button>`;
     }
     if (col.kind === "select") {
       const opts = col.options(c);
       const known = opts.includes(v);
-      return `<select data-i="${i}" data-k="${col.key}" class="${v && !known ? "bad" : ""}">
+      return `<select data-i="${i}" data-k="${col.key}" aria-label="${esc(col.label)}, ligne ${i + 2}" class="${v && !known ? "bad" : ""}">
         ${v ? "" : '<option value="" selected>— choisir —</option>'}
         ${!known && v ? `<option selected value="${esc(v)}">⚠ ${esc(v)}</option>` : ""}
         ${opts.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     }
-    return `<input data-i="${i}" data-k="${col.key}" value="${esc(v)}" placeholder="${esc(col.placeholder || "")}"
+    return `<input data-i="${i}" data-k="${col.key}" value="${esc(v)}" placeholder="${esc(col.placeholder || "")}" aria-label="${esc(col.label)}, ligne ${i + 2}"
       class="${def.id === "rename" && col.key === "new_description" && it.status === "would_update" ? "new" : ""}">`;
   }
   function rowMatches(it, f) {
@@ -2191,6 +2297,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       return;
     }
     const st = W(id, dim.key), snap = getSnapshot(dim.key);
+    cardSnap = snap;
     const plan = C.buildPlan(id, st.rows, snap ? snap.map : null, c, dim.key);
     st.plan = plan;
     const actionable = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
@@ -2229,13 +2336,13 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
         </div>
         <details style="margin-top:10px"><summary class="small">Coller depuis Excel</summary>
           <p class="small muted">Colonnes dans cet ordre : ${def.columns.map((x) => esc(x.label)).join(" · ")}. Une ligne d'en-tête est ignorée.</p>
-          <textarea id="${id}_paste"></textarea>
+          <textarea id="${id}_paste" aria-label="Lignes collées depuis Excel"></textarea>
           <div class="row" style="margin-top:6px"><button id="${id}_pasteAdd">Ajouter ces lignes</button>
             <label class="check small"><input type="checkbox" id="${id}_pasteReplace"> remplacer les lignes existantes</label></div>
         </details>
         ${isRename ? `<details style="margin-top:6px"><summary class="small">Outils de masse sur les nouvelles descriptions</summary>
           <div class="row" style="margin-top:8px">
-            <input id="${id}_find" placeholder="Rechercher" style="width:180px"><input id="${id}_repl" placeholder="Remplacer par" style="width:180px">
+            <input id="${id}_find" aria-label="Texte à rechercher" placeholder="Rechercher" style="width:180px"><input id="${id}_repl" aria-label="Texte de remplacement" placeholder="Remplacer par" style="width:180px">
             <button id="${id}_doRepl">Remplacer partout</button>
             <button id="${id}_doTrim">Supprimer les espaces en trop</button>
             <button id="${id}_doFill">Reprendre la description actuelle si vide</button>
@@ -2244,7 +2351,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
         ${plan.general.map(([lvl, m]) => `<div class="callout ${lvl === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
         ${plan.items.length ? `<div class="row filterbar">
           <label class="row" style="flex-direction:row;align-items:center;gap:6px">Afficher <select id="${id}_filter">${Object.entries(FILTERS).map(([k, l]) => `<option value="${k}" ${st.filter === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          <input id="${id}_q" type="search" placeholder="Rechercher dans le tableau" value="${esc(st.q)}" style="width:240px">
+          <input id="${id}_q" type="search" aria-label="Rechercher dans le tableau" placeholder="Rechercher dans le tableau" value="${esc(st.q)}" style="width:240px">
           <span class="small muted" id="${id}_count"></span></div>` : ""}
         <div class="tablebox"><table>
           <thead><tr><th style="width:46px">Ligne</th>${def.columns.map((col, i) =>
@@ -2256,7 +2363,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
               `<td>${cellHtml(def, col, st.rows, i, it, snap, c)}</td>`).join("")}
             <td>${pill(it.status)}</td>
             <td class="small">${it.issues.map(([l, m]) => `<div class="issue-${l}">${esc(m)}</div>`).join("")}</td>
-            <td><button data-del="${i}" title="Supprimer la ligne">✕</button></td></tr>`).join("") ||
+            <td><button data-del="${i}" title="Supprimer la ligne" aria-label="Supprimer la ligne ${i + 2}">✕</button></td></tr>`).join("") ||
             `<tr><td colspan="${def.columns.length + 5}" class="muted">Aucune ligne pour l'instant. ${isRename && snap ? "Cliquez sur « Ajouter des membres depuis la liste »." : snap ? "Cliquez sur « Ajouter une ligne »." : "Commencez par lire la liste actuelle."}</td></tr>`}</tbody>
         </table></div>
         <div class="row"><button id="${id}_exportRows">Télécharger mes lignes (CSV)</button><button id="${id}_exportPlan">Télécharger le contrôle avant/après (CSV)</button>
@@ -2273,7 +2380,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
             <input id="${id}_reason" value="${esc(st.reason)}" placeholder="ex. Demande DAF du 12/01, ticket 123"></label>
           <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run…</button>
         </div>
-        <p class="small muted" id="${id}_progress">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream. Un récapitulatif s'affiche avant l'envoi.`}</p>
+        ${st.busy ? `<div class="row"><progress id="${id}_bar" max="100" value="${st.pct || 0}" style="flex:1" aria-label="Avancement"></progress><button id="${id}_stop" class="danger" ${st.stopRequested ? "disabled" : ""}>${st.stopRequested ? "Arrêt demandé…" : "Arrêter après le paquet en cours"}</button></div>` : ""}
+        <p class="small muted" id="${id}_progress" role="status">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream. Un récapitulatif s'affiche avant l'envoi.`}</p>
         ${st.lastDry ? runBlock(st.lastDry, "dry") : ""}
       </div>
 
@@ -2487,6 +2595,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     if (g("tree")) g("tree").onclick = () => treeModal(`Arborescence : ${dim.label} (${dim.dimName})`, snap.rows);
     if (g("snapDl")) g("snapDl").onclick = () => download(`liste-${dim.key}-${new Date().toISOString().slice(0, 10)}.csv`,
       C.CSV.stringify(["name", "description", "parent"], snap.rows.map((m) => [m.name, m.description, m.parent])));
+    if (g("stop")) g("stop").onclick = () => { st.stopRequested = true; g("stop").disabled = true; g("stop").textContent = "Arrêt demandé…"; };
     g("dry").onclick = () => execute(id, dim, "dry-run");
     g("apply").onclick = () => execute(id, dim, "apply");
     panel.querySelectorAll("[data-dl],[data-undo],[data-report]").forEach((b) => (b.onclick = () => {
@@ -2563,16 +2672,20 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
     if (!(await recheckIdentity())) { renderProcess(id); return; }
     if (!(await confirmRun(id, dim, runMode, plan, st))) return;
-    st.busy = true; renderProcess(id);
-    const progress = (m) => { const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
+    st.busy = true; st.stopRequested = false; st.pct = 0; renderProcess(id);
+    const progress = (m, done, total) => {
+      const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m);
+      if (total) { st.pct = Math.round((done / total) * 100); const bar = $(`${id}_bar`); if (bar) bar.value = st.pct; }
+    };
     const t0 = Date.now();
     let run = null;
     try {
       const cl = client();
-      run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: envLabel(), onProgress: progress });
+      run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: envLabel(), onProgress: progress, shouldStop: () => st.stopRequested });
       run.modeKey = modeKey();
       run.dimLabel = dim.label;
       run.identity = identity && !identity.error ? { user: identity.user, fullName: identity.fullName, app: identity.app } : null;
+      if (run.stopped) toast(`Arrêt demandé : ${run.packets.sent} paquet(s) sur ${run.packets.total} envoyé(s). Relisez la liste avant de poursuivre.`);
       if (runMode === "apply") {
         // la liste n'est plus a jour : on la relit, puis on compare attendu / obtenu
         try {
@@ -2593,7 +2706,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
         st.rows = []; saveDraft(id, dim.key);
       }
     } catch (err) { toast(err.message); }
-    st.busy = false; renderProcess(id);
+    st.busy = false; st.stopRequested = false; renderProcess(id);
     if (run) showReport(run);
   }
 
@@ -2625,6 +2738,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       `Utilisateur OneStream : ${who} · auteur : ${run.actor}`,
       `Processus : ${p ? p.label : run.process} · dimension ${run.dimLabel ? run.dimLabel + " / " : ""}${run.dimension}`,
       `Motif : ${run.reason}`,
+      run.stopped ? `ARRÊT DEMANDÉ : ${run.packets.sent} paquet(s) envoyé(s) sur ${run.packets.total}. Les lignes non envoyées n'ont pas été traitées.` : "",
       `Résultats : ${Object.entries(run.counts).map(([s, n]) => `${(STATUS[s] || [0, s])[1]} ${n}`).join(", ")}`,
       run.verification ? `Vérification après application : ${run.verification.issues.length ? run.verification.issues.length + " écart(s)" : "0 écart"} sur ${run.verification.checked} ligne(s)` : "",
       run.savedTo ? `Journal : ${run.savedTo}` : "Journal : historique du navigateur (téléchargeable en CSV)",
@@ -2667,6 +2781,45 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     if (fmt === "jsonl") download(`${run.runId}.jsonl`, run.entries.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson");
     else download(`${run.runId}.csv`, C.entriesToCsv(run.entries));
   }
+  /** Ajoute des lignes au brouillon d'un processus (sans rien effacer ; annulable). Renvoie le nombre de lignes ajoutees. */
+  function addDraftRows(processId, dim, rows, reason) {
+    const st = W(processId, dim.key), key = processId === "rename" ? "member" : "name";
+    const have = new Set(st.rows.map((r) => C.fold(r[key])));
+    const fresh = rows.filter((r) => !have.has(C.fold(r[key])));
+    st.rows = st.rows.concat(fresh);
+    if (reason && !st.reason) st.reason = reason;
+    st.lastDry = null; st.lastRun = null; saveDraft(processId, dim.key);
+    LS.set(K.dimChoice(processId), dim.key);
+    return fresh.length;
+  }
+  /** FN-13 : rejouer sur un autre profil un lot applique (dry run obligatoire sur la cible). */
+  async function promoteRun(run) {
+    const done = run.entries.filter((e) => e.status === "updated" || e.status === "created");
+    if (!done.length) { toast("Ce lot n'a rien modifié : rien à rejouer."); return; }
+    const targets = profiles.map((p) => p.name).filter((n) => !(mode === "real" && n === currentProfile && run.env.startsWith(n)));
+    if (!targets.length) { toast("Aucun autre profil enregistré : créez d'abord le profil de destination (onglet Connexion)."); return; }
+    let target = targets[0];
+    const noParent = run.process !== "rename" && done.some((e) => !e.parent);
+    const ok = await modal("Rejouer ce lot sur un autre environnement", `<p>Lot <code>${esc(run.runId)}</code> (${esc(run.env)}) : <b>${done.length}</b> ${run.process === "rename" ? "renommage(s)" : "création(s)"} appliqué(s).</p>
+      <label>Profil de destination <select id="promoTarget">${targets.map((n) => `<option>${esc(n)}</option>`).join("")}</select></label>
+      <div class="callout warn small">L'outil va <b>vous déconnecter</b> (la clé ne change jamais d'environnement), basculer sur le profil choisi et y préparer les lignes. Rien n'est envoyé : vous reconnecterez, relirez la liste, puis il faudra un <b>nouveau dry run</b> avant toute application.</div>
+      ${noParent ? '<div class="callout warn small">Ce lot est ancien : le parent des créations n\'est pas dans le journal. Complétez-le dans le tableau.</div>' : ""}`,
+      { okLabel: "Préparer sur ce profil", onOpen: (box) => { box.querySelector("#promoTarget").onchange = (e) => (target = e.target.value); } });
+    if (!ok) return;
+    currentProfile = target; mode = "real"; LS.set(K.current, currentProfile); LS.set(K.mode, mode);
+    logout("Changement de profil : clé et identité effacées, reconnectez-vous.");
+    const d = C.dimsFor(run.process, cfg()).find((x) => x.dimName === run.dimension);
+    if (!d) { renderHeader(); showTab("connexion"); toast(`Profil « ${target} » : la dimension ${run.dimension} n'est pas encore connue. Connectez-vous (lecture du paramétrage), puis rejouez le lot depuis le journal.`); return; }
+    const rows = done.map((e) => {
+      if (run.process === "rename") return { member: e.member, new_description: e.after, comment: "Promotion de " + run.runId };
+      const pr = e.props || {};
+      return { name: e.member, description: e.after, parent: e.parent || "", currency: pr.Currency || "EUR", ownership_pct: pr.OwnershipPct ?? "", consolidation_pct: pr.ConsolidationPct ?? "",
+        method: pr.Method || "FullConsolidation", is_ic: pr.IsIC ? "oui" : "non", account_type: pr.AccountType || "", comment: "Promotion de " + run.runId };
+    }).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => C.PROCESSES[run.process].columns.some((c) => c.key === k))));
+    const n = addDraftRows(run.process, d, rows, `Promotion du lot ${run.runId} (${run.env})`);
+    renderHeader(); showTab(run.process);
+    toast(`${n} ligne(s) préparée(s) sur « ${target} ». Connectez-vous, relisez la liste, puis dry run.`);
+  }
   async function prepareUndo(run) {
     const d = C.dimsFor("rename", cfg()).find((x) => x.key === run.dimKey || x.dimName === run.dimension);
     if (!d) { toast("La dimension de ce journal n'est pas disponible dans ce profil."); return; }
@@ -2689,7 +2842,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}${r.identity ? " · " + esc(r.identity.user) : ""}</span></td>
       <td>${Object.entries(r.counts || {}).map(([s, n]) => `${pill(s)} ${esc(n)}`).join(" ")}</td>
       <td><button data-report="${esc(r.runId)}">Compte rendu</button> <button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}">CSV</button>
-        ${r.mode === "apply" && r.process === "rename" && (r.counts || {}).updated ? `<button data-undo="${esc(r.runId)}">Retour arrière</button>` : ""}</td></tr>`).join("") ||
+        ${r.mode === "apply" && r.process === "rename" && (r.counts || {}).updated ? `<button data-undo="${esc(r.runId)}">Retour arrière</button>` : ""}
+        ${r.mode === "apply" && ((r.counts || {}).updated || (r.counts || {}).created) ? `<button data-promote="${esc(r.runId)}" title="Rejouer ce lot sur un autre profil, avec un nouveau dry run">Rejouer ailleurs</button>` : ""}</td></tr>`).join("") ||
       `<tr><td colspan="7" class="muted">Aucune exécution pour l'instant.</td></tr>`;
     const run = detailId && runs.find((h) => h.runId === detailId);
     $("journalDetail").innerHTML = run ? `<h2>Détail : ${esc(run.runId)}</h2><div class="tablebox"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant</th><th>Après</th><th>Résultat</th><th>Message</th><th>Utilisateur OneStream</th></tr></thead><tbody>
@@ -2699,7 +2853,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   $("journalRuns").addEventListener("click", (e) => {
     const t = e.target;
     if (t.dataset.show) renderJournal(t.dataset.show);
-    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo || t.dataset.report));
+    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo || t.dataset.report || t.dataset.promote));
+    if (r && t.dataset.promote) promoteRun(r);
     if (r && t.dataset.dl) downloadRun(r, "csv");
     if (r && t.dataset.undo) prepareUndo(r);
     if (r && t.dataset.report) showReport(r);
@@ -2789,7 +2944,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     identity: () => identity, discovery: () => discovery, actor: () => actor, setActor,
     setDiscovery: (d) => { discovery = d; LS.set(K.discovery(modeKey()), d); },
     profilesList: () => profiles.map((p) => p.name), snapPrefix: (mk) => K.snap(mk + "|"), discoveryOf: (mk) => LS.get(K.discovery(mk), null),
-    getSnapshot, storeSnapshot, writeLocalFile, relayAvailable, showTab, renderHeader,
+    getSnapshot, storeSnapshot, addDraftRows, writeLocalFile, relayAvailable, showTab, renderHeader,
     registerPanel: (name, fn) => (panels[name] = fn),
     addLeaveGuard: (fn) => leaveGuards.push(fn),
   };
@@ -2801,7 +2956,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   };
   $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); logout(); renderHeader(); showTab("connexion"); };
   loadDiscovery();
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
+    await idb.load();
     $("shortcutList").innerHTML = shortcutsHtml();
     installHelp();
     renderHeader();
@@ -2817,7 +2973,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   "use strict";
   const A = window.OSApp, C = A.C, $ = A.$, esc = A.esc;
   const panel = () => document.querySelector('section[data-panel="referentiel"]');
-  let busy = false, diff = null, diffLabel = "";
+  let busy = false, diff = null, diffLabel = "", diffDim = null; // diffDim : dimension visee par une comparaison a un fichier Excel
 
   /** Toutes les listes chargees pour le profil courant, avec le nom OneStream de la dimension. */
   function loadedRows() {
@@ -2890,6 +3046,15 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
               .map((mk) => `<option value="${esc(mk)}">${esc(mk === "demo" ? "Démonstration" : mk.slice(5))}</option>`).join("")}</select></label>
         </div>
         <div id="refDiff">${diffHtml()}</div>
+      </div>
+
+      <h2>Comparer à un référentiel Excel</h2>
+      <div class="card">
+        <p class="small muted">Importez le référentiel de la DAF (CSV exporté d'Excel, colonnes <code>name</code>, <code>description</code> et si possible <code>parent</code>) pour une dimension : l'outil compare à la liste chargée ici, puis prépare les lignes de renommage et d'ajout nécessaires. Rien n'est envoyé à OneStream : les lignes arrivent dans les onglets habituels, avec contrôle et dry run.</p>
+        <div class="row">
+          <label>Dimension <select id="refXlsDim">${c.dims.map((d) => `<option value="${esc(d.key)}" ${diffDim === d.key ? "selected" : ""} ${A.getSnapshot(d.key) ? "" : "disabled"}>${esc(d.dimType)} · ${esc(d.label)}${A.getSnapshot(d.key) ? "" : " (liste non chargée)"}</option>`).join("")}</select></label>
+          <label class="btn">Choisir le fichier du référentiel <input type="file" id="refXlsFile" accept=".csv,.txt" hidden></label>
+        </div>
       </div>`;
     bind();
   }
@@ -2900,9 +3065,48 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
     const LBL = { added: ["ok", "ajouté"], removed: ["err", "supprimé"], description: ["warn", "description"], parent: ["warn", "parent"] };
     return `<h3 style="margin-top:14px">Écarts : ${esc(diffLabel)} → ${esc(A.envLabel())}</h3>
       <div class="kpis">${[["added", "ajoutés"], ["removed", "supprimés"], ["description", "descriptions modifiées"], ["parent", "parents modifiés"]].map(([k, l]) => `<div class="kpi"><b>${n(k)}</b><span>${l}</span></div>`).join("")}</div>
+      ${alignHtml()}
       ${diff.length ? `<div class="tablebox"><table><thead><tr><th>Dimension</th><th>Membre</th><th>Écart</th><th>Référence</th><th>Actuel</th></tr></thead><tbody>
         ${diff.slice(0, 1000).map((x) => `<tr><td class="mono small">${esc(x.dimension)}</td><td class="mono">${esc(x.name)}</td><td><span class="pill ${LBL[x.change][0]}">${LBL[x.change][1]}</span></td><td class="small old">${esc(x.before)}</td><td class="small new">${esc(x.after)}</td></tr>`).join("")}
       </tbody></table></div><button id="refDiffCsv">Télécharger les écarts (CSV)</button>` : '<div class="callout ok small">Aucun écart.</div>'}`;
+  }
+
+  /** Lignes de renommage et de creation qui alignent l'environnement courant sur la reference (descriptions et membres manquants). */
+  function alignRows() {
+    const out = { rename: new Map(), create: new Map(), parents: 0, extra: 0 };
+    const dims = A.cfg().dims;
+    for (const x of diff || []) {
+      const d = dims.find((y) => C.fold(y.dimName) === C.fold(x.dimension));
+      if (!d) continue;
+      if (x.change === "parent") { out.parents++; continue; }
+      if (x.change === "added") { out.extra++; continue; } // present ici seulement : jamais supprime par l'outil
+      if (x.change === "description") { const r = out.rename.get(d.key) || { dim: d, rows: [] }; r.rows.push({ member: x.name, new_description: x.before, comment: "Alignement sur " + diffLabel }); out.rename.set(d.key, r); }
+      if (x.change === "removed") {
+        const proc = d.dimType === "Entity" ? "add_entity" : d.dimType === "Account" ? "add_account" : "add_member";
+        const k = proc + "|" + d.key, r = out.create.get(k) || { dim: d, proc, rows: [] };
+        r.rows.push({ name: x.name, description: x.before, parent: x.parent || "", comment: "Alignement sur " + diffLabel }); out.create.set(k, r);
+      }
+    }
+    return out;
+  }
+  function alignHtml() {
+    if (!diff || !diff.length) return "";
+    const a = alignRows(), nRen = [...a.rename.values()].reduce((n, r) => n + r.rows.length, 0), nCre = [...a.create.values()].reduce((n, r) => n + r.rows.length, 0);
+    if (!nRen && !nCre) return `<p class="small muted">Rien à préparer automatiquement (${a.parents} parent(s) différent(s), ${a.extra} membre(s) présent(s) ici seulement : l'outil ne les modifie ni ne les supprime).</p>`;
+    return `<div class="callout small"><b>Aligner l'environnement actuel (${esc(A.envLabel())}) sur la référence « ${esc(diffLabel)} »</b> :
+      ${nRen} renommage(s) de description, ${nCre} création(s) de membre manquant.<br>
+      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, pas encore disponible), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
+      <div class="row" style="margin-top:8px"><button class="primary" id="refAlign">Préparer ces lignes dans les onglets</button></div></div>`;
+  }
+  function doAlign() {
+    const a = alignRows();
+    const parts = [];
+    a.rename.forEach(({ dim, rows }) => { const n = A.addDraftRows("rename", dim, rows, "Alignement sur " + diffLabel); if (n) parts.push(`${n} renommage(s) · ${dim.label}`); });
+    a.create.forEach(({ dim, proc, rows }) => { const n = A.addDraftRows(proc, dim, rows, "Alignement sur " + diffLabel); if (n) parts.push(`${n} création(s) · ${dim.label}`); });
+    if (!parts.length) { A.toast("Ces lignes sont déjà dans les tableaux."); return; }
+    A.toast("Lignes préparées : " + parts.join(" ; ") + ". Contrôlez-les, puis dry run.");
+    const first = a.rename.size ? "rename" : [...a.create.values()][0].proc;
+    A.showTab(first);
   }
 
   function bind() {
@@ -2939,6 +3143,19 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       const dimsHere = new Set(loadedRows().map((r) => C.fold(r.dimension)));
       diff = C.diffMembers(ref.filter((r) => dimsHere.has(C.fold(r.dimension))), loadedRows());
       diffLabel = mk === "demo" ? "Démonstration" : mk.slice(5); render();
+    };
+    if ($("refAlign")) $("refAlign").onclick = doAlign;
+    $("refXlsFile").onchange = async (e) => {
+      const f = e.target.files[0], key = $("refXlsDim").value, d = A.cfg().dims.find((x) => x.key === key), snap = d && A.getSnapshot(key);
+      if (!d || !snap) { A.toast("Chargez d'abord la liste de cette dimension."); return; }
+      const parsed = C.CSV.parse(await A.readFileText(f));
+      if (!parsed.header.includes("name")) { A.toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
+      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim() }));
+      const hasDesc = parsed.header.includes("description"), hasParent = parsed.header.includes("parent");
+      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "" }));
+      diff = C.diffMembers(ref, here).filter((x) => (hasDesc || x.change !== "description") && (hasParent || x.change !== "parent"));
+      diffLabel = f.name; diffDim = key; render();
+      A.toast(`${ref.length} membre(s) dans le fichier, ${diff.length} écart(s) avec ${d.label}.`);
     };
     if ($("refDiffCsv")) $("refDiffCsv").onclick = () => download("ecarts", diff.map((x) => [x.dimension, x.name, x.change, x.before, x.after]), ["dimension", "name", "ecart", "reference", "actuel"]);
   }
@@ -3181,6 +3398,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       <div id="consoStatus">${statusHtml()}</div>
       <div class="row" style="margin:12px 0">
         <button class="primary" id="cLaunch" ${running || noRight ? "disabled" : ""}>Lancer maintenant…</button>
+        <button id="cWall" title="Plein écran : état des consolidations du jour, pour un écran de suivi">Écran de surveillance</button>
         <button id="cToggle" ${noRight && !s.schedule.enabled ? "disabled" : ""}>${s.schedule.enabled ? "Désactiver la planification" : "Activer la planification…"}</button>
         <button id="cNotif">Notifications : ${esc(notifState())}</button>
         <label class="check small"><input type="checkbox" id="cSound" ${pr.sound ? "checked" : ""}> signal sonore</label>
@@ -3215,8 +3433,8 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       <div class="card">
         <p class="small muted">Lus par OneStream à la fin de la consolidation, sur le cube, l'entité, le scénario et la période ci-dessus. Indiquez la fin du member script (ex. <code>A#EcartBilan:C#Local:V#YTD:F#Top:O#Top:I#Top</code>), la valeur attendue et la tolérance. Sans valeur attendue, le montant est simplement affiché.</p>
         <div class="tablebox" style="max-height:none"><table><thead><tr><th>Contrôle</th><th>Member script (fin)</th><th style="width:110px">Attendu</th><th style="width:110px">Tolérance</th><th></th></tr></thead><tbody>
-          ${d.checks.map((c, i) => `<tr><td><input data-ck="${i}" data-f="label" value="${esc(c.label)}"></td><td><input data-ck="${i}" data-f="script" value="${esc(c.script)}" class="mono"></td>
-            <td><input data-ck="${i}" data-f="expected" value="${esc(c.expected)}"></td><td><input data-ck="${i}" data-f="tolerance" value="${esc(c.tolerance)}"></td><td><button data-ckdel="${i}">✕</button></td></tr>`).join("")}
+          ${d.checks.map((c, i) => `<tr><td><input data-ck="${i}" data-f="label" aria-label="Contrôle ${i + 1} : libellé" value="${esc(c.label)}"></td><td><input data-ck="${i}" data-f="script" aria-label="Contrôle ${i + 1} : script" value="${esc(c.script)}" class="mono"></td>
+            <td><input data-ck="${i}" data-f="expected" aria-label="Contrôle ${i + 1} : valeur attendue" value="${esc(c.expected)}"></td><td><input data-ck="${i}" data-f="tolerance" aria-label="Contrôle ${i + 1} : tolérance" value="${esc(c.tolerance)}"></td><td><button data-ckdel="${i}" aria-label="Supprimer le contrôle ${i + 1}" title="Supprimer ce contrôle">✕</button></td></tr>`).join("")}
         </tbody></table></div>
         <button id="cCheckAdd">+ Ajouter un contrôle</button>
       </div>
@@ -3293,6 +3511,7 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
       render();
       if (ok) launch(null);
     };
+    $("cWall").onclick = openWall;
     $("cToggle").onclick = async () => {
       const s0 = settings();
       if (s0.schedule.enabled) { save({ enabled: false }); keepAwake(false); A.toast("Planification désactivée."); render(); return; }
@@ -3406,7 +3625,65 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
   }
 
   A.registerPanel("conso", () => { draft = null; render(); if (!sched.runs && !sched.loading) loadSched(true); });
-  window.OSConso = { tick, launch }; // pour les tests
+  // ------------------------------------------------------------------ ecran de surveillance (AUTO-08)
+  let wall = null;
+  /** Creneaux du jour (planifies par l'outil) et executions du jour (outil + Task Scheduler OneStream), du plus recent au plus ancien. */
+  function wallData() {
+    const s = settings(), now = new Date(), today = now.toDateString();
+    const mine = history().filter((j) => new Date(j.requestedAt).toDateString() === today);
+    const slots = (s.schedule.enabled ? s.schedule.slots : []).map((slot) => {
+      const at = new Date(now); const [h, m] = slot.split(":").map(Number); at.setHours(h, m, 0, 0);
+      const job = mine.find((j) => j.slot && j.slot.endsWith(slot));
+      return { slot, at, job, state: job ? job.status : at > now ? "upcoming" : "late" };
+    });
+    const server = (sched.runs || []).filter((r) => new Date(r.startedAt || r.finishedAt || 0).toDateString() === today);
+    return { s, now, slots, mine, server };
+  }
+  const WALL_LABEL = { upcoming: ["info", "à venir"], late: ["warn", "en attente"], running: ["warn", "en cours"], finished: ["ok", "terminée"], finished_with_issues: ["warn", "écarts"], failed: ["err", "échec"], timeout: ["err", "sans rapport"], missed: ["err", "manquée"], refused: ["err", "refusée"], started: ["warn", "en cours"] };
+  function wallHtml() {
+    const { s, now, slots, mine, server } = wallData();
+    const lbl = (st) => { const [c, l] = WALL_LABEL[st] || ["info", st]; return `<span class="pill ${c}">${esc(l)}</span>`; };
+    const rows = [
+      ...mine.map((j) => ({ t: j.requestedAt, who: "Outil · " + (j.slot === "manuel" ? "manuel" : "créneau " + j.slot.split(" ").pop()), what: `${j.entity} / ${j.time || ""}`, st: j.status, ok: j.report ? `${j.report.passed ?? ""}` : "" })),
+      ...server.map((r) => ({ t: r.startedAt || r.finishedAt, who: "OneStream (Task Scheduler)", what: `${r.pov || r.cube} / ${r.entity}`, st: r.status })),
+    ].sort((a, b) => String(b.t).localeCompare(String(a.t)));
+    const worst = [...slots.map((x) => x.state), ...rows.map((r) => r.st)];
+    const level = worst.some((x) => ["failed", "timeout", "missed", "refused"].includes(x)) ? "err" : worst.some((x) => ["finished_with_issues", "running", "started", "late"].includes(x)) ? "warn" : "ok";
+    return `<div class="wall-head ${level}"><div class="wall-clock">${esc(now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))}</div>
+      <div><b>${esc(A.envLabel())}</b><div>${esc(now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}</div></div>
+      <div class="wall-state">${level === "ok" ? "Tout est conforme" : level === "warn" ? "À surveiller" : "Anomalie"}</div>
+      <button id="wallClose" aria-label="Quitter l'écran de surveillance">Quitter (Échap)</button></div>
+      ${running ? `<div class="wall-running"><span class="spinner"></span> Consolidation en cours : ${esc(running.entity)} · ${esc(running.time)}</div>` : ""}
+      <h2>Créneaux du jour</h2>
+      ${slots.length ? `<div class="wall-slots">${slots.map((x) => `<div class="wall-slot ${x.state}"><b>${esc(x.slot)}</b>${lbl(x.state)}</div>`).join("")}</div>` : `<p class="muted">${s.schedule.enabled ? "Aucun créneau aujourd'hui." : "Planification de l'outil inactive."}</p>`}
+      <h2>Exécutions du jour</h2>
+      ${rows.length ? `<table class="wall-table"><tbody>${rows.map((r) => `<tr><td>${esc(new Date(r.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))}</td><td>${esc(r.who)}</td><td>${esc(r.what)}</td><td>${lbl(r.st)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">Aucune exécution aujourd\'hui.</p>'}
+      <p class="small muted">Actualisé à ${esc(now.toLocaleTimeString("fr-FR"))} · relecture de OneStream toutes les 2 minutes${sched.error ? " · " + esc(sched.error) : ""}</p>`;
+  }
+  function openWall() {
+    if (wall) return;
+    wall = document.createElement("div"); wall.className = "wall"; wall.setAttribute("role", "dialog"); wall.setAttribute("aria-label", "Écran de surveillance des consolidations");
+    document.body.appendChild(wall);
+    const el = wall;
+    const draw = () => { if (wall !== el) return; el.innerHTML = wallHtml(); const b = el.querySelector("#wallClose"); if (b) b.onclick = closeWall; };
+    const onKey = (e) => { if (e.key === "Escape") closeWall(); };
+    document.addEventListener("keydown", onKey);
+    wall._timers = [setInterval(draw, 15000), setInterval(() => loadSched(true).then(draw), 120000)];
+    wall._onKey = onKey;
+    draw(); loadSched(true).then(draw);
+    keepAwake(true);
+    if (wall.requestFullscreen) wall.requestFullscreen().catch(() => {});
+  }
+  function closeWall() {
+    if (!wall) return;
+    wall._timers.forEach(clearInterval); document.removeEventListener("keydown", wall._onKey);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    wall.remove(); wall = null;
+    if (!prefs().wake) keepAwake(false);
+  }
+  document.addEventListener("fullscreenchange", () => { if (wall && !document.fullscreenElement && wall._wasFull) closeWall(); if (wall && document.fullscreenElement) wall._wasFull = true; });
+
+  window.OSConso = { tick, launch, openWall, closeWall }; // pour les tests
 })();
 </script>
 </body>

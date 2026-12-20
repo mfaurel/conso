@@ -80,6 +80,46 @@ try {
     Check 'trace des appels : fichier du jour present' ($null -ne $calls) ''
     Check 'trace des appels : cible, chemin, statut, duree' ($logText -match 'exemple\.com\t/OneStreamApi/api/a\t0\t\d+ ms') $logText
     Check 'trace des appels : jamais la cle' ($logText -notmatch $key) ''
+    # --- demarrage automatique (AUTO-07) : raccourci dans un dossier Demarrage de test
+    Copy-Item (Join-Path $root 'outil\demarrage-automatique.ps1') $tmp
+    $start = Join-Path $tmp 'demarrage'
+    $ps = { param($a) & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'demarrage-automatique.ps1') -Action $a -DossierDemarrage $start | Out-String }
+    Check 'demarrage : etat avant installation' ((& $ps 'Etat') -match 'non install') ''
+    & $ps 'Installer' | Out-Null
+    $lnk = Join-Path $start 'Outil OneStream - relais.lnk'
+    Check 'demarrage : raccourci cree' (Test-Path $lnk) ''
+    if (Test-Path $lnk) {
+        $l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+        Check 'demarrage : lance relais.ps1 sans navigateur, reduit' ($l.Arguments -match 'relais\.ps1' -and $l.Arguments -match '-NoBrowser' -and $l.WindowStyle -eq 7) $l.Arguments
+    }
+    Check 'demarrage : etat apres installation' ((& $ps 'Etat') -match 'INSTALLE') ''
+    & $ps 'Retirer' | Out-Null
+    Check 'demarrage : raccourci retire' (-not (Test-Path $lnk)) ''
+
+    # --- archivage des journaux (AUTO-09)
+    Copy-Item (Join-Path $root 'outil\archiver-journaux.ps1') $tmp
+    $src = Join-Path $tmp 'src-journaux'; $arch = Join-Path $tmp 'archive'
+    New-Item -ItemType Directory -Path (Join-Path $src '2026-01') -Force | Out-Null
+    Set-Content (Join-Path $src '2026-01\vieux.csv') 'ancien' -Encoding UTF8
+    Set-Content (Join-Path $src '2026-12.csv') 'recent' -Encoding UTF8
+    (Get-Item (Join-Path $src '2026-01\vieux.csv')).LastWriteTime = (Get-Date).AddDays(-200)
+    $r = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'archiver-journaux.ps1') -Destination $arch -Source $src -ConserverJours 90 | Out-String
+    Check 'archivage : tout est copie avec son arborescence' ((Test-Path (Join-Path $arch '2026-01\vieux.csv')) -and (Test-Path (Join-Path $arch '2026-12.csv'))) $r
+    Check 'archivage : ancien fichier purge localement, recent conserve' (-not (Test-Path (Join-Path $src '2026-01\vieux.csv')) -and (Test-Path (Join-Path $src '2026-12.csv'))) ''
+    Check 'archivage : compte rendu dans archivage.log' ((Get-Content (Join-Path $arch 'archivage.log') -Raw) -match 'copies=2.*purges=1.*problemes=0') ''
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'archiver-journaux.ps1') -Destination $arch -Source $src -ConserverJours 0 | Out-Null
+    Check 'archivage : relance sans effet (deja a jour)' ((Get-Content (Join-Path $arch 'archivage.log') | Select-Object -Last 1) -match 'copies=0.*deja_a_jour=1') ''
+    $ro = Join-Path $tmp 'vide'; New-Item -ItemType Directory -Path $ro | Out-Null
+    Set-Content (Join-Path $ro 'x.csv') 'x'; (Get-Item (Join-Path $ro 'x.csv')).LastWriteTime = (Get-Date).AddDays(-400)
+    $bad = Join-Path $tmp 'archive-impossible'; Set-Content $bad 'je suis un fichier, pas un dossier'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'archiver-journaux.ps1') -Destination $bad -Source $ro -ConserverJours 30 | Out-Null
+    Check 'archivage : destination impossible = code 1 et rien n''est purge' (($LASTEXITCODE -eq 1) -and (Test-Path (Join-Path $ro 'x.csv'))) $LASTEXITCODE
+
+    # --- tous les scripts PowerShell livres s'analysent sans erreur de syntaxe
+    foreach ($f in Get-ChildItem (Join-Path $root 'outil') -Filter '*.ps1') {
+        $errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)
+        Check "syntaxe PowerShell : $($f.Name)" (-not $errs) ($errs | Out-String)
+    }
 } catch {
     $fails++; Write-Host "ECHEC  exception : $($_.Exception.Message)" -ForegroundColor Red
 } finally {

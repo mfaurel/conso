@@ -4,7 +4,7 @@
   "use strict";
   const A = window.OSApp, C = A.C, $ = A.$, esc = A.esc;
   const panel = () => document.querySelector('section[data-panel="referentiel"]');
-  let busy = false, diff = null, diffLabel = "";
+  let busy = false, diff = null, diffLabel = "", diffDim = null; // diffDim : dimension visee par une comparaison a un fichier Excel
 
   /** Toutes les listes chargees pour le profil courant, avec le nom OneStream de la dimension. */
   function loadedRows() {
@@ -77,6 +77,15 @@
               .map((mk) => `<option value="${esc(mk)}">${esc(mk === "demo" ? "Démonstration" : mk.slice(5))}</option>`).join("")}</select></label>
         </div>
         <div id="refDiff">${diffHtml()}</div>
+      </div>
+
+      <h2>Comparer à un référentiel Excel</h2>
+      <div class="card">
+        <p class="small muted">Importez le référentiel de la DAF (CSV exporté d'Excel, colonnes <code>name</code>, <code>description</code> et si possible <code>parent</code>) pour une dimension : l'outil compare à la liste chargée ici, puis prépare les lignes de renommage et d'ajout nécessaires. Rien n'est envoyé à OneStream : les lignes arrivent dans les onglets habituels, avec contrôle et dry run.</p>
+        <div class="row">
+          <label>Dimension <select id="refXlsDim">${c.dims.map((d) => `<option value="${esc(d.key)}" ${diffDim === d.key ? "selected" : ""} ${A.getSnapshot(d.key) ? "" : "disabled"}>${esc(d.dimType)} · ${esc(d.label)}${A.getSnapshot(d.key) ? "" : " (liste non chargée)"}</option>`).join("")}</select></label>
+          <label class="btn">Choisir le fichier du référentiel <input type="file" id="refXlsFile" accept=".csv,.txt" hidden></label>
+        </div>
       </div>`;
     bind();
   }
@@ -87,9 +96,48 @@
     const LBL = { added: ["ok", "ajouté"], removed: ["err", "supprimé"], description: ["warn", "description"], parent: ["warn", "parent"] };
     return `<h3 style="margin-top:14px">Écarts : ${esc(diffLabel)} → ${esc(A.envLabel())}</h3>
       <div class="kpis">${[["added", "ajoutés"], ["removed", "supprimés"], ["description", "descriptions modifiées"], ["parent", "parents modifiés"]].map(([k, l]) => `<div class="kpi"><b>${n(k)}</b><span>${l}</span></div>`).join("")}</div>
+      ${alignHtml()}
       ${diff.length ? `<div class="tablebox"><table><thead><tr><th>Dimension</th><th>Membre</th><th>Écart</th><th>Référence</th><th>Actuel</th></tr></thead><tbody>
         ${diff.slice(0, 1000).map((x) => `<tr><td class="mono small">${esc(x.dimension)}</td><td class="mono">${esc(x.name)}</td><td><span class="pill ${LBL[x.change][0]}">${LBL[x.change][1]}</span></td><td class="small old">${esc(x.before)}</td><td class="small new">${esc(x.after)}</td></tr>`).join("")}
       </tbody></table></div><button id="refDiffCsv">Télécharger les écarts (CSV)</button>` : '<div class="callout ok small">Aucun écart.</div>'}`;
+  }
+
+  /** Lignes de renommage et de creation qui alignent l'environnement courant sur la reference (descriptions et membres manquants). */
+  function alignRows() {
+    const out = { rename: new Map(), create: new Map(), parents: 0, extra: 0 };
+    const dims = A.cfg().dims;
+    for (const x of diff || []) {
+      const d = dims.find((y) => C.fold(y.dimName) === C.fold(x.dimension));
+      if (!d) continue;
+      if (x.change === "parent") { out.parents++; continue; }
+      if (x.change === "added") { out.extra++; continue; } // present ici seulement : jamais supprime par l'outil
+      if (x.change === "description") { const r = out.rename.get(d.key) || { dim: d, rows: [] }; r.rows.push({ member: x.name, new_description: x.before, comment: "Alignement sur " + diffLabel }); out.rename.set(d.key, r); }
+      if (x.change === "removed") {
+        const proc = d.dimType === "Entity" ? "add_entity" : d.dimType === "Account" ? "add_account" : "add_member";
+        const k = proc + "|" + d.key, r = out.create.get(k) || { dim: d, proc, rows: [] };
+        r.rows.push({ name: x.name, description: x.before, parent: x.parent || "", comment: "Alignement sur " + diffLabel }); out.create.set(k, r);
+      }
+    }
+    return out;
+  }
+  function alignHtml() {
+    if (!diff || !diff.length) return "";
+    const a = alignRows(), nRen = [...a.rename.values()].reduce((n, r) => n + r.rows.length, 0), nCre = [...a.create.values()].reduce((n, r) => n + r.rows.length, 0);
+    if (!nRen && !nCre) return `<p class="small muted">Rien à préparer automatiquement (${a.parents} parent(s) différent(s), ${a.extra} membre(s) présent(s) ici seulement : l'outil ne les modifie ni ne les supprime).</p>`;
+    return `<div class="callout small"><b>Aligner l'environnement actuel (${esc(A.envLabel())}) sur la référence « ${esc(diffLabel)} »</b> :
+      ${nRen} renommage(s) de description, ${nCre} création(s) de membre manquant.<br>
+      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, pas encore disponible), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
+      <div class="row" style="margin-top:8px"><button class="primary" id="refAlign">Préparer ces lignes dans les onglets</button></div></div>`;
+  }
+  function doAlign() {
+    const a = alignRows();
+    const parts = [];
+    a.rename.forEach(({ dim, rows }) => { const n = A.addDraftRows("rename", dim, rows, "Alignement sur " + diffLabel); if (n) parts.push(`${n} renommage(s) · ${dim.label}`); });
+    a.create.forEach(({ dim, proc, rows }) => { const n = A.addDraftRows(proc, dim, rows, "Alignement sur " + diffLabel); if (n) parts.push(`${n} création(s) · ${dim.label}`); });
+    if (!parts.length) { A.toast("Ces lignes sont déjà dans les tableaux."); return; }
+    A.toast("Lignes préparées : " + parts.join(" ; ") + ". Contrôlez-les, puis dry run.");
+    const first = a.rename.size ? "rename" : [...a.create.values()][0].proc;
+    A.showTab(first);
   }
 
   function bind() {
@@ -126,6 +174,19 @@
       const dimsHere = new Set(loadedRows().map((r) => C.fold(r.dimension)));
       diff = C.diffMembers(ref.filter((r) => dimsHere.has(C.fold(r.dimension))), loadedRows());
       diffLabel = mk === "demo" ? "Démonstration" : mk.slice(5); render();
+    };
+    if ($("refAlign")) $("refAlign").onclick = doAlign;
+    $("refXlsFile").onchange = async (e) => {
+      const f = e.target.files[0], key = $("refXlsDim").value, d = A.cfg().dims.find((x) => x.key === key), snap = d && A.getSnapshot(key);
+      if (!d || !snap) { A.toast("Chargez d'abord la liste de cette dimension."); return; }
+      const parsed = C.CSV.parse(await A.readFileText(f));
+      if (!parsed.header.includes("name")) { A.toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
+      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim() }));
+      const hasDesc = parsed.header.includes("description"), hasParent = parsed.header.includes("parent");
+      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "" }));
+      diff = C.diffMembers(ref, here).filter((x) => (hasDesc || x.change !== "description") && (hasParent || x.change !== "parent"));
+      diffLabel = f.name; diffDim = key; render();
+      A.toast(`${ref.length} membre(s) dans le fichier, ${diff.length} écart(s) avec ${d.label}.`);
     };
     if ($("refDiffCsv")) $("refDiffCsv").onclick = () => download("ecarts", diff.map((x) => [x.dimension, x.name, x.change, x.before, x.after]), ["dimension", "name", "ecart", "reference", "actuel"]);
   }

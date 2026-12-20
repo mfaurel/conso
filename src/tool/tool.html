@@ -10,6 +10,7 @@
 <style>/*@CSS*/</style>
 </head>
 <body>
+<a class="skip" href="#main">Aller au contenu</a>
 <header class="bar">
   <div class="brand">Outil OneStream <span class="muted">· v__VERSION__</span></div>
   <div class="bar-right">
@@ -19,7 +20,7 @@
   </div>
 </header>
 <div id="prodBanner" class="prod-banner" hidden>PRODUCTION : chaque application modifie réellement OneStream.</div>
-<nav class="tabs" id="tabs">
+<nav class="tabs" id="tabs" aria-label="Sections de l'outil">
   <button data-tab="start">Démarrer</button>
   <button data-tab="connexion">Connexion</button>
   <button data-tab="referentiel">Référentiel</button>
@@ -31,7 +32,7 @@
   <button data-tab="journal">Journal</button>
   <button data-tab="aide">Aide</button>
 </nav>
-<main>
+<main id="main" tabindex="-1">
   <section data-panel="start">
     <h1>Bienvenue</h1>
     <p class="lead">Cet outil prépare, vérifie et applique des modifications de métadonnées OneStream depuis votre ordinateur.
@@ -206,7 +207,7 @@
 </main>
 
 <div id="modal" class="modal" hidden>
-  <div class="modal-box" id="modalBox">
+  <div class="modal-box" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle"></h2>
     <div id="modalBody"></div>
     <div class="row" style="justify-content:flex-end;margin-top:16px">
@@ -215,11 +216,11 @@
     </div>
   </div>
 </div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="picker" class="picker" hidden>
-  <input id="pickerSearch" type="search" placeholder="Rechercher un code ou une description…" autocomplete="off">
+  <input id="pickerSearch" type="search" aria-label="Rechercher un membre" placeholder="Rechercher un code ou une description…" autocomplete="off">
   <div id="pickerInfo" class="small muted"></div>
-  <div id="pickerList" class="picker-list" role="listbox"></div>
+  <div id="pickerList" class="picker-list" role="listbox" aria-label="Membres"></div>
   <div id="pickerPath" class="picker-path small muted"></div>
   <div id="pickerFoot" class="row"></div>
 </div>

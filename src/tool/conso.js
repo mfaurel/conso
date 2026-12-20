@@ -198,6 +198,7 @@
       <div id="consoStatus">${statusHtml()}</div>
       <div class="row" style="margin:12px 0">
         <button class="primary" id="cLaunch" ${running || noRight ? "disabled" : ""}>Lancer maintenant…</button>
+        <button id="cWall" title="Plein écran : état des consolidations du jour, pour un écran de suivi">Écran de surveillance</button>
         <button id="cToggle" ${noRight && !s.schedule.enabled ? "disabled" : ""}>${s.schedule.enabled ? "Désactiver la planification" : "Activer la planification…"}</button>
         <button id="cNotif">Notifications : ${esc(notifState())}</button>
         <label class="check small"><input type="checkbox" id="cSound" ${pr.sound ? "checked" : ""}> signal sonore</label>
@@ -232,8 +233,8 @@
       <div class="card">
         <p class="small muted">Lus par OneStream à la fin de la consolidation, sur le cube, l'entité, le scénario et la période ci-dessus. Indiquez la fin du member script (ex. <code>A#EcartBilan:C#Local:V#YTD:F#Top:O#Top:I#Top</code>), la valeur attendue et la tolérance. Sans valeur attendue, le montant est simplement affiché.</p>
         <div class="tablebox" style="max-height:none"><table><thead><tr><th>Contrôle</th><th>Member script (fin)</th><th style="width:110px">Attendu</th><th style="width:110px">Tolérance</th><th></th></tr></thead><tbody>
-          ${d.checks.map((c, i) => `<tr><td><input data-ck="${i}" data-f="label" value="${esc(c.label)}"></td><td><input data-ck="${i}" data-f="script" value="${esc(c.script)}" class="mono"></td>
-            <td><input data-ck="${i}" data-f="expected" value="${esc(c.expected)}"></td><td><input data-ck="${i}" data-f="tolerance" value="${esc(c.tolerance)}"></td><td><button data-ckdel="${i}">✕</button></td></tr>`).join("")}
+          ${d.checks.map((c, i) => `<tr><td><input data-ck="${i}" data-f="label" aria-label="Contrôle ${i + 1} : libellé" value="${esc(c.label)}"></td><td><input data-ck="${i}" data-f="script" aria-label="Contrôle ${i + 1} : script" value="${esc(c.script)}" class="mono"></td>
+            <td><input data-ck="${i}" data-f="expected" aria-label="Contrôle ${i + 1} : valeur attendue" value="${esc(c.expected)}"></td><td><input data-ck="${i}" data-f="tolerance" aria-label="Contrôle ${i + 1} : tolérance" value="${esc(c.tolerance)}"></td><td><button data-ckdel="${i}" aria-label="Supprimer le contrôle ${i + 1}" title="Supprimer ce contrôle">✕</button></td></tr>`).join("")}
         </tbody></table></div>
         <button id="cCheckAdd">+ Ajouter un contrôle</button>
       </div>
@@ -310,6 +311,7 @@
       render();
       if (ok) launch(null);
     };
+    $("cWall").onclick = openWall;
     $("cToggle").onclick = async () => {
       const s0 = settings();
       if (s0.schedule.enabled) { save({ enabled: false }); keepAwake(false); A.toast("Planification désactivée."); render(); return; }
@@ -423,5 +425,63 @@
   }
 
   A.registerPanel("conso", () => { draft = null; render(); if (!sched.runs && !sched.loading) loadSched(true); });
-  window.OSConso = { tick, launch }; // pour les tests
+  // ------------------------------------------------------------------ ecran de surveillance (AUTO-08)
+  let wall = null;
+  /** Creneaux du jour (planifies par l'outil) et executions du jour (outil + Task Scheduler OneStream), du plus recent au plus ancien. */
+  function wallData() {
+    const s = settings(), now = new Date(), today = now.toDateString();
+    const mine = history().filter((j) => new Date(j.requestedAt).toDateString() === today);
+    const slots = (s.schedule.enabled ? s.schedule.slots : []).map((slot) => {
+      const at = new Date(now); const [h, m] = slot.split(":").map(Number); at.setHours(h, m, 0, 0);
+      const job = mine.find((j) => j.slot && j.slot.endsWith(slot));
+      return { slot, at, job, state: job ? job.status : at > now ? "upcoming" : "late" };
+    });
+    const server = (sched.runs || []).filter((r) => new Date(r.startedAt || r.finishedAt || 0).toDateString() === today);
+    return { s, now, slots, mine, server };
+  }
+  const WALL_LABEL = { upcoming: ["info", "à venir"], late: ["warn", "en attente"], running: ["warn", "en cours"], finished: ["ok", "terminée"], finished_with_issues: ["warn", "écarts"], failed: ["err", "échec"], timeout: ["err", "sans rapport"], missed: ["err", "manquée"], refused: ["err", "refusée"], started: ["warn", "en cours"] };
+  function wallHtml() {
+    const { s, now, slots, mine, server } = wallData();
+    const lbl = (st) => { const [c, l] = WALL_LABEL[st] || ["info", st]; return `<span class="pill ${c}">${esc(l)}</span>`; };
+    const rows = [
+      ...mine.map((j) => ({ t: j.requestedAt, who: "Outil · " + (j.slot === "manuel" ? "manuel" : "créneau " + j.slot.split(" ").pop()), what: `${j.entity} / ${j.time || ""}`, st: j.status, ok: j.report ? `${j.report.passed ?? ""}` : "" })),
+      ...server.map((r) => ({ t: r.startedAt || r.finishedAt, who: "OneStream (Task Scheduler)", what: `${r.pov || r.cube} / ${r.entity}`, st: r.status })),
+    ].sort((a, b) => String(b.t).localeCompare(String(a.t)));
+    const worst = [...slots.map((x) => x.state), ...rows.map((r) => r.st)];
+    const level = worst.some((x) => ["failed", "timeout", "missed", "refused"].includes(x)) ? "err" : worst.some((x) => ["finished_with_issues", "running", "started", "late"].includes(x)) ? "warn" : "ok";
+    return `<div class="wall-head ${level}"><div class="wall-clock">${esc(now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))}</div>
+      <div><b>${esc(A.envLabel())}</b><div>${esc(now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}</div></div>
+      <div class="wall-state">${level === "ok" ? "Tout est conforme" : level === "warn" ? "À surveiller" : "Anomalie"}</div>
+      <button id="wallClose" aria-label="Quitter l'écran de surveillance">Quitter (Échap)</button></div>
+      ${running ? `<div class="wall-running"><span class="spinner"></span> Consolidation en cours : ${esc(running.entity)} · ${esc(running.time)}</div>` : ""}
+      <h2>Créneaux du jour</h2>
+      ${slots.length ? `<div class="wall-slots">${slots.map((x) => `<div class="wall-slot ${x.state}"><b>${esc(x.slot)}</b>${lbl(x.state)}</div>`).join("")}</div>` : `<p class="muted">${s.schedule.enabled ? "Aucun créneau aujourd'hui." : "Planification de l'outil inactive."}</p>`}
+      <h2>Exécutions du jour</h2>
+      ${rows.length ? `<table class="wall-table"><tbody>${rows.map((r) => `<tr><td>${esc(new Date(r.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))}</td><td>${esc(r.who)}</td><td>${esc(r.what)}</td><td>${lbl(r.st)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">Aucune exécution aujourd\'hui.</p>'}
+      <p class="small muted">Actualisé à ${esc(now.toLocaleTimeString("fr-FR"))} · relecture de OneStream toutes les 2 minutes${sched.error ? " · " + esc(sched.error) : ""}</p>`;
+  }
+  function openWall() {
+    if (wall) return;
+    wall = document.createElement("div"); wall.className = "wall"; wall.setAttribute("role", "dialog"); wall.setAttribute("aria-label", "Écran de surveillance des consolidations");
+    document.body.appendChild(wall);
+    const el = wall;
+    const draw = () => { if (wall !== el) return; el.innerHTML = wallHtml(); const b = el.querySelector("#wallClose"); if (b) b.onclick = closeWall; };
+    const onKey = (e) => { if (e.key === "Escape") closeWall(); };
+    document.addEventListener("keydown", onKey);
+    wall._timers = [setInterval(draw, 15000), setInterval(() => loadSched(true).then(draw), 120000)];
+    wall._onKey = onKey;
+    draw(); loadSched(true).then(draw);
+    keepAwake(true);
+    if (wall.requestFullscreen) wall.requestFullscreen().catch(() => {});
+  }
+  function closeWall() {
+    if (!wall) return;
+    wall._timers.forEach(clearInterval); document.removeEventListener("keydown", wall._onKey);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    wall.remove(); wall = null;
+    if (!prefs().wake) keepAwake(false);
+  }
+  document.addEventListener("fullscreenchange", () => { if (wall && !document.fullscreenElement && wall._wasFull) closeWall(); if (wall && document.fullscreenElement) wall._wasFull = true; });
+
+  window.OSConso = { tick, launch, openWall, closeWall }; // pour les tests
 })();
