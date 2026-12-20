@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajout de membres (Flow, UD1 à UD8) – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Ajout de membres (Flow, UD1 à UD8)</h1>
+<p><span class="pill warn">Dry run disponible, application à activer</span></p>
+<p class="lead">Créer de nouveaux membres dans les autres dimensions (flux, activités, axes analytiques), sous un parent choisi dans la liste.</p>
+<p><a class="btn primary" href="../outil.html#add_member" target="_blank" rel="noopener">Voir en démonstration</a></p>
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur, administrateur fonctionnel</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Nouvelle activité, nouveau flux de variation, nouvel axe d'analyse</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>name ; description ; parent ; comment</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Choisir la dimension</li><li>Lire la liste actuelle</li><li>Saisir les codes ; choisir le parent dans la liste (ou un membre créé plus haut)</li><li>Dry run</li><li>Application (après activation)</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U-&gt;&gt;O: choisit la dimension (ex. UD1)
+  O-&gt;&gt;OS: Extract
+  OS--&gt;&gt;O: membres existants
+  U-&gt;&gt;O: nouveaux codes, parent pris dans la liste
+  O--&gt;&gt;U: contrôles
+  U-&gt;&gt;O: Dry run
+  O-&gt;&gt;OS: DryRun
+  OS--&gt;&gt;O: would_create / exists
+  U-&gt;&gt;O: Appliquer
+  O-&gt;&gt;OS: Apply
+  OS--&gt;&gt;O: created + journal
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Code inexistant et sans doublon</li><li>Parent existant ou créé plus haut dans le même lot</li><li>Description renseignée</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataManagement/ExecuteSequence</li><li>DataProvider/GetAdoDataSetForSqlCommand</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Règle OS_MetadataSync (CreateMember à valider)</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Propriétés avancées du membre (texte, contraintes) à compléter dans OneStream</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

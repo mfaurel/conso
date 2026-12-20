@@ -19,7 +19,7 @@
   <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Liste des membres et de leurs nouvelles descriptions (Excel / CSV : member ; new_description ; comment)</li></ul></div></div>
 </div>
 <h2>Déroulé</h2>
-<ol class="steps"><li>Lire la liste actuelle des membres de la dimension depuis OneStream</li><li>Saisir ou coller les renommages, ou importer le modèle rempli</li><li>Contrôle automatique : membre inconnu, doublon, espaces parasites, caractères invisibles, longueur, description déjà utilisée</li><li>Dry run : OneStream relit chaque valeur actuelle et confirme ce qu'il ferait</li><li>Application après confirmation, puis relecture de chaque description écrite</li><li>Journal CSV / JSONL : valeur avant, valeur après, résultat, auteur, motif</li></ol>
+<ol class="steps"><li>Lire la liste actuelle des membres de la dimension depuis OneStream</li><li>Choisir la dimension (UD7 principale, UD1, Flow, Entity, Account… selon le profil)</li><li>Sélectionner les membres dans la liste (recherche, sélection multiple) : aucun code à taper ; ou coller / importer le modèle</li><li>Contrôle automatique : membre inconnu, doublon, espaces parasites, caractères invisibles, longueur, description déjà utilisée</li><li>Dry run : OneStream relit chaque valeur actuelle et confirme ce qu'il ferait</li><li>Application après confirmation, puis relecture de chaque description écrite</li><li>Journal CSV / JSONL : valeur avant, valeur après, résultat, auteur, motif</li></ol>
 <h2>Diagramme de séquence</h2>
 <pre class="mermaid">
 sequenceDiagram
@@ -47,7 +47,7 @@ sequenceDiagram
   <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Membre existant dans la dimension ciblée</li><li>Pas de doublon</li><li>Valeur actuelle inchangée depuis la lecture (sinon « conflit »)</li><li>Relecture après écriture</li></ul></div></div>
   <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataManagement/ExecuteSequence (Extract, DryRun, Apply)</li><li>DataProvider/GetAdoDataSetForSqlCommand (lecture du journal)</li></ul></div></div>
   <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Règle OS_MetadataSync</li><li>Séquence OS_MetadataSync</li><li>Table XFC_MetadataSyncLog</li></ul></div></div>
-  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Description par défaut uniquement (pas encore les descriptions par langue)</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Description par défaut uniquement (pas encore les descriptions par langue)</li><li>Retour arrière : préparé en un clic depuis le journal, puis rejoué avec dry run et application</li></ul></div></div>
 </div>
 </main>
 <script src="../assets/common.js" data-base="../"></script>

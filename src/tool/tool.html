@@ -23,6 +23,7 @@
   <button data-tab="rename">Renommage</button>
   <button data-tab="add_entity">Ajout d'entités</button>
   <button data-tab="add_account">Ajout de comptes</button>
+  <button data-tab="add_member">Ajout de membres</button>
   <button data-tab="journal">Journal</button>
   <button data-tab="aide">Aide</button>
 </nav>
@@ -40,8 +41,8 @@
         <button id="startReal">Configurer la connexion</button></div>
       <div class="card"><h3>Comment ça marche</h3>
         <ol class="small">
-          <li><b>Lire</b> la liste actuelle des membres</li>
-          <li><b>Saisir</b> vos lignes (ou coller depuis Excel)</li>
+          <li><b>Choisir</b> la dimension et <b>lire</b> ses membres</li>
+          <li><b>Sélectionner</b> les membres dans la liste (ou coller depuis Excel)</li>
           <li><b>Contrôler</b> : l'outil signale les erreurs</li>
           <li><b>Dry run</b> : OneStream vérifie sans rien modifier</li>
           <li><b>Appliquer</b>, puis garder le <b>journal</b></li>
@@ -104,16 +105,13 @@
           <label>Taille des lots <input id="f_chunkSize" type="number" min="1" max="500"></label>
           <label>Longueur max. d'une description <input id="f_maxDescriptionLength" type="number" min="1"></label>
         </div>
-        <h3>Dimensions</h3>
-        <div class="form">
-          <label>UD7 : nom de la dimension <input id="d_UD7_dimName"></label>
-          <label>UD7 : filtre des membres <input id="d_UD7_filter"></label>
-          <label>Entités : nom de la dimension <input id="d_Entity_dimName"></label>
-          <label>Entités : filtre <input id="d_Entity_filter"></label>
-          <label>Comptes : nom de la dimension <input id="d_Account_dimName"></label>
-          <label>Comptes : filtre <input id="d_Account_filter"></label>
-        </div>
       </details>
+    </div>
+    <div class="card">
+      <h3>Dimensions proposées dans les formulaires</h3>
+      <p class="small muted">Chaque ligne devient un choix dans les onglets. Le type détermine les formulaires concernés : tous les types pour le renommage, Entity pour les entités, Account pour les comptes, Flow et UD1 à UD8 pour l'ajout de membres.
+        Le nom doit être exactement celui de la dimension dans OneStream.</p>
+      <div id="dimsEditor"></div>
     </div>
     <div class="card">
       <div class="row">
@@ -130,6 +128,7 @@
   <section data-panel="rename"></section>
   <section data-panel="add_entity"></section>
   <section data-panel="add_account"></section>
+  <section data-panel="add_member"></section>
 
   <section data-panel="journal">
     <h1>Journal des exécutions</h1>
@@ -182,6 +181,12 @@
   </div>
 </div>
 <div id="toast" class="toast" hidden></div>
+<div id="picker" class="picker" hidden>
+  <input id="pickerSearch" type="search" placeholder="Rechercher un code ou une description…" autocomplete="off">
+  <div id="pickerInfo" class="small muted"></div>
+  <div id="pickerList" class="picker-list" role="listbox"></div>
+  <div id="pickerFoot" class="row"></div>
+</div>
 <script>/*@CORE*/</script>
 <script>/*@APP*/</script>
 </body>

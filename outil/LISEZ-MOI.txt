@@ -40,8 +40,11 @@ et ne la collez nulle part ailleurs que dans l'outil.
 
 LE CIRCUIT D'UNE MODIFICATION
 -----------------------------
+0. Choisir la dimension en haut du formulaire (UD7, UD1, Flow, Entites...)
 1. Lire la liste actuelle des membres depuis OneStream
-2. Saisir ou coller vos lignes (ou importer le modele rempli)
+2. Choisir les membres dans la liste (bouton "Ajouter des membres depuis
+   la liste") : pas de code a taper. On peut aussi coller ou importer.
+   Le parent, la devise, la methode... se choisissent aussi dans des listes.
 3. Corriger ce que le controle signale en rouge
 4. Lancer le DRY RUN : OneStream verifie tout sans rien modifier
 5. Si tout est vert : APPLIQUER

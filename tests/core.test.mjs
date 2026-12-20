@@ -6,7 +6,8 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const C = require("../src/tool/core.js");
-const cfg = structuredClone(C.DEFAULT_CONFIG);
+const cfg = C.normalizeConfig({});
+const demoCfg = C.normalizeConfig({ dims: C.DEMO_DIMS });
 
 const snap = C.snapshotFromRows([
   { name: "A", description: "Alpha" }, { name: "B", description: "Beta" }, { name: "C", description: "Gamma" },
@@ -92,11 +93,11 @@ test("le hash change si une valeur change", () => {
 
 test("demo : extraction, dry run, application, conflit", async () => {
   const demo = C.createDemoBackend();
-  const client = C.makeClient(Object.assign({}, cfg, { baseUrl: "https://demo" }), "secret", demo.transport);
-  const ping = await C.ping(client, cfg);
+  const client = C.makeClient(Object.assign({}, demoCfg, { baseUrl: "https://demo" }), "secret", demo.transport);
+  const ping = await C.ping(client, demoCfg);
   assert.ok(ping.ok);
 
-  const rows = await C.extract(client, cfg, "UD7");
+  const rows = await C.extract(client, demoCfg, "ud7");
   const s = C.snapshotFromRows(rows);
   assert.equal(s.get("ud7_capex").description, "Capex");
 
@@ -104,11 +105,11 @@ test("demo : extraction, dry run, application, conflit", async () => {
   const dry = await C.runPlan(plan, client, cfg, "dry-run", { actor: "t" });
   assert.equal(dry.failed, 0);
   assert.equal(dry.counts.would_update, 1);
-  assert.equal(demo.state.dims.UD7.ud7_capex.description, "Capex"); // rien n'est sauvegarde
+  assert.equal(demo.state.dims.UD7_Principal.ud7_capex.description, "Capex"); // rien n'est sauvegarde
 
   const applied = await C.runPlan(plan, client, cfg, "apply", { actor: "t" });
   assert.equal(applied.counts.updated, 1);
-  assert.equal(demo.state.dims.UD7.ud7_capex.description, "Investissements");
+  assert.equal(demo.state.dims.UD7_Principal.ud7_capex.description, "Investissements");
 
   // meme plan rejoue : la valeur actuelle n'est plus celle de la liste -> conflit
   const again = await C.runPlan(plan, client, cfg, "dry-run", { actor: "t" });
@@ -132,4 +133,29 @@ test("refus d'un plan modifie ou en erreur", async () => {
 test("messages HTTP compréhensibles", async () => {
   const client = C.makeClient(Object.assign({}, cfg, { baseUrl: "https://x" }), "s", async () => ({ status: 401, text: "" }));
   await assert.rejects(C.ping(client, cfg), /Clé refusée/);
+});
+
+test("configuration : migration des anciennes dimensions et filtres par defaut", () => {
+  const c = C.normalizeConfig({ dims: { UD7: { dimType: "UD7", dimName: "X7", filter: "U7#Root.Descendants" } } });
+  assert.equal(c.dims.length, 1);
+  assert.equal(c.dims[0].dimName, "X7");
+  const d = C.normalizeConfig({ dims: [{ label: "Flux", dimType: "Flow", dimName: "Flux" }, { dimType: "Bidon", dimName: "Z" }] });
+  assert.equal(d.dims.length, 1);
+  assert.equal(d.dims[0].filter, "F#Root.Descendants");
+  assert.deepEqual(C.dimsFor("add_member", demoCfg).map((x) => x.key), ["ud7", "ud1", "flow"]);
+  assert.deepEqual(C.dimsFor("add_entity", demoCfg).map((x) => x.key), ["entity"]);
+});
+
+test("demo : renommage sur une autre dimension (UD1) et ajout generique", async () => {
+  const demo = C.createDemoBackend();
+  const client = C.makeClient(Object.assign({}, demoCfg, { baseUrl: "https://demo" }), "s", demo.transport);
+  const s = C.snapshotFromRows(await C.extract(client, demoCfg, "ud1"));
+  const plan = C.buildPlan("rename", [{ member: "ACT_IND", new_description: "Industrie lourde" }], s, demoCfg, "ud1");
+  assert.equal(plan.dimName, "UD1_Activites");
+  const run = await C.runPlan(plan, client, demoCfg, "apply", {});
+  assert.equal(run.counts.updated, 1);
+  assert.equal(demo.state.dims.UD1_Activites.act_ind.description, "Industrie lourde");
+  const add = C.buildPlan("add_member", [{ name: "F_FUS", description: "Fusions", parent: "F_TOP" }],
+    C.snapshotFromRows(await C.extract(client, demoCfg, "flow")), demoCfg, "flow");
+  assert.equal(add.items[0].status, "would_create");
 });

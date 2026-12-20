@@ -29,15 +29,43 @@
     logTable: "XFC_MetadataSyncLog",
     chunkSize: 100,
     maxDescriptionLength: 500,
-    dims: {
-      UD7: { dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
-      Entity: { dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
-      Account: { dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
-    },
+    // Dimensions proposees dans les formulaires. key : identifiant interne stable.
+    dims: [
+      { key: "ud7", label: "UD7 principale", dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
+      { key: "entity", label: "Entités", dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
+      { key: "account", label: "Comptes", dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
+    ],
     consolidationMethods: ["FullConsolidation", "Holding", "Equity", "Proportional", "Custom"],
     accountTypes: ["Asset", "Liability", "Equity", "Revenue", "Expense", "Flow", "Balance",
       "BalanceRecurring", "NonFinancial", "DynamicCalc", "Group"],
   };
+
+  // Types de dimensions geres par la regle OneStream, et prefixe de filtre de membres
+  const DIM_TYPES = { Entity: "E", Account: "A", Flow: "F", UD1: "U1", UD2: "U2", UD3: "U3", UD4: "U4",
+    UD5: "U5", UD6: "U6", UD7: "U7", UD8: "U8" };
+  const defaultFilter = (dimType) => `${DIM_TYPES[dimType] || "U7"}#Root.Descendants`;
+  const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "JPY", "CNY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF",
+    "RON", "BGN", "TRY", "MAD", "TND", "DZD", "XOF", "XAF", "ZAR", "BRL", "MXN", "ARS", "CLP", "COP", "INR", "SGD",
+    "HKD", "KRW", "TWD", "THB", "MYR", "IDR", "PHP", "VND", "AED", "SAR", "QAR", "ILS", "EGP", "NZD", "RUB", "UAH"];
+
+  /** Met a niveau une configuration (anciennes versions : dims en objet) et complete les valeurs manquantes. */
+  function normalizeConfig(c) {
+    const out = Object.assign(JSON.parse(JSON.stringify(DEFAULT_CONFIG)), c || {});
+    if (out.dims && !Array.isArray(out.dims)) {
+      out.dims = Object.entries(out.dims).map(([k, d]) => ({ key: k.toLowerCase(), label: k, dimType: d.dimType, dimName: d.dimName, filter: d.filter }));
+    }
+    const seen = new Set();
+    out.dims = (out.dims || []).filter((d) => d && DIM_TYPES[d.dimType] && d.dimName).map((d, i) => {
+      let key = String(d.key || d.dimName).toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "dim" + i;
+      while (seen.has(key)) key += "_";
+      seen.add(key);
+      return { key, label: d.label || d.dimName, dimType: d.dimType, dimName: d.dimName, filter: d.filter || defaultFilter(d.dimType) };
+    });
+    return out;
+  }
+  const findDim = (cfg, key) => (cfg.dims || []).find((d) => d.key === key) || null;
+  /** Dimensions utilisables par un processus (selon son type de dimension). */
+  const dimsFor = (processId, cfg) => (cfg.dims || []).filter((d) => PROCESSES[processId].dimTypes.includes(d.dimType));
 
   // ------------------------------------------------------------------ CSV
   const CSV = {
@@ -188,10 +216,10 @@
     rename: {
       id: "rename",
       label: "Renommage de descriptions",
-      dimKey: "UD7",
+      dimTypes: Object.keys(DIM_TYPES),
       op: "UpdateDescription",
       columns: [
-        { key: "member", label: "Membre", required: true, width: "18%" },
+        { key: "member", label: "Membre", required: true, width: "20%", kind: "member" },
         { key: "new_description", label: "Nouvelle description", required: true },
         { key: "comment", label: "Commentaire", width: "14%" },
       ],
@@ -201,17 +229,17 @@
     add_entity: {
       id: "add_entity",
       label: "Ajout d'entités",
-      dimKey: "Entity",
+      dimTypes: ["Entity"],
       op: "AddMember",
       columns: [
         { key: "name", label: "Code entité", required: true },
         { key: "description", label: "Description", required: true },
-        { key: "parent", label: "Parent", required: true },
-        { key: "currency", label: "Devise", required: true, width: "70px", placeholder: "EUR" },
+        { key: "parent", label: "Parent", required: true, kind: "parent" },
+        { key: "currency", label: "Devise", required: true, width: "90px", kind: "select", options: () => CURRENCIES, default: "EUR" },
         { key: "ownership_pct", label: "% détention", width: "80px", placeholder: "100" },
         { key: "consolidation_pct", label: "% conso", width: "80px", placeholder: "100" },
-        { key: "method", label: "Méthode", placeholder: "FullConsolidation" },
-        { key: "is_ic", label: "IC (oui/non)", width: "80px", placeholder: "oui" },
+        { key: "method", label: "Méthode", kind: "select", options: (cfg) => cfg.consolidationMethods, default: "FullConsolidation" },
+        { key: "is_ic", label: "IC", width: "80px", kind: "select", options: () => ["oui", "non"], default: "non" },
         { key: "comment", label: "Commentaire" },
       ],
       validate: (rows, snap, cfg) => validateNewMembers(rows, snap, cfg, entityChecks),
@@ -220,18 +248,32 @@
     add_account: {
       id: "add_account",
       label: "Ajout de comptes",
-      dimKey: "Account",
+      dimTypes: ["Account"],
       op: "AddMember",
       columns: [
         { key: "name", label: "Code compte", required: true },
         { key: "description", label: "Description", required: true },
-        { key: "parent", label: "Parent", required: true },
-        { key: "account_type", label: "Type", required: true, placeholder: "Expense" },
-        { key: "is_ic", label: "IC (oui/non)", width: "80px", placeholder: "non" },
+        { key: "parent", label: "Parent", required: true, kind: "parent" },
+        { key: "account_type", label: "Type", required: true, kind: "select", options: (cfg) => cfg.accountTypes },
+        { key: "is_ic", label: "IC", width: "80px", kind: "select", options: () => ["oui", "non"], default: "non" },
         { key: "comment", label: "Commentaire" },
       ],
       validate: (rows, snap, cfg) => validateNewMembers(rows, snap, cfg, accountChecks),
       template: [["6015000", "Achats de prestations intragroupe", "60_ACHATS", "Expense", "oui", "Nouveau compte IC"]],
+    },
+    add_member: {
+      id: "add_member",
+      label: "Ajout de membres (autres dimensions)",
+      dimTypes: ["Flow", "UD1", "UD2", "UD3", "UD4", "UD5", "UD6", "UD7", "UD8"],
+      op: "AddMember",
+      columns: [
+        { key: "name", label: "Code membre", required: true },
+        { key: "description", label: "Description", required: true },
+        { key: "parent", label: "Parent", required: true, kind: "parent" },
+        { key: "comment", label: "Commentaire" },
+      ],
+      validate: (rows, snap, cfg) => validateNewMembers(rows, snap, cfg, () => ({ props: {}, issues: [] })),
+      template: [["UD7_PROJ01", "Projet de transformation 01", "Root", "Nouveau projet"]],
     },
   };
 
@@ -316,9 +358,10 @@
   }
 
   /** Construit le plan d'un processus. snapshot : Map(fold(nom) -> {name, description, parent}) ou null */
-  function buildPlan(processId, rows, snapshot, cfg) {
+  function buildPlan(processId, rows, snapshot, cfg, dimKey) {
     const proc = PROCESSES[processId];
-    const dim = cfg.dims[proc.dimKey];
+    const dim = findDim(cfg, dimKey) || dimsFor(processId, cfg)[0];
+    if (!dim) throw new Error(`Aucune dimension configurée pour « ${proc.label} ».`);
     const items = proc.validate(rows, snapshot, cfg);
     const general = [];
     if (!rows.length) general.push(["error", "Aucune ligne."]);
@@ -328,7 +371,7 @@
     const all = items.flatMap((it) => it.issues).concat(general);
     const plan = {
       schema: "osoutil.plan/1", createdAt: new Date().toISOString(), process: processId,
-      dimType: dim.dimType, dimName: dim.dimName, snapshotUsed: !!snapshot,
+      dimKey: dim.key, dimType: dim.dimType, dimName: dim.dimName, snapshotUsed: !!snapshot,
       items, general, summary,
       errors: all.filter((x) => x[0] === "error").length,
       warnings: all.filter((x) => x[0] === "warning").length,
@@ -420,13 +463,15 @@
   /** Test de bout en bout : la regle repond "pong" dans la table de journal. */
   async function ping(client, cfg) {
     const runId = newRunId("ping");
-    await client.executeSequence({ RunId: runId, Mode: "Ping", ChangeType: "ping", DimType: "UD7", DimName: cfg.dims.UD7.dimName, Chunk: 0, Payload: "" });
+    const d = (cfg.dims || [])[0] || { dimType: "UD7", dimName: "-" };
+    await client.executeSequence({ RunId: runId, Mode: "Ping", ChangeType: "ping", DimType: d.dimType, DimName: d.dimName, Chunk: 0, Payload: "" });
     const rows = await readLog(client, cfg, runId, "Ping");
     return { ok: rows.length > 0, rows, runId };
   }
 
   async function extract(client, cfg, dimKey) {
-    const dim = cfg.dims[dimKey];
+    const dim = findDim(cfg, dimKey);
+    if (!dim) throw new OneStreamError("Dimension inconnue : " + dimKey);
     const runId = newRunId("extract");
     await client.executeSequence({ RunId: runId, Mode: "Extract", ChangeType: "extract", DimType: dim.dimType,
       DimName: dim.dimName, Chunk: 0, MemberFilter: dim.filter, Payload: "" });
@@ -469,7 +514,7 @@
     entries.forEach((e) => (counts[e.status] = (counts[e.status] || 0) + 1));
     const failed = entries.filter((e) => !FINAL_OK.includes(e.status)).length;
     return { runId, mode, ts, env: meta.envName || "", actor: meta.actor || "", reason: meta.reason || "",
-      process: plan.process, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries };
+      process: plan.process, dimKey: plan.dimKey, dimType: plan.dimType, dimension: plan.dimName, planHash: plan.hash, counts, failed, entries };
   }
 
   function entriesToCsv(entries) {
@@ -490,10 +535,10 @@
         String(body.CustomSubstVarsAsCommaSeparatedPairs || "").split(", ").forEach((p) => {
           const i = p.indexOf("="); if (i > 0) vars[p.slice(0, i)] = p.slice(i + 1);
         });
-        const dim = state.dims[vars.DimType];
+        const dim = state.dims[vars.DimName] || state.dims[vars.DimType];
         const add = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: vars.RunId, Mode: vars.Mode, UserName: "demo_user", LoggedAt: new Date().toISOString() }, o));
         if (vars.Mode === "Ping") { add({ LineNo: 0, MemberName: "", Status: "pong", Message: "Démonstration : règle joignable." }); return ok({ Success: true }); }
-        if (!dim) return { status: 500, text: `Type de dimension inconnu : ${vars.DimType}` };
+        if (!dim) return { status: 500, text: `Dimension inconnue dans la démonstration : ${vars.DimName}` };
         if (vars.Mode === "Extract") {
           Object.values(dim).forEach((m) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: m.parent, Status: "snapshot" }));
           return ok({ Success: true });
@@ -536,6 +581,15 @@
     };
   }
 
+  // Dimensions de la demonstration (OneStream fictif)
+  const DEMO_DIMS = [
+    { key: "ud7", label: "UD7 principale", dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
+    { key: "ud1", label: "UD1 activités", dimType: "UD1", dimName: "UD1_Activites", filter: "U1#Root.Descendants" },
+    { key: "flow", label: "Flux", dimType: "Flow", dimName: "Flux", filter: "F#Root.Descendants" },
+    { key: "entity", label: "Entités", dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
+    { key: "account", label: "Comptes", dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
+  ];
+
   function demoInitialState() {
     const mk = (list) => {
       const d = {};
@@ -544,24 +598,39 @@
     };
     return {
       dims: {
-        UD7: mk([
-          ["Root", "Racine UD7", ""], ["UD7_CAPEX", "Capex", "Root"], ["UD7_OPEX", "Opex", "Root"],
-          ["UD7_RESTR", "Restructuration", "Root"], ["UD7_ACQ", "Acquisitions", "Root"],
-          ["UD7_CESS", "Cessions", "Root"], ["UD7_NONE", "Aucun", "Root"],
+        UD7_Principal: mk([
+          ["Root", "Racine UD7", ""], ["UD7_TOP", "Total analyses", "Root"],
+          ["UD7_CAPEX", "Capex", "UD7_TOP"], ["UD7_OPEX", "Opex", "UD7_TOP"], ["UD7_RESTR", "Restructuration", "UD7_TOP"],
+          ["UD7_ACQ", "Acquisitions", "UD7_TOP"], ["UD7_CESS", "Cessions", "UD7_TOP"], ["UD7_LITIG", "Litiges", "UD7_TOP"],
+          ["UD7_DEPREC", "Depreciations", "UD7_TOP"], ["UD7_PROV", "Provisions risques", "UD7_TOP"],
+          ["UD7_SUBV", "Subventions", "UD7_TOP"], ["UD7_NONE", "Aucun", "Root"],
         ]),
-        Entity: mk([
+        UD1_Activites: mk([
+          ["Root", "Racine activités", ""], ["ACT_TOTAL", "Total activités", "Root"], ["ACT_IND", "Industrie", "ACT_TOTAL"],
+          ["ACT_SERV", "Services", "ACT_TOTAL"], ["ACT_DIST", "Distribution", "ACT_TOTAL"], ["ACT_NONE", "Non affecté", "Root"],
+        ]),
+        Flux: mk([
+          ["Root", "Racine flux", ""], ["F_TOP", "Variation totale", "Root"], ["F_OUV", "Ouverture", "F_TOP"],
+          ["F_AUG", "Augmentations", "F_TOP"], ["F_DIM", "Diminutions", "F_TOP"], ["F_ECART", "Écart de conversion", "F_TOP"],
+          ["F_VARPER", "Variation de périmètre", "F_TOP"], ["F_CLO", "Clôture", "Root"],
+        ]),
+        Entites: mk([
           ["Root", "Racine entités", ""], ["GROUPE", "Groupe consolidé", "Root"], ["FR_HOLDING", "Holding SA", "GROUPE"],
           ["FR_SUB1", "Filiale 1 SAS", "FR_HOLDING"], ["DE_SUB2", "Tochter GmbH", "FR_HOLDING"],
+          ["ES_SUB3", "Filial España SL", "FR_HOLDING"], ["UK_SUB4", "Subsidiary UK Ltd", "FR_HOLDING"],
         ]),
-        Account: mk([
-          ["Root", "Racine comptes", ""], ["60_ACHATS", "Achats", "Root"], ["6011000", "Achats de marchandises", "60_ACHATS"],
-          ["70_VENTES", "Ventes", "Root"], ["7061000", "Prestations de services", "70_VENTES"],
+        Comptes: mk([
+          ["Root", "Racine comptes", ""], ["BILAN", "Bilan", "Root"], ["RESULTAT", "Compte de résultat", "Root"],
+          ["60_ACHATS", "Achats", "RESULTAT"], ["6011000", "Achats de marchandises", "60_ACHATS"],
+          ["62_SERV_EXT", "Services extérieurs", "RESULTAT"], ["70_VENTES", "Ventes", "RESULTAT"],
+          ["7061000", "Prestations de services", "70_VENTES"], ["26_TITRES", "Titres de participation", "BILAN"],
+          ["10_CAPITAL", "Capital", "BILAN"],
         ]),
       },
     };
   }
 
-  return { DEFAULT_CONFIG, CSV, sha256, b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash,
-    snapshotFromRows, makeClient, OneStreamError, ping, extract, runPlan, entriesToCsv, createDemoBackend,
-    demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId };
+  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, CURRENCIES, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+    b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
+    ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId };
 });

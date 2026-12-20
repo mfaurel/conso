@@ -49,13 +49,16 @@
     <li>Onglet <b>1 · Connexion</b>, choisissez le mode <i>OneStream réel</i>. Importez le fichier de configuration, ou remplissez les champs.</li>
     <li>Donnez un nom au profil (ex. <i>Test</i>) et choisissez son type. <b>Commencez toujours par un environnement de test.</b></li>
     <li>Collez votre clé. Elle n'est pas enregistrée : vous la recollerez à chaque ouverture, sauf si vous cochez la case pour la garder jusqu'à la fermeture du navigateur.</li>
-    <li>Cliquez sur <b>Tester la connexion</b>. Trois coches vertes signifient que tout est prêt. Sinon, le message dit quoi faire (voir aussi l'onglet <i>Aide</i>).</li>
+    <li>Vérifiez la liste <b>Dimensions proposées dans les formulaires</b> : UD7 principale, Entités et Comptes sont prévues par défaut. Ajoutez une ligne par dimension utile (Flow, UD1 à UD8…) avec son nom exact dans OneStream ; le filtre se remplit tout seul.</li>
+    <li>Cliquez sur <b>Tester la connexion</b>. Des coches vertes partout signifient que tout est prêt : le test lit aussi chaque dimension, les listes sont alors prêtes dans les formulaires. Sinon, le message dit quoi faire (voir aussi l'onglet <i>Aide</i>).</li>
   </ol>
 
   <h2>4. Faire une modification (exemple : renommage UD7)</h2>
+  <p>En haut de chaque formulaire, la liste <b>Dimension</b> permet de passer de l'UD7 à une autre dimension. Chaque dimension garde ses propres lignes.</p>
   <ol class="steps">
     <li>Onglet <b>Renommage</b> › <b>Lire depuis OneStream</b> : l'outil récupère la liste actuelle. Elle sert à tout vérifier.</li>
-    <li>Saisissez vos lignes. Le plus simple est de copier deux colonnes dans Excel (membre, nouvelle description) et de les coller dans <i>Coller depuis Excel</i>. Vous pouvez aussi télécharger le modèle, le remplir et l'importer.</li>
+    <li>Cliquez sur <b>Ajouter des membres depuis la liste</b> : tapez quelques lettres pour filtrer, cochez les membres voulus, validez. Aucun code n'est à taper, donc pas de faute de frappe. La description actuelle est reprise comme point de départ : il ne reste qu'à la modifier.</li>
+    <li>Autres possibilités : <i>Ajouter une ligne</i> puis cliquer sur la case « — choisir — », coller deux colonnes depuis Excel, ou importer le modèle rempli. Pour les ajouts d'entités, comptes ou membres, le <b>parent</b> se choisit de la même façon, et la devise, la méthode ou le type de compte dans une liste déroulante.</li>
     <li>Regardez la colonne <b>Contrôle</b>. Corrigez tout ce qui est en rouge directement dans le tableau. L'orange est un avertissement à lire.</li>
     <li>Indiquez votre <b>nom</b> et le <b>motif</b> (ex. référence de la demande), puis cliquez sur <b>Lancer le dry run</b>. OneStream vérifie tout <b>sans rien modifier</b>.</li>
     <li>Si le résultat est vert, cliquez sur <b>Appliquer</b> et confirmez. En production, il faut retaper le nom de l'environnement.</li>
@@ -72,7 +75,7 @@
 
   <h2>Questions fréquentes</h2>
   <details class="card"><summary>Puis-je casser quelque chose en essayant ?</summary><p class="small">Non en mode démonstration. Sur OneStream réel, la lecture, le contrôle et le dry run ne modifient rien. Seul le bouton <i>Appliquer</i> modifie, après confirmation. Commencez par un environnement de test.</p></details>
-  <details class="card"><summary>Comment annuler une modification ?</summary><p class="small">Le journal contient l'ancienne valeur de chaque ligne. Pour revenir en arrière, utilisez les colonnes « membre » et « avant » du journal CSV comme nouveau fichier de renommage, puis refaites un dry run et une application.</p></details>
+  <details class="card"><summary>Comment annuler une modification ?</summary><p class="small">Le journal contient l'ancienne valeur de chaque ligne. Dans l'onglet <b>Journal</b>, le bouton <b>Retour arrière</b> d'un renommage appliqué prépare automatiquement les lignes inverses. Il reste à lancer le dry run puis à appliquer, comme d'habitude.</p></details>
   <details class="card"><summary>La fenêtre noire se ferme tout de suite</summary><p class="small">Votre poste bloque peut-être PowerShell. Montrez le fichier <code>LISEZ-MOI.txt</code> au support informatique. En attendant, la démonstration reste utilisable en ouvrant directement <code>OneStream-Outil.html</code>.</p></details>
   <details class="card"><summary>Ma clé est refusée (401)</summary><p class="small">Elle est expirée ou mal copiée (attention aux espaces au début et à la fin), ou le type de clé choisi ne correspond pas. Régénérez-la dans OneStream.</p></details>
   <details class="card"><summary>Puis-je utiliser l'outil sur plusieurs environnements ?</summary><p class="small">Oui : créez un profil par environnement (Test, Production…). Le bandeau en haut de l'outil indique toujours où vous êtes, en rouge pour la production.</p></details>

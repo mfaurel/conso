@@ -19,7 +19,8 @@ export const PROCESSES = [
     inputs: ["Liste des membres et de leurs nouvelles descriptions (Excel / CSV : member ; new_description ; comment)"],
     steps: [
       "Lire la liste actuelle des membres de la dimension depuis OneStream",
-      "Saisir ou coller les renommages, ou importer le modèle rempli",
+      "Choisir la dimension (UD7 principale, UD1, Flow, Entity, Account… selon le profil)",
+      "Sélectionner les membres dans la liste (recherche, sélection multiple) : aucun code à taper ; ou coller / importer le modèle",
       "Contrôle automatique : membre inconnu, doublon, espaces parasites, caractères invisibles, longueur, description déjà utilisée",
       "Dry run : OneStream relit chaque valeur actuelle et confirme ce qu'il ferait",
       "Application après confirmation, puis relecture de chaque description écrite",
@@ -28,7 +29,7 @@ export const PROCESSES = [
     controls: ["Membre existant dans la dimension ciblée", "Pas de doublon", "Valeur actuelle inchangée depuis la lecture (sinon « conflit »)", "Relecture après écriture"],
     api: ["DataManagement/ExecuteSequence (Extract, DryRun, Apply)", "DataProvider/GetAdoDataSetForSqlCommand (lecture du journal)"],
     objects: ["Règle OS_MetadataSync", "Séquence OS_MetadataSync", "Table XFC_MetadataSyncLog"],
-    limits: ["Description par défaut uniquement (pas encore les descriptions par langue)"],
+    limits: ["Description par défaut uniquement (pas encore les descriptions par langue)", "Retour arrière : préparé en un clic depuis le journal, puis rejoué avec dry run et application"],
     diagram: `sequenceDiagram
   autonumber
   actor U as Utilisateur
@@ -105,6 +106,37 @@ export const PROCESSES = [
   participant O as Outil
   participant OS as OneStream
   U->>O: nouveaux comptes (parent, type, IC)
+  O-->>U: contrôles
+  U->>O: Dry run
+  O->>OS: DryRun
+  OS-->>O: would_create / exists
+  U->>O: Appliquer
+  O->>OS: Apply
+  OS-->>O: created + journal`,
+  },
+  {
+    id: "ajout-membres",
+    title: "Ajout de membres (Flow, UD1 à UD8)",
+    status: "partiel",
+    demo: "add_member",
+    summary: "Créer de nouveaux membres dans les autres dimensions (flux, activités, axes analytiques), sous un parent choisi dans la liste.",
+    who: "Consolidateur, administrateur fonctionnel",
+    when: "Nouvelle activité, nouveau flux de variation, nouvel axe d'analyse",
+    inputs: ["name ; description ; parent ; comment"],
+    steps: ["Choisir la dimension", "Lire la liste actuelle", "Saisir les codes ; choisir le parent dans la liste (ou un membre créé plus haut)", "Dry run", "Application (après activation)"],
+    controls: ["Code inexistant et sans doublon", "Parent existant ou créé plus haut dans le même lot", "Description renseignée"],
+    api: ["DataManagement/ExecuteSequence", "DataProvider/GetAdoDataSetForSqlCommand"],
+    objects: ["Règle OS_MetadataSync (CreateMember à valider)"],
+    limits: ["Propriétés avancées du membre (texte, contraintes) à compléter dans OneStream"],
+    diagram: `sequenceDiagram
+  autonumber
+  actor U as Consolidateur
+  participant O as Outil
+  participant OS as OneStream
+  U->>O: choisit la dimension (ex. UD1)
+  O->>OS: Extract
+  OS-->>O: membres existants
+  U->>O: nouveaux codes, parent pris dans la liste
   O-->>U: contrôles
   U->>O: Dry run
   O->>OS: DryRun

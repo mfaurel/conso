@@ -83,3 +83,31 @@ dl dd { margin: 2px 0 0; color: var(--muted); }
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: 420px; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.pick { width: 100%; text-align: left; padding: 4px 8px; display: flex; flex-direction: column; gap: 1px; min-height: 30px; }
+.pick .v { font-family: var(--mono); font-size: 12.5px; }
+.pick .d { color: var(--muted); font-size: 11.5px; }
+.pick.empty .v { color: var(--muted); font-family: inherit; }
+.pick.bad { border-color: var(--err); background: var(--err-soft); }
+td select { width: 100%; padding: 4px 6px; font-size: 13.5px; }
+td select.bad { border-color: var(--err); background: var(--err-soft); }
+.picker { position: absolute; z-index: 30; background: #fff; border: 1px solid #b9c2d0; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  width: min(560px, 94vw); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.picker[hidden] { display: none; }
+.picker input[type=search] { width: 100%; }
+.picker-list { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 7px; }
+.picker-item { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; cursor: pointer; border-bottom: 1px solid #f0f2f6; }
+.picker-item:hover, .picker-item.focus { background: var(--accent-soft); }
+.picker-item.used { opacity: .5; cursor: default; }
+.picker-item .v { font-family: var(--mono); font-size: 12.5px; min-width: 130px; }
+.picker-item .d { color: var(--muted); font-size: 13px; flex: 1; }
+.picker-item .p { color: var(--muted); font-size: 11.5px; }
+.dimbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.dimbar select { font-weight: 600; }
+/* colonnes lisibles : le tableau defile horizontalement plutot que d'ecraser les champs */
+.tablebox { overflow: auto; }
+.tablebox td input { min-width: 120px; }
+.tablebox td input[data-k="description"], .tablebox td input[data-k="new_description"] { min-width: 200px; }
+.tablebox td input[data-k="ownership_pct"], .tablebox td input[data-k="consolidation_pct"] { min-width: 70px; width: 70px; }
+.tablebox td select { min-width: 90px; }
+.tablebox td select[data-k="method"], .tablebox td select[data-k="account_type"] { min-width: 150px; }
+.tablebox td .pick { min-width: 150px; }
