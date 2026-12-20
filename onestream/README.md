@@ -23,12 +23,19 @@ GitHub relit cette table pour construire ses journaux, et elle reste dans OneStr
 
 Les variables envoyées par l'API (`RunId`, `Mode`, `Payload`…) arrivent dans `args.NameValuePairs`.
 
-## 4. Utilisateur technique et jeton
+## 4. Utilisateurs techniques et jetons
 
-- Créer un utilisateur **dédié** (par exemple `svc_github_conso`) plutôt qu'un compte nominatif. Les modifications lui seront attribuées dans l'audit OneStream, et GitHub garde de son côté le nom de la personne qui a déclenché le run.
-- Lui donner les droits minimum : membre de `GRP_GitHub_Automation`, accès à l'application, droit de modifier les métadonnées des dimensions concernées. Aucun droit de saisie de données.
-- Générer un **Personal Access Token** (OneStream IdentityServer), avec une durée limitée (90 jours conseillés) et une rotation notée au calendrier.
-- Ranger le jeton **uniquement** dans les secrets de l'environnement GitHub (voir `docs/architecture.html`).
+Deux utilisateurs **dédiés**, jamais des comptes nominatifs. Les modifications leur sont attribuées dans l'audit OneStream, et GitHub garde de son côté le nom de la personne qui a déclenché le run.
+
+| Utilisateur | Environnement GitHub | Droits |
+|---|---|---|
+| `svc_github_conso_read` | `onestream-dryrun` | Exécuter la séquence et écrire dans la table de journal. **Aucun droit de modification des métadonnées.** |
+| `svc_github_conso_write` | `onestream-prod` (avec approbation) | Les mêmes droits, plus la modification des métadonnées des dimensions concernées |
+
+- La règle refuse le mode `Apply` pour tout utilisateur absent de `APPLY_USERS`. Un jeton de dry run divulgué ne permet donc pas d'écrire.
+- Aucun des deux n'a de droit de saisie de données.
+- Générer pour chacun un **Personal Access Token** (OneStream IdentityServer), avec une durée limitée (90 jours conseillés) et une rotation notée au calendrier.
+- Ranger chaque jeton **uniquement** dans les secrets de son environnement GitHub (voir `docs/architecture.html`).
 
 ## 5. Test
 

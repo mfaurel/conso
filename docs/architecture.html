@@ -68,8 +68,8 @@ sequenceDiagram
   <table class="card" style="padding:0">
     <thead><tr><th>Environnement</th><th>Rôle</th><th>Protection</th></tr></thead>
     <tbody>
-      <tr><td class="mono">onestream-dryrun</td><td>Dry runs et extractions de snapshot</td><td>Branche <code>main</code> uniquement</td></tr>
-      <tr><td class="mono">onestream-prod</td><td>Application des changements</td><td><b>Required reviewers</b> (un relecteur autre que le demandeur), avec « Prevent self-review » et la branche <code>main</code> uniquement</td></tr>
+      <tr><td class="mono">onestream-dryrun</td><td>Dry runs et extractions de snapshot. Jeton d'un utilisateur <b>sans droit d'écriture</b> sur les métadonnées.</td><td>Deployment branches : <code>main</code> uniquement</td></tr>
+      <tr><td class="mono">onestream-prod</td><td>Application des changements. Seul jeton capable d'écrire, et seul utilisateur accepté par la règle en mode Apply.</td><td><b>Required reviewers</b> (un relecteur autre que le demandeur), avec « Prevent self-review » et la branche <code>main</code> uniquement</td></tr>
     </tbody>
   </table>
   <table class="card" style="padding:0">

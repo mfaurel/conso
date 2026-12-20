@@ -46,6 +46,9 @@ Namespace OneStream.BusinessRule.Extender.GH_MetadataSync
 
         Private Const LOG_TABLE As String = "XFC_GH_MetadataLog"
         Private Const ENABLE_CREATE As Boolean = False   ' passer a True apres validation en dev
+        ' Seul l'utilisateur technique de PRODUCTION (jeton de l'environnement onestream-prod) peut appliquer.
+        ' Le jeton du dry run appartient a un autre utilisateur, sans droit d'ecriture sur les metadonnees.
+        Private ReadOnly APPLY_USERS As String() = {"svc_github_conso_write"}
 
         Public Function Main(ByVal si As SessionInfo, ByVal globals As BRGlobals, ByVal api As Object, ByVal args As ExtenderArgs) As Object
             Try
@@ -64,6 +67,9 @@ Namespace OneStream.BusinessRule.Extender.GH_MetadataSync
                     Throw New XFException(si, "GH_MetadataSync : Mode inconnu " & ctx.Mode)
                 End If
                 ctx.DimTypeId = ResolveDimTypeId(ctx.DimTypeName)
+                If ctx.Mode = "Apply" AndAlso Not APPLY_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase) Then
+                    Throw New XFException(si, "GH_MetadataSync : Apply refuse pour l'utilisateur " & si.UserName)
+                End If
 
                 If ctx.Mode = "Extract" Then
                     Extract(si, ctx, nvp.XFGetValue("MemberFilter", ""))

@@ -23,7 +23,7 @@ env:
 
 jobs:
   extract:
-    if: vars.ONESTREAM_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.ONESTREAM_ENABLED == 'true'
     runs-on: ${{ vars.ONESTREAM_RUNNER || 'ubuntu-latest' }}
     environment: onestream-dryrun
     env:

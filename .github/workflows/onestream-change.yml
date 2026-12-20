@@ -68,7 +68,8 @@ jobs:
   dry-run:
     name: "2. Dry run OneStream"
     needs: plan
-    if: needs.plan.outputs.actionable != '0'
+    # Secrets OneStream uniquement pour du code de main (un dispatch peut viser n'importe quelle branche)
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.actionable != '0'
     runs-on: ${{ vars.ONESTREAM_RUNNER || 'ubuntu-latest' }}
     environment: onestream-dryrun
     env:
@@ -102,7 +103,7 @@ jobs:
   apply:
     name: "3. Application (apres approbation)"
     needs: [plan, dry-run]
-    if: inputs.mode == 'apply'
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'apply'
     runs-on: ${{ vars.ONESTREAM_RUNNER || 'ubuntu-latest' }}
     environment: onestream-prod   # configurer "Required reviewers" sur cet environnement
     env:
