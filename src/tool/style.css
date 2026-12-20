@@ -111,3 +111,104 @@ td select.bad { border-color: var(--err); background: var(--err-soft); }
 .tablebox td select { min-width: 90px; }
 .tablebox td select[data-k="method"], .tablebox td select[data-k="account_type"] { min-width: 150px; }
 .tablebox td .pick { min-width: 150px; }
+
+/* ================================================================== charte graphique
+   Maison : ivoire, noir profond, cuir cognac. Titres serif, capitales espacees, angles nets.
+   Polices systeme uniquement : l'outil fonctionne hors ligne. */
+:root {
+  --bg: #faf8f5; --card: #ffffff; --ink: #141414; --muted: #6f675f; --line: #e7e1d9;
+  --accent: #8a5a3b; --accent-soft: #f4ede6; --accent-deep: #5e3b25;
+  --ok: #46684f; --ok-soft: #edf2ec; --warn: #9a6a24; --warn-soft: #f8f0e2;
+  --err: #962d2a; --err-soft: #f7e9e7; --info-soft: #f1eee9;
+  --serif: "Didot", "Bodoni 72", "Bodoni MT", "Playfair Display", "Times New Roman", Georgia, serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+body { font-family: var(--sans); font-size: 14.5px; color: var(--ink); background: var(--bg); letter-spacing: .01em; -webkit-font-smoothing: antialiased; }
+h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: .01em; }
+h1 { font-size: 34px; line-height: 1.15; margin-bottom: 10px; }
+h2 { font-size: 23px; }
+h3 { font-family: var(--sans); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em; }
+p.lead, .lead { font-size: 16px; color: var(--muted); line-height: 1.65; }
+a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+::selection { background: var(--accent-soft); }
+
+/* en-tetes : bandeau clair, marque en capitales serif, navigation fine */
+header.top, .bar { background: #fff; color: var(--ink); border-bottom: 1px solid var(--line); }
+header.top::before, .bar::before { content: none; }
+header.top .wrap { padding: 18px 24px; }
+header.top .brand, .bar .brand { font-family: var(--serif); font-weight: 400; font-size: 19px; text-transform: uppercase; letter-spacing: .22em; }
+.bar .muted { color: var(--muted); font-family: var(--sans); font-size: 11px; letter-spacing: .16em; }
+header.top nav a { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .16em; border-radius: 0; padding: 6px 10px; text-decoration: none; border-bottom: 1px solid transparent; }
+header.top nav a:hover { color: var(--ink); background: none; border-bottom-color: var(--ink); }
+header.top nav a.active { color: var(--ink); background: none; border-bottom-color: var(--accent); }
+header.top a.dl { background: var(--ink); color: #fff; border-radius: 0; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; padding: 10px 18px; }
+header.top a.dl:hover { background: var(--accent-deep); color: #fff; }
+.tabs { background: #fff; border-bottom: 1px solid var(--line); justify-content: center; }
+.tabs button { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); border-bottom: 1px solid transparent; padding: 14px 16px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.active { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+.badge { border-radius: 0; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; padding: 5px 10px; background: var(--info-soft); color: var(--ink); }
+.badge.demo { background: var(--accent-soft); color: var(--accent-deep); }
+.badge.test { background: var(--ok-soft); color: var(--ok); }
+.badge.prod { background: var(--err); color: #fff; }
+.prod-banner { font-size: 11px; text-transform: uppercase; letter-spacing: .2em; font-weight: 500; padding: 8px; }
+
+/* surfaces : filets fins, aucun arrondi, ombres absentes */
+.card, .dimbar, .tablebox, .kpi, .mermaid, .modal-box, .picker, .picker-list { border-radius: 0; border-color: var(--line); box-shadow: none; }
+.card { padding: 22px 24px; }
+.grid .card { transition: border-color .2s; }
+.grid .card:hover { border-color: var(--accent); }
+.modal { background: rgba(20, 20, 20, .4); }
+.modal-box { padding: 30px 32px; }
+.picker { box-shadow: 0 18px 50px rgba(20, 20, 20, .12); }
+
+/* boutons : contour noir, principal plein noir, capitales espacees */
+button, .btn { border-radius: 0; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-size: 11px; font-weight: 500 !important;
+  text-transform: uppercase; letter-spacing: .14em; padding: 10px 16px; transition: background .15s, color .15s; text-decoration: none; }
+button:hover, .btn:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.primary, .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+button.primary:hover, .btn.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+button.danger { background: var(--err); border-color: var(--err); color: #fff; }
+button:disabled, button:disabled:hover { opacity: .35; background: transparent; color: var(--ink); }
+button.primary:disabled { background: var(--ink); color: #fff; }
+.big-actions .btn { padding: 14px 24px; font-size: 11.5px; }
+/* boutons dans les tableaux et le selecteur : discrets */
+td > button, .picker-item button { padding: 5px 9px; border-color: var(--line); letter-spacing: 0; }
+.pick { text-transform: none; letter-spacing: 0; font-size: 13px; border-color: var(--line); background: #fff; padding: 5px 9px; }
+.pick:hover { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
+.pick.empty { border-style: dashed; }
+.pick.bad { border-color: var(--err); background: var(--err-soft); }
+
+/* champs */
+input, select, textarea { border-radius: 0; border-color: #d9d2c8; background: #fff; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); }
+td input { border-radius: 0; }
+td input:focus { border-color: var(--ink); }
+.form label, .row label { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.form label input, .form label select, .row label input, .row label select { text-transform: none; letter-spacing: normal; color: var(--ink); font-size: 14px; }
+label.check { text-transform: none !important; letter-spacing: normal !important; font-size: 13px !important; color: var(--ink) !important; }
+
+/* tableaux */
+th { background: #f6f2ed; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); border-bottom: 1px solid var(--ink); }
+th, td { border-bottom-color: var(--line); }
+code { background: var(--info-soft); border-radius: 0; color: var(--accent-deep); }
+pre { background: var(--ink); border-radius: 0; }
+
+/* etapes : chiffres serif cercles d'un filet */
+.steps > li::before, .step .num { background: transparent; color: var(--ink); border: 1px solid var(--ink); font-family: var(--serif); font-weight: 400; font-size: 15px; }
+.step h2 { font-size: 22px; }
+
+/* etats */
+.pill { border-radius: 0; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; padding: 3px 8px; }
+.callout { border-left-width: 2px; border-radius: 0; }
+.callout.ok { border-color: var(--ok); background: var(--ok-soft); }
+.kpi { padding: 12px 18px; }
+.kpi b { font-family: var(--serif); font-weight: 400; font-size: 28px; }
+.kpi span { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; }
+.toast { background: var(--ink); border-radius: 0; font-size: 13px; letter-spacing: .02em; padding: 14px 20px; }
+.spinner { border-top-color: var(--accent); }
+.picker-item:hover, .picker-item.focus { background: var(--accent-soft); }
+details > summary { font-weight: 500; letter-spacing: .02em; }
+footer { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; background: #fff; padding: 32px 24px; }
