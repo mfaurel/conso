@@ -151,6 +151,10 @@ try {
   check("planification active", (await text("#consoStatus")).includes("ACTIVE"));
   await ev(`window.OSConso.tick()`);
   check("créneau lancé automatiquement", await waitFor(`[...document.querySelectorAll("#cHist tbody tr")].some(tr => tr.textContent.includes(${JSON.stringify(slot)}) && tr.textContent.includes("terminée"))`, 30000));
+  check("conso : exécutions lancées par OneStream listées", await waitFor(`document.querySelectorAll("#cSched tbody tr").length === 2`, 15000), await text("#cSched"));
+  await click('#cSched [data-srep]');
+  check("conso : rapport d'une exécution planifiée", await waitFor(`document.getElementById("modalTitle").textContent === "Rapport de consolidation"`) && (await text("#modalBody")).includes("OneStream (Task Scheduler)"));
+  await click("#modalOk");
   await shot("5-consolidation");
   await click("#cToggle");
   check("planification désactivée", (await text("#consoStatus")).includes("inactive"));

@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 0.7.0 – 20/12/2026
+
+- Page « Automatisation » du site : comparaison des solutions, planification des consolidations dans le Task Scheduler de OneStream pas à pas, message prêt à transmettre à l'administrateur, essai et dépannage.
+- `OS_ConsoAuto` accepte les lancements du planificateur : identifiant `sched-…` généré, période relative `M` / `M-1`, contrôles définis dans la règle (`SCHED_CHECKS`).
+- Onglet Consolidation : section « Lancées par OneStream » (liste, rapport, notification des nouveaux rapports, relecture toutes les 5 minutes).
+- Feuille de route : nouvel axe « Automatisations ».
+
 ## 0.6.0 – 20/12/2026
 
 **Connexion et identité**

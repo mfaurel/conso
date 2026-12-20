@@ -12,6 +12,11 @@
 ' Variables envoyees par l'outil : RunId, Mode=Conso, Cube, Entity, Scenario, Time, CalcType et
 ' Payload (liste des controles du rapport, JSON en base64url).
 '
+' LANCEMENT PAR LE TASK SCHEDULER DE ONESTREAM : la tache planifiee ne fournit que Cube, Entity, Scenario,
+' Time et CalcType (valeurs fixes saisies dans la tache). Sans RunId, l'etape Start en cree un
+' ("sched-AAAAMMJJ-HHMMSS") et l'etape Report retrouve le dernier lancement "sched-" non termine du meme
+' cube. Sans Payload, les controles sont ceux de SCHED_CHECKS ci-dessous (definis par l'administrateur).
+'
 ' Journal (meme table que OS_MetadataSync, XFC_MetadataSyncLog) :
 '   Mode = ConsoStart  : une ligne "started" des que OneStream a recu la demande (ou "refused") ;
 '   Mode = ConsoReport : une ligne par controle (ok / ko / info / error) puis une ligne de synthese
@@ -44,6 +49,10 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
         ' Utilisateurs autorises a LANCER une consolidation depuis l'outil. Ferme par defaut :
         ' liste vide = aucun lancement possible. Ex. {"jdupont", "mmartin"}.
         Private ReadOnly CONSO_USERS As String() = {}
+        ' Controles du rapport pour les lancements planifies par OneStream (le Task Scheduler n'envoie pas de liste).
+        ' Chaque ligne : Libelle ; fin du member script (A, C, V, F, O, I, U1-U8 seulement) ; valeur attendue ; tolerance.
+        ' Ex. {"Bilan equilibre", "A#EcartBilan:C#Local:V#YTD:F#Top:O#Top:I#Top", "0", "1"}
+        Private ReadOnly SCHED_CHECKS As String()() = {}
 
         Public Function Main(ByVal si As SessionInfo, ByVal globals As BRGlobals, ByVal api As Object, ByVal args As ExtenderArgs) As Object
             Try
@@ -57,6 +66,18 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
                     .Time = nvp.XFGetValue("Time", ""),
                     .CalcType = nvp.XFGetValue("CalcType", "Consolidate")
                 }
+                ' Periode relative acceptee dans la tache planifiee : "M" (mois en cours) ou "M-1" (mois precedent).
+                job.Time = ResolveTime(job.Time)
+                Dim step As String = nvp.XFGetValue("Step", "")
+                If String.IsNullOrWhiteSpace(job.RunId) Then
+                    ' Lancement par le Task Scheduler : pas de RunId fourni.
+                    If step = "Start" Then
+                        job.RunId = "sched-" & DateTime.Now.ToString("yyyyMMdd-HHmmss")
+                    ElseIf step = "Report" Then
+                        job.RunId = FindOpenScheduledRun(si, job.Cube)
+                        If String.IsNullOrEmpty(job.RunId) Then Throw New XFException(si, "OS_ConsoAuto : aucun lancement planifie en attente de rapport pour le cube " & job.Cube & ".")
+                    End If
+                End If
                 If String.IsNullOrWhiteSpace(job.RunId) OrElse Not Regex.IsMatch(job.RunId, "^[A-Za-z0-9_-]{1,80}$") Then Throw New XFException(si, "OS_ConsoAuto : RunId manquant ou invalide.")
                 Dim pov As String = String.Format("{0} / {1} / {2}", job.Cube, job.Scenario, job.Time)
 
@@ -71,12 +92,21 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
                     If Not Regex.IsMatch(v, "^[\w .&\-]{1,100}$") Then Throw New XFException(si, "OS_ConsoAuto : nom de membre invalide (" & v & ").")
                 Next
 
-                Select Case nvp.XFGetValue("Step", "")
+                Select Case step
                     Case "Start"
                         InsertLog(si, job, "ConsoStart", 0, job.Entity, pov, job.CalcType, "started", "Consolidation recue par OneStream.")
 
                     Case "Report"
-                        Dim checks As JArray = JArray.Parse(DecodeBase64Url(nvp.XFGetValue("Payload", "")))
+                        Dim checks As JArray
+                        If String.IsNullOrEmpty(nvp.XFGetValue("Payload", "")) Then
+                            ' Lancement planifie : controles definis dans la regle (SCHED_CHECKS).
+                            checks = New JArray()
+                            For Each sc In SCHED_CHECKS
+                                checks.Add(New JObject From {{"Label", sc(0)}, {"Script", sc(1)}, {"Expected", sc(2)}, {"Tolerance", sc(3)}})
+                            Next
+                        Else
+                            checks = JArray.Parse(DecodeBase64Url(nvp.XFGetValue("Payload", "")))
+                        End If
                         Dim lineNo As Integer = 1, ko As Integer = 0
                         For Each tok As JToken In checks
                             Dim c = CType(tok, JObject)
@@ -120,6 +150,28 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
             Catch ex As Exception
                 Throw ErrorHandler.LogWrite(si, New XFException(si, ex))
             End Try
+        End Function
+
+        ''' <summary>Dernier lancement planifie (RunId sched-...) du cube, demarre mais sans rapport.</summary>
+        Private Function FindOpenScheduledRun(ByVal si As SessionInfo, ByVal cube As String) As String
+            Dim sql As String = "SELECT TOP 1 s.RunId FROM " & LOG_TABLE & " s WHERE s.Mode = 'ConsoStart' AND s.Status = 'started' AND s.RunId LIKE 'sched-%'" &
+                " AND s.DimName = @Cube AND NOT EXISTS (SELECT 1 FROM " & LOG_TABLE & " r WHERE r.RunId = s.RunId AND r.Mode = 'ConsoReport' AND r.LineNo = 0)" &
+                " ORDER BY s.LogId DESC"
+            Dim p As New List(Of DbParamInfo) From {New DbParamInfo("@Cube", cube)}
+            Using dbConn As DbConnInfo = BRApi.Database.CreateApplicationDbConnInfo(si)
+                Dim dt As DataTable = BRApi.Database.ExecuteSql(dbConn, sql, p, False)
+                If dt IsNot Nothing AndAlso dt.Rows.Count > 0 Then Return Convert.ToString(dt.Rows(0)(0))
+            End Using
+            Return ""
+        End Function
+
+        Private Shared Function ResolveTime(ByVal t As String) As String
+            Dim d As DateTime = DateTime.Now
+            Select Case If(t, "").Trim().ToUpperInvariant()
+                Case "M" : Return d.Year.ToString() & "M" & d.Month.ToString()
+                Case "M-1" : d = d.AddMonths(-1) : Return d.Year.ToString() & "M" & d.Month.ToString()
+                Case Else : Return t
+            End Select
         End Function
 
         Private Shared Function ScriptAllowed(ByVal script As String) As Boolean

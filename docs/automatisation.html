@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatiser les consolidations – Outil OneStream</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Automatiser les consolidations</h1>
+  <p class="lead">Lancer la consolidation chaque jour à 7 h, 13 h, 18 h et 22 h sans y penser, et recevoir le rapport. Cette page explique comment, même si vous n'avez jamais utilisé le planificateur de OneStream.</p>
+
+  <h2>Les solutions possibles</h2>
+  <div class="tablebox" style="max-height:none"><table>
+    <thead><tr><th>Solution</th><th>Fonctionne si…</th><th>Avantages</th><th>Limites</th></tr></thead>
+    <tbody>
+      <tr><td><b>A. Planificateur de OneStream</b> (Task Scheduler)<br><span class="pill ok">recommandé</span></td>
+        <td>L'administrateur a installé la règle et la séquence (une fois).</td>
+        <td>Tourne sur le serveur : aucun poste à laisser allumé, aucune clé à stocker, reprise propre après une panne.</td>
+        <td>Se règle dans OneStream (droits d'administration). Les contrôles sont définis dans la règle.</td></tr>
+      <tr><td><b>B. Planification de l'outil</b> (onglet Consolidation)</td>
+        <td>La page de l'outil et la fenêtre noire restent ouvertes, poste allumé.</td>
+        <td>Se règle seul, sans administrateur. Notifications immédiates. Contrôles modifiables à l'écran.</td>
+        <td>Rien ne part si le poste dort ou si la page est fermée. Un créneau manqué est signalé, jamais rattrapé.</td></tr>
+      <tr><td><b>C. A + B ensemble</b></td>
+        <td>La solution A lance les consolidations ; l'outil suit et prévient.</td>
+        <td>Le meilleur des deux : lancement fiable côté serveur, alerte dans le navigateur dès que le rapport arrive.</td>
+        <td>Même prérequis que A.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout small"><b>Ce qui n'est volontairement pas proposé</b> : lancer les consolidations depuis GitHub ou depuis un service en ligne. Cela obligerait à y déposer une clé OneStream, ce que ce projet s'interdit. Avec la solution A, aucune clé ne sort de OneStream.</div>
+
+  <h2>Le principe de la solution A</h2>
+  <ol class="steps">
+    <li>L'administrateur installe une fois la règle <code>OS_ConsoAuto</code> et la séquence du même nom (voir <a href="installation.html">Installation</a>).</li>
+    <li>On crée dans OneStream <b>une tâche planifiée par créneau</b> (7 h, 13 h, 18 h, 22 h). Chacune lance la séquence avec le cube, l'entité, le scénario et la période voulus.</li>
+    <li>À l'heure dite, OneStream déroule la séquence : il note « démarré » dans la table de journal, consolide, puis lit les contrôles et note le rapport.</li>
+    <li>L'onglet <b>Consolidation</b> de l'outil, section « Lancées par OneStream », relit ces rapports et vous prévient dans le navigateur.</li>
+  </ol>
+
+  <h2>Étape 0 : ce qu'il faut demander à l'administrateur</h2>
+  <p>Le planificateur se trouve dans les outils d'administration de l'application. Si vous n'y avez pas accès, transmettez-lui ce message.</p>
+  <div class="card">
+<pre class="summary">Bonjour,
+
+Pour automatiser les consolidations avec l'outil de suivi, pourriez-vous :
+
+1. Installer la règle OS_ConsoAuto (fichier OS_ConsoAuto.vb, dossier pour-administrateur du zip),
+   la compiler, et renseigner :
+   - CONSO_USERS : le compte qui lancera les tâches (idéalement un compte de service) ;
+   - SCHED_CHECKS : les contrôles à lire après consolidation (ex. écart de bilan = 0).
+2. Créer la séquence Data Management « OS_ConsoAuto » en trois étapes :
+   OS_ConsoAuto_Start (Execute Business Rule, paramètre Step=Start),
+   la consolidation elle-même,
+   OS_ConsoAuto_Report (Execute Business Rule, paramètre Step=Report).
+3. Créer dans le Task Scheduler quatre tâches (07:00, 13:00, 18:00, 22:00, du lundi au vendredi)
+   qui lancent cette séquence avec :
+   Cube = ......   Entity = ......   Scenario = ......   Time = M-1   CalcType = Consolidate
+4. Me confirmer le fuseau horaire utilisé par le planificateur.
+
+Merci !</pre>
+  </div>
+
+  <h2>Étape 1 : créer une tâche planifiée (pas à pas)</h2>
+  <p class="small muted">Les intitulés exacts varient légèrement selon la version de OneStream : cherchez les mêmes mots dans vos menus.</p>
+  <ol class="steps">
+    <li>Dans OneStream, ouvrez l'application, puis le menu <b>Application › Tools › Task Scheduler</b>.</li>
+    <li>Cliquez sur le bouton pour <b>créer une nouvelle tâche</b> (« New Task » ou « Create Scheduled Task » selon la version). Une fenêtre à onglets s'ouvre.</li>
+    <li>Onglet <b>Task</b> (la tâche) :
+      <ul>
+        <li><b>Name</b> : un nom lisible, par exemple <code>Conso Groupe 07h</code>.</li>
+        <li><b>Description</b> : « Consolidation automatique, suivie par l'outil ».</li>
+        <li><b>Sequence</b> : choisissez <code>OS_ConsoAuto</code>.</li>
+        <li>Les <b>paramètres</b> de la séquence s'affichent. Renseignez-les tous, sinon la tâche ne démarrera pas :
+          <div class="tablebox" style="max-height:none"><table>
+            <thead><tr><th>Paramètre</th><th>Valeur</th><th>Explication</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">Cube</td><td>le nom de votre cube</td><td>Exactement comme dans l'onglet Référentiel de l'outil.</td></tr>
+              <tr><td class="mono">Entity</td><td>le sommet à consolider</td><td>Par exemple l'entité Groupe.</td></tr>
+              <tr><td class="mono">Scenario</td><td>le scénario</td><td>Par exemple Actual.</td></tr>
+              <tr><td class="mono">Time</td><td><code>M-1</code></td><td>« Mois précédent », recalculé à chaque lancement : rien à changer chaque mois. <code>M</code> = mois en cours. Une période précise (ex. <code>2026M11</code>) reste possible mais est à changer à la main.</td></tr>
+              <tr><td class="mono">CalcType</td><td><code>Consolidate</code></td><td>Ou <code>ForceConsolidate</code> pour forcer.</td></tr>
+            </tbody></table></div></li>
+      </ul></li>
+    <li>Onglet <b>Schedule</b> (la planification) :
+      <ul>
+        <li>Motif <b>Weekly</b> (hebdomadaire), puis cochez <b>lundi à vendredi</b>.</li>
+        <li><b>Start Date/Time</b> : la date de début et l'<b>heure</b> du créneau (07:00).</li>
+        <li>Laissez la date de fin (« Expire ») vide, ou fixez-la si la tâche doit s'arrêter un jour.</li>
+        <li>Vérifiez que la tâche est <b>activée</b> (« Enabled »). Une tâche désactivée affiche sa prochaine heure de passage mais ne s'exécute jamais.</li>
+      </ul></li>
+    <li>Onglet <b>Advanced</b> (options avancées), si présent : indiquez un nombre de <b>nouvelles tentatives</b> en cas d'échec (jusqu'à 3).</li>
+    <li>Cliquez sur <b>OK</b>. La tâche apparaît dans la liste et dans le calendrier.</li>
+    <li><b>Recommencez pour chaque créneau</b> : 13 h, 18 h, 22 h. Le plus simple est de dupliquer la première tâche si votre version le permet, sinon de la recréer en changeant le nom et l'heure.</li>
+  </ol>
+  <div class="callout small"><b>Pourquoi quatre tâches plutôt qu'une ?</b> Un motif « toutes les x minutes » avec plage horaire existe, mais il ne permet pas des heures irrégulières comme 7 h, 13 h, 18 h et 22 h, et des retours d'expérience signalent des plages qui ne se déclenchent pas. Quatre tâches nommées sont plus lisibles et se désactivent une par une.</div>
+
+  <h2>Étape 2 : essayer avant de faire confiance</h2>
+  <ol class="steps">
+    <li>Créez une tâche de test avec le motif <b>One Time</b> (une seule fois) dans <b>5 à 10 minutes</b>, sur un environnement de <b>test</b>, avec la même séquence et un périmètre léger.</li>
+    <li>Ouvrez l'outil, onglet <b>Consolidation</b>, section <b>Lancées par OneStream</b> et cliquez sur <b>Actualiser</b> après l'heure prévue.</li>
+    <li>Vous devez voir une ligne « terminée » (ou « terminée avec écarts ») avec un bouton <b>Rapport</b>, et recevoir une notification si le navigateur l'a autorisée.</li>
+    <li><b>Vérifiez l'heure</b> : si la tâche est partie à une heure différente de celle prévue, le planificateur n'utilise pas votre fuseau horaire. Décalez alors les heures des tâches en conséquence.</li>
+    <li>Supprimez la tâche de test, puis créez les vraies tâches.</li>
+  </ol>
+
+  <h2>Étape 3 : suivre au quotidien</h2>
+  <ul>
+    <li><b>Dans l'outil</b> : onglet Consolidation › « Lancées par OneStream ». Chaque ligne indique l'heure de démarrage, le statut et le rapport des contrôles. L'outil relit tout seul toutes les 5 minutes tant qu'il est ouvert et vous prévient des nouveaux rapports.</li>
+    <li><b>Dans OneStream</b> : l'écran de suivi des tâches (« Task Activity » selon les versions) montre chaque exécution et ses erreurs. L'administrateur peut aussi y activer les <b>notifications de tâche</b> (e-mail en cas d'échec).</li>
+    <li><b>Si un créneau n'apparaît pas</b> dans l'outil alors qu'il aurait dû partir : regardez d'abord dans OneStream si la tâche est partie.</li>
+  </ul>
+
+  <h2>Si ça ne marche pas</h2>
+  <div class="tablebox" style="max-height:none"><table>
+    <thead><tr><th>Symptôme</th><th>Cause fréquente</th><th>Que faire</th></tr></thead>
+    <tbody>
+      <tr><td>La tâche affiche une prochaine heure mais ne part jamais</td><td>Tâche désactivée, ou paramètre de séquence manquant</td><td>Onglet Schedule : cocher « Enabled ». Onglet Task : renseigner tous les paramètres.</td></tr>
+      <tr><td>Erreur « No Steps Defined »</td><td>La séquence n'a aucune étape</td><td>Ajouter les trois étapes de la séquence.</td></tr>
+      <tr><td>Ligne « refusée » dans l'outil</td><td>Le compte qui exécute la tâche n'est pas dans <code>CONSO_USERS</code></td><td>Demander à l'administrateur d'ajouter ce compte.</td></tr>
+      <tr><td>« Démarrée » sans jamais de rapport</td><td>La consolidation a échoué ou dure longtemps</td><td>Regarder le suivi des tâches dans OneStream. Sans rapport, l'étape de consolidation n'a pas abouti.</td></tr>
+      <tr><td>Aucune ligne dans l'outil</td><td>Mauvais profil, ou règle non à jour</td><td>Se connecter au bon environnement, puis Actualiser. Les lancements planifiés ont un identifiant commençant par <code>sched-</code>.</td></tr>
+      <tr><td>Heures décalées</td><td>Fuseau horaire du serveur</td><td>Faire l'essai de l'étape 2 et décaler les heures.</td></tr>
+      <tr><td>Période qui ne bouge pas d'un mois à l'autre</td><td>Une période précise a été saisie</td><td>Mettre <code>M-1</code> dans le paramètre Time.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Et ensuite : d'autres automatisations</h2>
+  <p>La <a href="feuille-de-route.html#AUTO">feuille de route</a> regroupe les pistes déjà identifiées : lecture quotidienne du référentiel avec alerte en cas de modification, contrôles de clôture planifiés (périmètre à 100 %, intercompagnie), enchaînement certification → taux → consolidation → contrôles, e-mail de synthèse, démarrage automatique du relais sur un poste dédié.</p>
+
+  <div class="callout small">
+    <b>Sources</b> (documentation OneStream, à consulter pour votre version) :
+    <a href="https://documentation.onestream.com/9.1.1/Content/Design and Reference/Application Tools/Task Scheduler.html" target="_blank" rel="noopener">Task Scheduler</a> ·
+    <a href="https://documentation.onestream.com/8.4.0/Content/Design%20and%20Reference/Application%20Tools/Create%20a%20New%20Task.html" target="_blank" rel="noopener">Create a New Task</a> ·
+    <a href="https://documentation.onestream.com/docs/Content/UTM/Set%20Up%20Task%20Notifications.html" target="_blank" rel="noopener">Set Up Task Notifications</a>.
+    Les noms de menus et d'onglets ci-dessus sont ceux de ces documentations ; ils peuvent différer légèrement dans votre version.
+  </div>
+</main>
+<script src="assets/common.js"></script>
+</body>
+</html>

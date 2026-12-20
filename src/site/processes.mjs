@@ -238,7 +238,7 @@ export const PROCESSES = [
     controls: ["Un seul onglet lance un créneau", "Créneau manqué signalé, jamais rattrapé en silence", "Droit de lancer réservé à CONSO_USERS"],
     api: ["DataManagement/ExecuteSequence (OS_ConsoAuto)", "DataProvider/GetAdoDataSetForSqlCommand (suivi)"],
     objects: ["Règle OS_ConsoAuto", "Séquence OS_ConsoAuto en trois étapes"],
-    limits: ["Page et relais ouverts, poste allumé ; sinon Task Scheduler de OneStream", "Variables de substitution de l'étape Calculate à vérifier"],
+    limits: ["Page et relais ouverts, poste allumé ; sinon planifier dans OneStream (voir la page Automatisation)", "Variables de substitution de l'étape Calculate à vérifier"],
     diagram: `sequenceDiagram
   autonumber
   participant P as Planificateur (page)

@@ -143,6 +143,23 @@ export const AXES = [
     ],
   },
   {
+    id: "AUTO",
+    title: "Automatisations",
+    intro: "Faire tourner les tâches répétitives sans y penser. Principe retenu : le lancement se fait de préférence côté OneStream (Task Scheduler), l'outil suit, compare et prévient ; aucune clé n'est jamais déposée dans un service en ligne.",
+    items: [
+      { done: "0.7.0", t: "Guide du Task Scheduler pour les consolidations", d: "Page « Automatisation » du site : comparaison des solutions, message à transmettre à l'administrateur, création des quatre tâches pas à pas, essai, pannes courantes.", type: "doc", prio: "P1", effort: "S", ask: true },
+      { done: "0.7.0", t: "Consolidations lancées par OneStream : règle et suivi", d: "La règle accepte les lancements du planificateur (identifiant généré, période relative M-1, contrôles définis côté serveur). L'outil liste ces exécutions, affiche leur rapport et notifie les nouveaux.", type: "feat", prio: "P1", effort: "M", dep: "Administrateur OneStream", ask: true },
+      { t: "Lecture quotidienne du référentiel et alerte de dérive", d: "Tâche planifiée qui relit chaque nuit les dimensions et compare à la veille : membre ajouté, supprimé ou renommé hors de l'outil, avec rapport au matin.", type: "feat", prio: "P2", effort: "M", dep: "Administrateur OneStream" },
+      { t: "Contrôles de clôture planifiés", d: "Périmètre à 100 %, écarts intercompagnie, taux de change chargés : exécutés avant chaque consolidation du jour, avec blocage ou avertissement.", type: "feat", prio: "P2", effort: "L", dep: "Administrateur OneStream" },
+      { t: "Chaîne de clôture en une séquence", d: "Entités certifiées, taux, consolidation, contrôles, rapport : une seule séquence planifiée, qui s'arrête proprement au premier écart bloquant.", type: "admin", prio: "P2", effort: "L", dep: "Administrateur OneStream" },
+      { t: "E-mail de synthèse en fin de consolidation", d: "Envoi depuis OneStream (notifications de tâche ou règle) : statut, contrôles en écart, lien vers l'outil. Utile quand personne n'a l'outil ouvert.", type: "admin", prio: "P2", effort: "S", dep: "Administrateur OneStream" },
+      { t: "Relais démarré avec la session Windows", d: "Raccourci ou tâche Windows qui lance le relais à l'ouverture de session, pour qu'un poste dédié soit prêt pour la planification de l'outil sans manipulation.", type: "maint", prio: "P2", effort: "S" },
+      { t: "Poste dédié à la surveillance", d: "Mode d'affichage plein écran avec statut des consolidations du jour, pour un écran de suivi pendant la clôture.", type: "qol", prio: "P3", effort: "M" },
+      { t: "Archivage automatique des journaux", d: "Copie planifiée du dossier journaux vers un partage réseau (tâche Windows), avec purge des fichiers anciens.", type: "maint", prio: "P3", effort: "S" },
+      { t: "Alerte Teams ou webhook", d: "Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.", type: "secu", prio: "P3", effort: "M", dep: "Sécurité informatique" },
+    ],
+  },
+  {
     id: "DOC",
     title: "Documentation et mises à jour",
     intro: "Garder l'utilisateur non technique autonome.",

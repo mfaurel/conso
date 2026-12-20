@@ -273,7 +273,7 @@ table.matrix td { min-width: 140px; }
 </head>
 <body>
 <header class="bar">
-  <div class="brand">Outil OneStream <span class="muted">· v0.6.0</span></div>
+  <div class="brand">Outil OneStream <span class="muted">· v0.7.0</span></div>
   <div class="bar-right">
     <span id="modeBadge" class="badge"></span>
     <span id="envBadge" class="badge"></span>
@@ -1192,6 +1192,23 @@ table.matrix td { min-width: 140px; }
     const report = started.length ? await readLog(client, cfg, runId, "ConsoReport") : [];
     return { started: started.length > 0, startedAt: started[0] ? started[0].LoggedAt : null, user: started[0] ? started[0].UserName : null, report: consoReport(report) };
   }
+  /** Consolidations lancees par le Task Scheduler de OneStream (RunId "sched-...") sur les derniers jours. */
+  async function consoScheduledRuns(client, cfg, days) {
+    const n = Math.max(1, Math.min(90, Number(days) || 14));
+    const rows = await client.sqlQuery(`SELECT RunId, Mode, LineNo, DimName, MemberName, BeforeValue, Status, Message, UserName, LoggedAt ` +
+      `FROM ${safeIdent(cfg.logTable)} WHERE RunId LIKE 'sched-%' AND LineNo = 0 AND Mode IN ('ConsoStart', 'ConsoReport') ` +
+      `AND LoggedAt >= DATEADD(day, -${n}, GETDATE()) ORDER BY LogId DESC`);
+    const by = new Map();
+    rows.forEach((r) => {
+      const o = by.get(r.RunId) || { runId: r.RunId, cube: "", entity: "", pov: "", startedAt: null, finishedAt: null, status: "running", message: "", user: "" };
+      if (r.Mode === "ConsoStart") {
+        o.cube = r.DimName || ""; o.entity = r.MemberName || ""; o.pov = r.BeforeValue || ""; o.startedAt = r.LoggedAt; o.user = r.UserName || "";
+        if (r.Status === "refused") { o.status = "refused"; o.message = r.Message || ""; }
+      } else { o.finishedAt = r.LoggedAt; o.status = r.Status; o.message = r.Message || ""; if (!o.entity) o.entity = r.MemberName || ""; }
+      by.set(r.RunId, o);
+    });
+    return [...by.values()].sort((a, b) => String(b.startedAt || b.finishedAt).localeCompare(String(a.startedAt || a.finishedAt)));
+  }
   function consoReport(rows) {
     const head = (rows || []).find((r) => Number(r.LineNo) === 0);
     if (!head) return null;
@@ -1262,6 +1279,16 @@ table.matrix td { min-width: 140px; }
     state = state || demoInitialState();
     if (!state.dims.UD1_Fonctions) state = demoInitialState(); // etat d'une ancienne version
     const log = [], pendingConso = [];
+    // deux consolidations "lancees par OneStream" deja passees, pour montrer le suivi des taches planifiees
+    [["sched-demo-1", 20, "finished", "OK", "Consolidation Groupe / Actual / 2026M11 terminée : 2 contrôle(s), 0 anomalie(s)."],
+     ["sched-demo-2", 14, "finished_with_issues", "OK", "Consolidation Groupe / Actual / 2026M11 terminée : 2 contrôle(s), 1 anomalie(s)."]].forEach(([id, hAgo, st, calc, msg]) => {
+      const t = (m) => new Date(Date.now() - hAgo * 3600000 + m * 60000).toISOString();
+      const add = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: id, UserName: "svc_planif", ChangeType: "conso" }, o));
+      add({ Mode: "ConsoStart", LineNo: 0, DimName: "Groupe", MemberName: "GROUPE", BeforeValue: "Groupe / Actual / 2026M11", Status: "started", Message: "Consolidation reçue par OneStream.", LoggedAt: t(0) });
+      add({ Mode: "ConsoReport", LineNo: 1, DimName: "Groupe", MemberName: "Bilan équilibré (actif - passif)", BeforeValue: "0", AfterValue: "0", Status: "ok", Message: "A#EcartBilan:C#Local", LoggedAt: t(7) });
+      add({ Mode: "ConsoReport", LineNo: 2, DimName: "Groupe", MemberName: "Écarts interco résiduels", BeforeValue: st === "finished" ? "0" : "12840.5", AfterValue: "0", Status: st === "finished" ? "ok" : "ko", Message: "A#EcartIC:C#Elimination", LoggedAt: t(7) });
+      add({ Mode: "ConsoReport", LineNo: 0, DimName: "Groupe", MemberName: "GROUPE", BeforeValue: calc, AfterValue: "Consolidate", Status: st, Message: msg, LoggedAt: t(7) });
+    });
     function handle(req) {
       const body = JSON.parse(req.body || "{}");
       if (req.url.includes("ExecuteSequence")) {
@@ -1337,6 +1364,7 @@ table.matrix td { min-width: 140px; }
           at({ LineNo: 0, MemberName: v.Entity, BeforeValue: "OK", AfterValue: v.CalcType, Status: ko ? "finished_with_issues" : "finished",
             Message: `Consolidation ${v.Cube} / ${v.Entity} / ${v.Scenario} / ${v.Time} terminée (démonstration).` });
         }
+        if (/RunId LIKE 'sched-%'/i.test(sql)) return ok({ Table: log.filter((r) => r.RunId.startsWith("sched-") && r.LineNo === 0).reverse() });
         const m = /RunId = '([^']+)' AND Mode = '([^']+)'/.exec(sql);
         return ok({ Table: m ? log.filter((r) => r.RunId === m[1] && r.Mode === m[2]) : [] });
       }
@@ -1415,7 +1443,7 @@ table.matrix td { min-width: 140px; }
     };
   }
 
-  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, consoScheduledRuns, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,
@@ -2729,6 +2757,7 @@ table.matrix td { min-width: 140px; }
   let draft = null; // reglages en cours de saisie
   let running = null; // consolidation suivie par cet onglet
   let wakeLock = null;
+  let sched = { runs: null, error: "", loading: false, at: null, mk: "" }; // consolidations lancees par le Task Scheduler de OneStream
 
   const settings = () => A.cfg().conso;
   const history = () => LS.get(key("history"), []);
@@ -2954,6 +2983,13 @@ table.matrix td { min-width: 140px; }
       </div>
       <div class="row"><button class="primary" id="cSave">Enregistrer les réglages</button><span class="small muted">Enregistrés avec le profil ${esc(A.envLabel())} (et dans « Exporter la configuration »).</span></div>
 
+      <h2>Lancées par OneStream (Task Scheduler)</h2>
+      <p class="small muted">Consolidations planifiées côté serveur : elles tournent même poste éteint. L'outil relit leurs rapports dans la table de journal et vous prévient des nouveaux rapports tant qu'il est ouvert.
+        <a href="https://mfaurel.github.io/conso/automatisation.html" target="_blank" rel="noopener">Comment les planifier ?</a></p>
+      <div class="row"><button id="cSchedRefresh" ${sched.loading ? "disabled" : ""}>${sched.loading ? "Lecture…" : "Actualiser"}</button>
+        <span class="small muted">${sched.at ? "Lu " + esc(A.ago(sched.at)) : ""}</span></div>
+      <div id="cSched">${schedHtml()}</div>
+
       <h2>Historique</h2>
       <div class="row"><button id="cCsv" ${h.length ? "" : "disabled"}>Télécharger (CSV)</button><button id="cClear" ${h.length ? "" : "disabled"}>Vider</button></div>
       <div class="tablebox"><table id="cHist"><thead><tr><th>Demandée</th><th>Créneau</th><th>Périmètre</th><th>Statut</th><th>Durée</th><th>Contrôles</th><th></th></tr></thead><tbody>
@@ -3055,6 +3091,8 @@ table.matrix td { min-width: 140px; }
     $("cCheckAdd").onclick = () => { readForm(); draft.checks.push({ label: "", script: "", expected: "0", tolerance: "1" }); render(); };
     panel().querySelectorAll("[data-ck]").forEach((inp) => (inp.oninput = () => (draft.checks[+inp.dataset.ck][inp.dataset.f] = inp.value)));
     panel().querySelectorAll("[data-ckdel]").forEach((b) => (b.onclick = () => { readForm(); draft.checks.splice(+b.dataset.ckdel, 1); render(); }));
+    $("cSchedRefresh").onclick = () => loadSched(false);
+    panel().querySelectorAll("[data-srep]").forEach((b) => (b.onclick = () => showSchedReport(b.dataset.srep)));
     $("cSave").onclick = () => { if (save()) { A.toast("Réglages de consolidation enregistrés."); render(); } };
     $("cCsv").onclick = () => A.download(`consolidations-${new Date().toISOString().slice(0, 10)}.csv`, C.CSV.stringify(
       ["demande", "creneau", "environnement", "cube", "entite", "scenario", "periode", "type", "recue", "terminee", "statut", "controles", "ecarts", "message"],
@@ -3063,6 +3101,46 @@ table.matrix td { min-width: 140px; }
     $("cClear").onclick = async () => { if (await A.modal("Vider l'historique", "<p>Effacer l'historique des consolidations de ce navigateur ? Les fichiers du dossier « journaux\\conso » ne sont pas touchés.</p>")) { saveHistory([]); render(); } };
     panel().querySelectorAll("[data-rep]").forEach((b) => (b.onclick = () => showReport(history().find((j) => j.runId === b.dataset.rep))));
   }
+
+  // ------------------------------------------------------------------ consolidations lancees par OneStream
+  function schedHtml() {
+    if (sched.error) return `<div class="callout warn small">${esc(sched.error)}</div>`;
+    if (!sched.runs) return '<p class="small muted">Pas encore lu : connectez-vous, puis cliquez sur Actualiser.</p>';
+    if (!sched.runs.length) return '<p class="small muted">Aucune consolidation planifiée par OneStream sur les 14 derniers jours (identifiant « sched-… » dans la table de journal).</p>';
+    return `<div class="tablebox" style="max-height:300px"><table><thead><tr><th>Démarrée</th><th>Périmètre</th><th>Statut</th><th>Terminée</th><th></th></tr></thead><tbody>
+      ${sched.runs.map((r) => `<tr><td class="small">${esc(A.fmtDate(r.startedAt))}</td><td class="small">${esc(r.pov || r.cube)} / ${esc(r.entity)}</td><td>${A.pill(r.status)}</td>
+        <td class="small">${r.finishedAt ? esc(A.fmtDate(r.finishedAt)) : "—"}</td><td>${r.finishedAt ? `<button data-srep="${esc(r.runId)}">Rapport</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  async function loadSched(quiet) {
+    if (sched.loading) return;
+    if (sched.mk !== A.modeKey()) sched = { runs: null, error: "", loading: false, at: null, mk: A.modeKey() }; // autre profil : on repart de zero
+    const id = A.identity();
+    if (quiet && (!id || id.error)) return;
+    sched.loading = true; if (!quiet && currentIsConso()) render();
+    try {
+      const runs = await C.consoScheduledRuns(A.client(), A.cfg(), 14);
+      const k = key("schedSeen"), first = LS.get(k, null) === null, seen = new Set(LS.get(k, []));
+      runs.filter((r) => r.finishedAt && !seen.has(r.runId)).forEach((r) => {
+        seen.add(r.runId);
+        if (!first) notify(r.status === "finished" ? "Consolidation OneStream terminée" : "Consolidation OneStream : écarts", `${r.pov || r.cube} / ${r.entity} (${r.status === "finished" ? "tous les contrôles conformes" : r.message || r.status}).`);
+      });
+      LS.set(k, [...seen].slice(-300));
+      sched.runs = runs; sched.error = ""; sched.at = new Date().toISOString();
+    } catch (e) { if (!quiet) sched.error = e.message; }
+    sched.loading = false;
+    if (currentIsConso()) render();
+  }
+  const currentIsConso = () => { const s = document.querySelector("section[data-panel].active"); return s && s.dataset.panel === "conso"; };
+  async function showSchedReport(runId) {
+    const r = (sched.runs || []).find((x) => x.runId === runId);
+    let st;
+    try { st = await C.consoStatus(A.client(), A.cfg(), runId); } catch (e) { A.toast(e.message); return; }
+    if (!st.report || !r) { A.toast("Rapport introuvable."); return; }
+    showReport({ runId, slot: "OneStream (Task Scheduler)", env: A.envLabel(), cube: r.cube, entity: r.entity, scenario: (r.pov.split(" / ")[1] || ""), time: (r.pov.split(" / ")[2] || ""),
+      calcType: st.report.calcStatus || "", requestedAt: r.startedAt, startedAt: r.startedAt, finishedAt: r.finishedAt, status: r.status, user: r.user, report: st.report, error: null });
+  }
+  setInterval(() => loadSched(true), 5 * 60000);
+  setTimeout(() => loadSched(true), 4000);
 
   function summary(j) {
     const r = j.report;
@@ -3088,7 +3166,7 @@ table.matrix td { min-width: 140px; }
       } });
   }
 
-  A.registerPanel("conso", () => { draft = null; render(); });
+  A.registerPanel("conso", () => { draft = null; render(); if (!sched.runs && !sched.loading) loadSched(true); });
   window.OSConso = { tick, launch }; // pour les tests
 })();
 </script>

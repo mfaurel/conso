@@ -80,7 +80,13 @@ Les contrôles du rapport sont des fins de member script lues après consolidati
 
 Les requêtes de lecture du paramétrage, modifiables et importables avec une configuration, sont filtrées par l'outil : une seule instruction `SELECT`, sans `;`, commentaire ni mot-clé de modification.
 
-La planification de l'outil tourne dans le navigateur : la page et le relais doivent rester ouverts, poste allumé. Pour une planification indépendante de tout poste, planifier la même séquence dans le *Task Scheduler* de OneStream : l'outil sert alors à suivre les rapports.
+La planification de l'outil tourne dans le navigateur : la page et le relais doivent rester ouverts, poste allumé. Pour une planification indépendante de tout poste (recommandé), planifier la séquence dans le *Task Scheduler* de OneStream : une tâche par créneau, avec `Cube`, `Entity`, `Scenario`, `Time` et `CalcType` (le guide pas à pas est sur la page *Automatisation* du site). Particularités de ce mode :
+
+- l'outil n'envoie alors ni `RunId` ni liste de contrôles : l'étape `Start` génère un identifiant `sched-AAAAMMJJ-HHMMSS`, l'étape `Report` retrouve le dernier lancement planifié du même cube sans rapport ;
+- les contrôles sont ceux de `SCHED_CHECKS` en tête de règle (à renseigner : vide par défaut, le rapport ne contient alors que la ligne de synthèse) ;
+- `Time` accepte `M-1` (mois précédent) et `M` (mois en cours), résolus à chaque lancement : rien à modifier chaque mois ;
+- le compte qui exécute la tâche doit figurer dans `CONSO_USERS` ;
+- l'outil liste ces exécutions (onglet *Consolidation*, section *Lancées par OneStream*) et notifie les nouveaux rapports.
 
 **Synchrone ou non** : selon la version, `ExecuteSequence` attend la fin de la séquence ou rend la main tout de suite. L'outil fonctionne dans les deux cas : il suit l'avancement dans la table de journal (lignes `ConsoStart` puis `ConsoReport`).
 

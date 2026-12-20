@@ -4,12 +4,13 @@
   const base = (me && me.dataset.base) || "";
   const pages = [
     ["index.html", "Accueil"],
-    ["outil.html", "Démonstration"],
+    ["outil.html", "Démo"],
     ["processus/index.html", "Processus"],
     ["api.html", "API"],
     ["guide.html", "Guide"],
-    ["securite.html", "Clés & sécurité"],
+    ["securite.html", "Sécurité"],
     ["installation.html", "Installation"],
+    ["automatisation.html", "Automatisation"],
     ["feuille-de-route.html", "Feuille de route"],
   ];
   const path = location.pathname;

@@ -717,6 +717,23 @@
     const report = started.length ? await readLog(client, cfg, runId, "ConsoReport") : [];
     return { started: started.length > 0, startedAt: started[0] ? started[0].LoggedAt : null, user: started[0] ? started[0].UserName : null, report: consoReport(report) };
   }
+  /** Consolidations lancees par le Task Scheduler de OneStream (RunId "sched-...") sur les derniers jours. */
+  async function consoScheduledRuns(client, cfg, days) {
+    const n = Math.max(1, Math.min(90, Number(days) || 14));
+    const rows = await client.sqlQuery(`SELECT RunId, Mode, LineNo, DimName, MemberName, BeforeValue, Status, Message, UserName, LoggedAt ` +
+      `FROM ${safeIdent(cfg.logTable)} WHERE RunId LIKE 'sched-%' AND LineNo = 0 AND Mode IN ('ConsoStart', 'ConsoReport') ` +
+      `AND LoggedAt >= DATEADD(day, -${n}, GETDATE()) ORDER BY LogId DESC`);
+    const by = new Map();
+    rows.forEach((r) => {
+      const o = by.get(r.RunId) || { runId: r.RunId, cube: "", entity: "", pov: "", startedAt: null, finishedAt: null, status: "running", message: "", user: "" };
+      if (r.Mode === "ConsoStart") {
+        o.cube = r.DimName || ""; o.entity = r.MemberName || ""; o.pov = r.BeforeValue || ""; o.startedAt = r.LoggedAt; o.user = r.UserName || "";
+        if (r.Status === "refused") { o.status = "refused"; o.message = r.Message || ""; }
+      } else { o.finishedAt = r.LoggedAt; o.status = r.Status; o.message = r.Message || ""; if (!o.entity) o.entity = r.MemberName || ""; }
+      by.set(r.RunId, o);
+    });
+    return [...by.values()].sort((a, b) => String(b.startedAt || b.finishedAt).localeCompare(String(a.startedAt || a.finishedAt)));
+  }
   function consoReport(rows) {
     const head = (rows || []).find((r) => Number(r.LineNo) === 0);
     if (!head) return null;
@@ -787,6 +804,16 @@
     state = state || demoInitialState();
     if (!state.dims.UD1_Fonctions) state = demoInitialState(); // etat d'une ancienne version
     const log = [], pendingConso = [];
+    // deux consolidations "lancees par OneStream" deja passees, pour montrer le suivi des taches planifiees
+    [["sched-demo-1", 20, "finished", "OK", "Consolidation Groupe / Actual / 2026M11 terminée : 2 contrôle(s), 0 anomalie(s)."],
+     ["sched-demo-2", 14, "finished_with_issues", "OK", "Consolidation Groupe / Actual / 2026M11 terminée : 2 contrôle(s), 1 anomalie(s)."]].forEach(([id, hAgo, st, calc, msg]) => {
+      const t = (m) => new Date(Date.now() - hAgo * 3600000 + m * 60000).toISOString();
+      const add = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: id, UserName: "svc_planif", ChangeType: "conso" }, o));
+      add({ Mode: "ConsoStart", LineNo: 0, DimName: "Groupe", MemberName: "GROUPE", BeforeValue: "Groupe / Actual / 2026M11", Status: "started", Message: "Consolidation reçue par OneStream.", LoggedAt: t(0) });
+      add({ Mode: "ConsoReport", LineNo: 1, DimName: "Groupe", MemberName: "Bilan équilibré (actif - passif)", BeforeValue: "0", AfterValue: "0", Status: "ok", Message: "A#EcartBilan:C#Local", LoggedAt: t(7) });
+      add({ Mode: "ConsoReport", LineNo: 2, DimName: "Groupe", MemberName: "Écarts interco résiduels", BeforeValue: st === "finished" ? "0" : "12840.5", AfterValue: "0", Status: st === "finished" ? "ok" : "ko", Message: "A#EcartIC:C#Elimination", LoggedAt: t(7) });
+      add({ Mode: "ConsoReport", LineNo: 0, DimName: "Groupe", MemberName: "GROUPE", BeforeValue: calc, AfterValue: "Consolidate", Status: st, Message: msg, LoggedAt: t(7) });
+    });
     function handle(req) {
       const body = JSON.parse(req.body || "{}");
       if (req.url.includes("ExecuteSequence")) {
@@ -862,6 +889,7 @@
           at({ LineNo: 0, MemberName: v.Entity, BeforeValue: "OK", AfterValue: v.CalcType, Status: ko ? "finished_with_issues" : "finished",
             Message: `Consolidation ${v.Cube} / ${v.Entity} / ${v.Scenario} / ${v.Time} terminée (démonstration).` });
         }
+        if (/RunId LIKE 'sched-%'/i.test(sql)) return ok({ Table: log.filter((r) => r.RunId.startsWith("sched-") && r.LineNo === 0).reverse() });
         const m = /RunId = '([^']+)' AND Mode = '([^']+)'/.exec(sql);
         return ok({ Table: m ? log.filter((r) => r.RunId === m[1] && r.Mode === m[2]) : [] });
       }
@@ -940,7 +968,7 @@
     };
   }
 
-  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, consoScheduledRuns, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,

@@ -184,6 +184,31 @@ Ce que l'administrateur installe et maintient.
 - [ ] **OPS-04 · Paquet d'installation** (P2, M, OneStream / admin, dépend de : Administrateur OneStream)  
   Export OneStream (règle, séquence, table) prêt à importer, plutôt qu'une installation manuelle.
 
+## Automatisations
+
+Faire tourner les tâches répétitives sans y penser. Principe retenu : le lancement se fait de préférence côté OneStream (Task Scheduler), l'outil suit, compare et prévient ; aucune clé n'est jamais déposée dans un service en ligne.
+
+- [x] **AUTO-01 · Guide du Task Scheduler pour les consolidations** (livré v0.7.0) (P1, S, Documentation, demandé)  
+  Page « Automatisation » du site : comparaison des solutions, message à transmettre à l'administrateur, création des quatre tâches pas à pas, essai, pannes courantes.
+- [x] **AUTO-02 · Consolidations lancées par OneStream : règle et suivi** (livré v0.7.0) (P1, M, Fonctionnalité, demandé, dépend de : Administrateur OneStream)  
+  La règle accepte les lancements du planificateur (identifiant généré, période relative M-1, contrôles définis côté serveur). L'outil liste ces exécutions, affiche leur rapport et notifie les nouveaux.
+- [ ] **AUTO-03 · Lecture quotidienne du référentiel et alerte de dérive** (P2, M, Fonctionnalité, dépend de : Administrateur OneStream)  
+  Tâche planifiée qui relit chaque nuit les dimensions et compare à la veille : membre ajouté, supprimé ou renommé hors de l'outil, avec rapport au matin.
+- [ ] **AUTO-04 · Contrôles de clôture planifiés** (P2, L, Fonctionnalité, dépend de : Administrateur OneStream)  
+  Périmètre à 100 %, écarts intercompagnie, taux de change chargés : exécutés avant chaque consolidation du jour, avec blocage ou avertissement.
+- [ ] **AUTO-05 · Chaîne de clôture en une séquence** (P2, L, OneStream / admin, dépend de : Administrateur OneStream)  
+  Entités certifiées, taux, consolidation, contrôles, rapport : une seule séquence planifiée, qui s'arrête proprement au premier écart bloquant.
+- [ ] **AUTO-06 · E-mail de synthèse en fin de consolidation** (P2, S, OneStream / admin, dépend de : Administrateur OneStream)  
+  Envoi depuis OneStream (notifications de tâche ou règle) : statut, contrôles en écart, lien vers l'outil. Utile quand personne n'a l'outil ouvert.
+- [ ] **AUTO-07 · Relais démarré avec la session Windows** (P2, S, Mise à jour)  
+  Raccourci ou tâche Windows qui lance le relais à l'ouverture de session, pour qu'un poste dédié soit prêt pour la planification de l'outil sans manipulation.
+- [ ] **AUTO-08 · Poste dédié à la surveillance** (P3, M, Confort d'usage)  
+  Mode d'affichage plein écran avec statut des consolidations du jour, pour un écran de suivi pendant la clôture.
+- [ ] **AUTO-09 · Archivage automatique des journaux** (P3, S, Mise à jour)  
+  Copie planifiée du dossier journaux vers un partage réseau (tâche Windows), avec purge des fichiers anciens.
+- [ ] **AUTO-10 · Alerte Teams ou webhook** (P3, M, Sécurité, dépend de : Sécurité informatique)  
+  Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.
+
 ## Documentation et mises à jour
 
 Garder l'utilisateur non technique autonome.
