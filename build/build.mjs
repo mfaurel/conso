@@ -149,7 +149,17 @@ for (const [p, buf] of outputs) {
   const full = join(ROOT, p);
   const same = existsSync(full) && Buffer.compare(readFileSync(full), buf) === 0;
   // le zip depend de la version de zlib : il est regenere a la publication, on ne le compare pas
-  if (CHECK) { if (!same && !p.endsWith(".zip")) stale.push(p); continue; }
+  if (CHECK) {
+    if (!same && !p.endsWith(".zip")) {
+      stale.push(p);
+      if (process.env.GITHUB_ACTIONS && existsSync(full)) {
+        const old = readFileSync(full); let i = 0;
+        while (i < old.length && i < buf.length && old[i] === buf[i]) i++;
+        console.log(`::error file=${p}::ecart a l'octet ${i} (taille ${old.length} vs ${buf.length}) : fichier=${JSON.stringify(old.subarray(i, i + 60).toString())} genere=${JSON.stringify(buf.subarray(i, i + 60).toString())}`);
+      }
+    }
+    continue;
+  }
   if (!same) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, buf); console.log("écrit", p); }
 }
 if (CHECK && stale.length) { console.error("Fichiers générés pas à jour (lancer node build/build.mjs) :\n  " + stale.join("\n  ")); process.exit(1); }
