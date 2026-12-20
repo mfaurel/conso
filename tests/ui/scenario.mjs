@@ -133,6 +133,24 @@ try {
   await sleep(200);
   check("entité : parent choisi, statut à créer", (await text("#add_entity_rows .pick .v")) === "FR_HOLDING" && (await text("#add_entity_rows .pill")).includes("créer"));
 
+  // 4 bis. confort : coller un bloc Excel, trier, annuler, motifs predefinis
+  await ev(`{ const dt = new DataTransfer(); dt.setData("text", "ZZ_B\\tDesc B\\nAA_A\\tDesc A"); document.querySelector('#add_entity_rows input[data-k="name"]').dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }`);
+  await sleep(200);
+  check("coller un bloc Excel : 2 lignes remplies", (await ev(`[...document.querySelectorAll('#add_entity_rows input[data-k="name"]')].map(i => i.value).join(",")`)) === "ZZ_B,AA_A");
+  await ev(`document.querySelector('[data-panel=add_entity] th[data-sort="name"]').click()`);
+  await sleep(200);
+  check("tri par clic sur l'en-tête", (await ev(`[...document.querySelectorAll('#add_entity_rows input[data-k="name"]')].map(i => i.value).join(",")`)) === "AA_A,ZZ_B");
+  await ev(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))`);
+  await sleep(200);
+  check("Ctrl+Z annule le tri", (await ev(`[...document.querySelectorAll('#add_entity_rows input[data-k="name"]')].map(i => i.value).join(",")`)) === "ZZ_B,AA_A");
+  await click("#add_entity_undo"); await sleep(100);
+  check("annuler le collage : retour à une seule ligne", (await ev(`document.querySelectorAll('#add_entity_rows input[data-k="name"]').length`)) === 1);
+  await click("#add_entity_redo"); await sleep(100);
+  check("rétablir le collage", (await ev(`document.querySelectorAll('#add_entity_rows input[data-k="name"]').length`)) === 2);
+  await setVal("#add_entity_preset", "Clôture mensuelle", "change");
+  await setVal("#add_entity_ticket", "INC42");
+  check("motif prédéfini et ticket composent le motif", (await ev(`document.getElementById("add_entity_reason").value`)) === "Clôture mensuelle (ticket INC42)");
+
   // 5. consolidation manuelle puis planifiee
   await click('#tabs [data-tab="conso"]');
   check("conso : cubes lus dans OneStream", (await ev(`[...document.querySelectorAll("#cCube option")].map(o => o.value).join(",")`)).includes("Groupe"));
@@ -169,6 +187,9 @@ try {
   await click('#tabs [data-tab="journal"]');
   check("journal : compte rendu disponible", (await ev(`document.querySelectorAll("#journalRuns [data-report]").length`)) >= 2);
   await click('#tabs [data-tab="connexion"]');
+  await ev(`document.querySelector('label:has(#f_baseUrl) .help').click()`);
+  check("aide contextuelle d'un champ", await waitFor(`document.getElementById("modalTitle").textContent === "Adresse OneStream"`));
+  await click("#modalOk");
   check("connexion : dimensions en lecture automatique", (await ev(`document.querySelector('input[name="dimSource"][value="auto"]').checked`)) && (await text("#dimsEditor")).includes("UD2_Produits"));
 } catch (e) {
   failures++;

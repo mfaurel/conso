@@ -968,7 +968,17 @@
     };
   }
 
-  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, consoScheduledRuns, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+  /** Expiration d'un jeton OAuth au format JWT, lue localement (rien n'est envoye). null si le jeton n'est pas un JWT (PAT opaque). */
+  function jwtExpiry(token) {
+    const parts = String(token || "").trim().replace(/^Bearer\s+/i, "").split(".");
+    if (parts.length !== 3) return null;
+    try {
+      const payload = JSON.parse(b64urlDecode(parts[1]));
+      return typeof payload.exp === "number" ? new Date(payload.exp * 1000) : null;
+    } catch (e) { return null; }
+  }
+
+  return { jwtExpiry, DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, consoScheduledRuns, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,

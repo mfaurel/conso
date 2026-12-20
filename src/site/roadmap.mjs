@@ -21,7 +21,6 @@ export const AXES = [
     title: "Savoir qui est connecté, et où",
     intro: "Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.",
     items: [
-      { id: "ID-07", t: "Expiration des jetons OAuth", d: "Pour un jeton OAuth au format JWT, lire sa date d'expiration localement et afficher un compte à rebours. Les PAT OneStream sont opaques : rien à décoder, seule la revérification fait foi.", type: "qol", prio: "P3", effort: "S" },
     ],
   },
   {
@@ -58,7 +57,6 @@ export const AXES = [
       { id: "FN-12", t: "Comparer à un référentiel Excel", d: "Importer le référentiel de la DAF et produire automatiquement les lignes de renommage ou d'ajout nécessaires.", type: "feat", prio: "P2", effort: "S" },
       { id: "FN-13", t: "Promouvoir un lot de TEST vers PRODUCTION", d: "Rejouer un journal appliqué en test sur la production, avec un nouveau dry run obligatoire.", type: "feat", prio: "P2", effort: "S" },
       { id: "FN-14", t: "Contrôle du périmètre détenu à 100 %", d: "Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.", type: "feat", prio: "P2", effort: "M", dep: "Règle OS_MetadataSync" },
-      { id: "FN-15", t: "Motifs prédéfinis", d: "Liste de motifs fréquents (clôture mensuelle, demande DAF, correction) et numéro de ticket.", type: "qol", prio: "P3", effort: "S" },
       { id: "FN-16", t: "Désactivation / suppression de membres", d: "À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.", type: "feat", prio: "P3", effort: "L", dep: "Administrateur OneStream" },
     ],
   },
@@ -67,10 +65,6 @@ export const AXES = [
     title: "Confort d'usage",
     intro: "Rendre la saisie plus rapide et moins sujette aux erreurs.",
     items: [
-      { id: "QOL-02", t: "Annuler la dernière saisie", d: "Ctrl+Z sur le tableau (ajouts, suppressions, remplacements en masse).", type: "qol", prio: "P2", effort: "M" },
-      { id: "QOL-04", t: "Coller dans une cellule", d: "Ctrl+V d'un bloc Excel directement dans le tableau, à partir de la cellule sélectionnée.", type: "qol", prio: "P2", effort: "M" },
-      { id: "QOL-05", t: "Tri des colonnes", d: "Cliquer sur un en-tête pour trier.", type: "qol", prio: "P3", effort: "S" },
-      { id: "QOL-09", t: "Aide contextuelle", d: "Un « ? » à côté de chaque champ de connexion, avec l'explication et un exemple.", type: "qol", prio: "P2", effort: "S" },
       { id: "QOL-10", t: "Listes très longues", d: "Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.", type: "qol", prio: "P2", effort: "M" },
     ],
   },
@@ -79,10 +73,8 @@ export const AXES = [
     title: "Tests et qualité",
     intro: "Prouver que chaque version fonctionne avant de la publier.",
     items: [
-      { id: "TST-02", t: "Tests du relais PowerShell", d: "Tests Pester : clé de session, refus des cibles locales et http, écriture de journaux, nom de fichier malveillant, encodage.", type: "test", prio: "P1", effort: "M" },
       { id: "TST-03", t: "Recette de la règle en environnement de test", d: "Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.", type: "test", prio: "P1", effort: "M", dep: "Administrateur OneStream" },
       { id: "TST-04", t: "Tests de volume", d: "5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.", type: "test", prio: "P2", effort: "S" },
-      { id: "TST-05", t: "Tests d'encodage et de format", d: "Accents, fichiers Excel en ANSI ou UTF-8, BOM, séparateur virgule ou point-virgule, guillemets.", type: "test", prio: "P2", effort: "S" },
       { id: "TST-06", t: "Navigateurs", d: "Edge, Chrome, Firefox ; ouverture directe et via le relais.", type: "test", prio: "P2", effort: "S" },
       { id: "TST-07", t: "Accessibilité", d: "Navigation complète au clavier, lecteurs d'écran, contrastes de la charte.", type: "test", prio: "P2", effort: "M" },
       { id: "TST-08", t: "Poste verrouillé", d: "Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.", type: "test", prio: "P1", effort: "S", dep: "Support informatique" },
@@ -94,10 +86,8 @@ export const AXES = [
     title: "Sécurité",
     intro: "Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.",
     items: [
-      { id: "SEC-02", t: "Politique de contenu (CSP) dans l'outil", d: "Interdire tout appel réseau autre que le relais ou le serveur du profil.", type: "secu", prio: "P2", effort: "S" },
       { id: "SEC-03", t: "Bibliothèque de diagrammes intégrée au site", d: "Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.", type: "secu", prio: "P2", effort: "S" },
       { id: "SEC-05", t: "Droits d'application par groupe OneStream", d: "Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.", type: "admin", prio: "P2", effort: "S", dep: "Règle OS_MetadataSync" },
-      { id: "SEC-06", t: "Journal des appels du relais", d: "Tracer chaque appel (heure, cible, statut, durée), sans la clé.", type: "secu", prio: "P3", effort: "S" },
     ],
   },
   {

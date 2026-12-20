@@ -8,8 +8,6 @@ Priorité : P1 = Prochain lot, P2 = Ensuite, P3 = Si utile. Effort : S = moins d
 
 Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.
 
-- [ ] **ID-07 · Expiration des jetons OAuth** (P3, S, Confort d'usage)  
-  Pour un jeton OAuth au format JWT, lire sa date d'expiration localement et afficher un compte à rebours. Les PAT OneStream sont opaques : rien à décoder, seule la revérification fait foi.
 
 ## Exécuter en sachant exactement ce qui va se passer
 
@@ -55,8 +53,6 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
   Rejouer un journal appliqué en test sur la production, avec un nouveau dry run obligatoire.
 - [ ] **FN-14 · Contrôle du périmètre détenu à 100 %** (P2, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
   Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.
-- [ ] **FN-15 · Motifs prédéfinis** (P3, S, Confort d'usage)  
-  Liste de motifs fréquents (clôture mensuelle, demande DAF, correction) et numéro de ticket.
 - [ ] **FN-16 · Désactivation / suppression de membres** (P3, L, Fonctionnalité, dépend de : Administrateur OneStream)  
   À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.
 
@@ -64,14 +60,6 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
 
 Rendre la saisie plus rapide et moins sujette aux erreurs.
 
-- [ ] **QOL-02 · Annuler la dernière saisie** (P2, M, Confort d'usage)  
-  Ctrl+Z sur le tableau (ajouts, suppressions, remplacements en masse).
-- [ ] **QOL-04 · Coller dans une cellule** (P2, M, Confort d'usage)  
-  Ctrl+V d'un bloc Excel directement dans le tableau, à partir de la cellule sélectionnée.
-- [ ] **QOL-05 · Tri des colonnes** (P3, S, Confort d'usage)  
-  Cliquer sur un en-tête pour trier.
-- [ ] **QOL-09 · Aide contextuelle** (P2, S, Confort d'usage)  
-  Un « ? » à côté de chaque champ de connexion, avec l'explication et un exemple.
 - [ ] **QOL-10 · Listes très longues** (P2, M, Confort d'usage)  
   Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.
 
@@ -79,14 +67,10 @@ Rendre la saisie plus rapide et moins sujette aux erreurs.
 
 Prouver que chaque version fonctionne avant de la publier.
 
-- [ ] **TST-02 · Tests du relais PowerShell** (P1, M, Test)  
-  Tests Pester : clé de session, refus des cibles locales et http, écriture de journaux, nom de fichier malveillant, encodage.
 - [ ] **TST-03 · Recette de la règle en environnement de test** (P1, M, Test, dépend de : Administrateur OneStream)  
   Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.
 - [ ] **TST-04 · Tests de volume** (P2, S, Test)  
   5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.
-- [ ] **TST-05 · Tests d'encodage et de format** (P2, S, Test)  
-  Accents, fichiers Excel en ANSI ou UTF-8, BOM, séparateur virgule ou point-virgule, guillemets.
 - [ ] **TST-06 · Navigateurs** (P2, S, Test)  
   Edge, Chrome, Firefox ; ouverture directe et via le relais.
 - [ ] **TST-07 · Accessibilité** (P2, M, Test)  
@@ -100,14 +84,10 @@ Prouver que chaque version fonctionne avant de la publier.
 
 Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.
 
-- [ ] **SEC-02 · Politique de contenu (CSP) dans l'outil** (P2, S, Sécurité)  
-  Interdire tout appel réseau autre que le relais ou le serveur du profil.
 - [ ] **SEC-03 · Bibliothèque de diagrammes intégrée au site** (P2, S, Sécurité)  
   Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.
 - [ ] **SEC-05 · Droits d'application par groupe OneStream** (P2, S, OneStream / admin, dépend de : Règle OS_MetadataSync)  
   Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.
-- [ ] **SEC-06 · Journal des appels du relais** (P3, S, Sécurité)  
-  Tracer chaque appel (heure, cible, statut, durée), sans la clé.
 
 ## OneStream et administration
 

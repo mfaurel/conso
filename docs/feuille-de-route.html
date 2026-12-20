@@ -12,9 +12,9 @@
 <p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
 les autres servent à choisir ensemble le prochain lot.</p>
 <div class="kpis">
-  <div class="kpi"><b>50</b><span>éléments</span></div>
+  <div class="kpi"><b>40</b><span>éléments</span></div>
   <div class="kpi"><b>0</b><span>livrés</span></div>
-  <div class="kpi"><b>5</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>32</b><span>P2 · Ensuite</span></div><div class="kpi"><b>13</b><span>P3 · Si utile</span></div>
+  <div class="kpi"><b>4</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>27</b><span>P2 · Ensuite</span></div><div class="kpi"><b>9</b><span>P3 · Si utile</span></div>
   <div class="kpi"><b>0</b><span>demandés</span></div>
   <div class="kpi"><b>22</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
@@ -49,12 +49,7 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P3" data-done="0">
-<td class="mono small">ID-07</td>
-<td><b>Expiration des jetons OAuth</b><div class="small muted">Pour un jeton OAuth au format JWT, lire sa date d'expiration localement et afficher un compte à rebours. Les PAT OneStream sont opaques : rien à décoder, seule la revérification fait foi.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill info">P3</span></td>
-<td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
+<tbody></tbody></table></div>
 <h2 id="EX">Exécuter en sachant exactement ce qui va se passer</h2>
 <p class="small muted">Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.</p>
 <div class="tablebox" style="max-height:none"><table>
@@ -157,12 +152,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P3" data-done="0">
-<td class="mono small">FN-15</td>
-<td><b>Motifs prédéfinis</b><div class="small muted">Liste de motifs fréquents (clôture mensuelle, demande DAF, correction) et numéro de ticket.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill info">P3</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
 <tr data-type="feat" data-prio="P3" data-done="0">
 <td class="mono small">FN-16</td>
 <td><b>Désactivation / suppression de membres</b><div class="small muted">À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
@@ -174,30 +163,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
 <tbody><tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">QOL-02</td>
-<td><b>Annuler la dernière saisie</b><div class="small muted">Ctrl+Z sur le tableau (ajouts, suppressions, remplacements en masse).</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">QOL-04</td>
-<td><b>Coller dans une cellule</b><div class="small muted">Ctrl+V d'un bloc Excel directement dans le tableau, à partir de la cellule sélectionnée.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P3" data-done="0">
-<td class="mono small">QOL-05</td>
-<td><b>Tri des colonnes</b><div class="small muted">Cliquer sur un en-tête pour trier.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill info">P3</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2" data-done="0">
-<td class="mono small">QOL-09</td>
-<td><b>Aide contextuelle</b><div class="small muted">Un « ? » à côté de chaque champ de connexion, avec l'explication et un exemple.</div></td>
-<td class="small">Confort d'usage</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-10</td>
 <td><b>Listes très longues</b><div class="small muted">Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.</div></td>
 <td class="small">Confort d'usage</td>
@@ -208,12 +173,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
 <tbody><tr data-type="test" data-prio="P1" data-done="0">
-<td class="mono small">TST-02</td>
-<td><b>Tests du relais PowerShell</b><div class="small muted">Tests Pester : clé de session, refus des cibles locales et http, écriture de journaux, nom de fichier malveillant, encodage.</div></td>
-<td class="small">Test</td>
-<td><span class="pill err">P1</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P1" data-done="0">
 <td class="mono small">TST-03</td>
 <td><b>Recette de la règle en environnement de test</b><div class="small muted">Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Test</td>
@@ -222,12 +181,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <tr data-type="test" data-prio="P2" data-done="0">
 <td class="mono small">TST-04</td>
 <td><b>Tests de volume</b><div class="small muted">5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.</div></td>
-<td class="small">Test</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2" data-done="0">
-<td class="mono small">TST-05</td>
-<td><b>Tests d'encodage et de format</b><div class="small muted">Accents, fichiers Excel en ANSI ou UTF-8, BOM, séparateur virgule ou point-virgule, guillemets.</div></td>
 <td class="small">Test</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
@@ -260,12 +213,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
 <tbody><tr data-type="secu" data-prio="P2" data-done="0">
-<td class="mono small">SEC-02</td>
-<td><b>Politique de contenu (CSP) dans l'outil</b><div class="small muted">Interdire tout appel réseau autre que le relais ou le serveur du profil.</div></td>
-<td class="small">Sécurité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P2" data-done="0">
 <td class="mono small">SEC-03</td>
 <td><b>Bibliothèque de diagrammes intégrée au site</b><div class="small muted">Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.</div></td>
 <td class="small">Sécurité</td>
@@ -276,12 +223,6 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <td><b>Droits d'application par groupe OneStream</b><div class="small muted">Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P3" data-done="0">
-<td class="mono small">SEC-06</td>
-<td><b>Journal des appels du relais</b><div class="small muted">Tracer chaque appel (heure, cible, statut, durée), sans la clé.</div></td>
-<td class="small">Sécurité</td>
-<td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
 <h2 id="OPS">OneStream et administration</h2>
 <p class="small muted">Ce que l'administrateur installe et maintient.</p>

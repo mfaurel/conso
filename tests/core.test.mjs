@@ -263,3 +263,40 @@ test("requetes importees : SELECT seul, table de journal en identifiant simple",
   assert.equal(C.safeIdent("dbo.XFC_MetadataSyncLog"), "dbo.XFC_MetadataSyncLog");
   assert.throws(() => C.safeIdent("XFC_Log; DROP TABLE Dim"), /invalide/);
 });
+
+// ---- TST-05 : encodages et formats de fichiers
+const enc = (s, bom) => Buffer.concat([bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(s, "utf8")]);
+const ansi = (s) => Buffer.from([...s].map((c) => ({ "é": 0xe9, "è": 0xe8, "à": 0xe0, "ç": 0xe7, "ô": 0xf4, "€": 0x80, "’": 0x92 }[c] ?? c.charCodeAt(0))));
+const toBuf = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+test("CSV : UTF-8 avec ou sans BOM, ANSI Windows-1252 (export Excel)", () => {
+  const txt = "member;new_description\nA;Café Hôtel 5 €\n";
+  assert.equal(C.CSV.decode(toBuf(enc(txt, false))), txt);
+  assert.equal(C.CSV.decode(toBuf(enc(txt, true))), txt);
+  assert.equal(C.CSV.decode(toBuf(ansi(txt))), txt);
+  assert.equal(C.CSV.parse(C.CSV.decode(toBuf(ansi(txt)))).records[0].new_description, "Café Hôtel 5 €");
+});
+test("CSV : séparateur point-virgule, virgule ou tabulation, fins de ligne CRLF, LF, CR", () => {
+  for (const d of [";", ",", "\t"]) for (const nl of ["\r\n", "\n", "\r"]) {
+    const p = C.CSV.parse(["member", "new_description"].join(d) + nl + ["A", "Libellé"].join(d) + nl + ["B", "Autre"].join(d));
+    assert.equal(p.delim, d);
+    assert.deepEqual(p.records.map((r) => [r.member, r.new_description]), [["A", "Libellé"], ["B", "Autre"]]);
+  }
+});
+test("CSV : guillemets, séparateur et retour à la ligne dans une valeur, aller-retour", () => {
+  const rows = [["A", 'Dit "oui"; puis non'], ["B", "ligne1\nligne2"], ["C", "a,b"]];
+  const back = C.CSV.parse(C.CSV.stringify(["member", "new_description"], rows));
+  assert.deepEqual(back.records.map((r) => [r.member, r.new_description]), rows);
+});
+test("CSV : ligne avec trop de colonnes signalée, ligne courte complétée", () => {
+  const p = C.CSV.parse("a;b\n1;2;3\n4\n");
+  assert.equal(p.records[0]._extra, true);
+  assert.equal(p.records[1].b, "");
+});
+test("jwtExpiry : date d'expiration d'un JWT, null pour un jeton opaque", () => {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = `${b64({ alg: "none" })}.${b64({ exp: 1893456000 })}.sig`;
+  assert.equal(C.jwtExpiry(jwt).toISOString(), "2030-01-01T00:00:00.000Z");
+  assert.equal(C.jwtExpiry("Bearer " + jwt).getTime(), 1893456000000);
+  assert.equal(C.jwtExpiry("abcdef0123456789"), null);
+  assert.equal(C.jwtExpiry("a.b.c"), null);
+});

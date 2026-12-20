@@ -1,0 +1,21 @@
+name: "Tests du relais PowerShell"
+
+# Le relais tourne sur un poste Windows (PowerShell 5.1) : on le teste sur Windows, en boite noire.
+on:
+  push:
+    paths: ["outil/relais.ps1", "tests/relais/**", ".github/workflows/relais.yml"]
+  pull_request:
+    paths: ["outil/relais.ps1", "tests/relais/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  relais:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests du relais (PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/relais/relais.tests.ps1

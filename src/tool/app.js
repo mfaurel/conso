@@ -280,7 +280,15 @@
     const errors = C.identityWarnings(identity, warnCtx()).filter((w) => w[0] === "error");
     const age = (Date.now() - Date.parse(identity.checkedAt)) / 60000;
     return { cls: errors.length ? "err" : age > 30 ? "old" : "ok", title: identity.fullName || identity.user || "utilisateur ?",
-      sub: `${identity.user && identity.fullName ? identity.user + " · " : ""}${identity.app || cfg().appName || ""} · vérifié ${ago(identity.checkedAt)}` };
+      sub: `${identity.user && identity.fullName ? identity.user + " · " : ""}${identity.app || cfg().appName || ""} · vérifié ${ago(identity.checkedAt)}${tokenExpiry() && tokenExpiry().min < 15 ? " · " + tokenExpiry().text : ""}` };
+  }
+  /** Jeton OAuth au format JWT : expiration lue localement. null pour un PAT (opaque). */
+  function tokenExpiry() {
+    if (mode === "demo" || !secret || cfg().authType !== "bearer") return null;
+    const d = C.jwtExpiry(secret);
+    if (!d) return null;
+    const min = Math.round((d.getTime() - Date.now()) / 60000);
+    return { date: d, min, text: min <= 0 ? "jeton expiré" : min < 60 ? `jeton valable encore ${min} min` : `jeton valable jusqu'à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` };
   }
   const warnCtx = () => ({ appName: mode === "demo" ? "Demo" : cfg().appName, windowsUser: relayUser, actor });
   function renderHeader() {
@@ -322,6 +330,7 @@
         ${row("Serveur", esc(mode === "demo" ? "OneStream fictif (aucun appel réseau)" : c.baseUrl || "—"))}
         ${row("Application", esc(mode === "demo" ? "Demo" : c.appName || "—") + (id && id.app ? ` <span class="muted">(OneStream confirme : ${esc(id.app)})</span>` : ""))}
         ${row("Type de clé", esc({ pat: "Personal Access Token", bearer: "Jeton OAuth", cookie: "Cookie de session" }[c.authType]) + (mode !== "demo" ? (secret ? " · saisie" : " · <span class=\"issue-error\">absente</span>") : ""))}
+        ${tokenExpiry() ? row("Expiration du jeton", `<span class="${tokenExpiry().min < 15 ? "issue-warning" : ""}">${esc(tokenExpiry().text)}</span> (${esc(fmtDate(tokenExpiry().date))})`) : ""}
         ${row("Passage par", esc(c.transport === "relay" ? "relais local" : "appel direct"))}
         ${row("API", `<code>${esc(c.apiPath)}</code> version ${esc(c.apiVersion)}${id && id.server ? " · serveur " + esc(id.server) : ""}`)}
         ${row("Séquences", `<code>${esc(c.sequenceName)}</code> (métadonnées) · <code>${esc(c.conso.sequenceName)}</code> (consolidation)`)}
@@ -350,6 +359,8 @@
   let rechecking = false;
   async function recheckIdentity() {
     if (mode === "demo" || !identity || identity.error || !secret || rechecking) return true;
+    const exp = tokenExpiry();
+    if (exp && exp.min <= 0) { identity = { error: "Jeton OAuth expiré : générez-en un nouveau et recollez-le dans l'onglet Connexion." }; toast(identity.error); renderHeader(); return false; }
     rechecking = true;
     try {
       const c = cfg(), p = await C.ping(client(), c);
@@ -600,6 +611,7 @@
     add_member: "Créer de nouveaux membres dans une dimension Flow ou UD1 à UD8, sous un parent existant.",
   };
   const CREATE_NOTE = "Le dry run des créations est opérationnel. L'application réelle doit d'abord être activée par l'administrateur OneStream, après validation en test.";
+  const REASONS = ["Clôture mensuelle", "Demande de la DAF", "Correction d'un libellé", "Nouvelle entité ou acquisition", "Évolution du plan de comptes", "Alignement TEST / PRODUCTION"];
   const FILTERS = { "": "Toutes les lignes", todo: "À traiter", err: "En erreur", warn: "Avec avertissement", same: "Inchangées" };
 
   function currentDim(id) {
@@ -609,12 +621,30 @@
   }
   function W(id, dimKey) {
     const k = id + "|" + dimKey;
-    if (!work[k]) work[k] = { rows: LS.get(K.draft(id, dimKey), []), lastDry: null, lastRun: null, reason: "", busy: false, plan: null, filter: "", q: "" };
+    if (!work[k]) work[k] = { rows: LS.get(K.draft(id, dimKey), []), lastDry: null, lastRun: null, reason: "", busy: false, plan: null, filter: "", q: "", preset: "", ticket: "", undo: [], redo: [], sort: null };
+    if (!work[k]._last) work[k]._last = JSON.stringify(work[k].rows);
     return work[k];
   }
   const draftAt = (id, dimKey) => LS.get(`osoutil.draftAt.${id}.${dimKey}`, null);
   const draftHint = (id, dimKey) => { const t = draftAt(id, dimKey), n = W(id, dimKey).rows.length; return n && t ? `Brouillon enregistré à ${new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} (${n} ligne${n > 1 ? "s" : ""})` : n ? "" : "Brouillon vide"; };
-  const saveDraft = (id, dimKey) => {
+  /** Historique d'annulation : une entree par modification, les frappes successives dans une cellule sont regroupees. */
+  function recordUndo(st, typing) {
+    const json = JSON.stringify(st.rows);
+    if (json === st._last) return;
+    const now = Date.now();
+    if (!(typing && st._typingUntil > now)) { st.undo.push(st._last); if (st.undo.length > 60) st.undo.shift(); }
+    st._typingUntil = typing ? now + 1500 : 0;
+    st._last = json; st.redo = [];
+  }
+  function undoRows(id, dim, dir) {
+    const st = W(id, dim.key), from = dir === "undo" ? st.undo : st.redo, to = dir === "undo" ? st.redo : st.undo;
+    if (!from.length) { toast(dir === "undo" ? "Rien à annuler." : "Rien à rétablir."); return; }
+    to.push(st._last); st._last = from.pop(); st.rows = JSON.parse(st._last); st._typingUntil = 0;
+    saveDraft(id, dim.key, false, true); renderProcess(id);
+    toast(dir === "undo" ? `Dernière saisie annulée (${st.undo.length} annulation(s) encore possible(s)).` : "Saisie rétablie.");
+  }
+  const saveDraft = (id, dimKey, typing, skipUndo) => {
+    if (!skipUndo) recordUndo(W(id, dimKey), typing);
     const ok = LS.set(K.draft(id, dimKey), W(id, dimKey).rows);
     if (ok) LS.set(`osoutil.draftAt.${id}.${dimKey}`, new Date().toISOString());
     const el = $(`${id}_saved`); if (el) el.textContent = ok ? draftHint(id, dimKey) : "⚠ Brouillon non enregistré (stockage du navigateur plein)";
@@ -705,6 +735,7 @@
           <label class="btn">Importer un CSV <input type="file" id="${id}_file" accept=".csv,.txt" hidden></label>
           <button id="${id}_template">Modèle Excel (CSV)</button>
           <button id="${id}_clear">Tout effacer</button>
+          <button id="${id}_undo" title="Ctrl+Z" ${st.undo.length ? "" : "disabled"}>↶ Annuler</button><button id="${id}_redo" title="Ctrl+Y" ${st.redo.length ? "" : "disabled"}>↷ Rétablir</button>
         </div>
         <details style="margin-top:10px"><summary class="small">Coller depuis Excel</summary>
           <p class="small muted">Colonnes dans cet ordre : ${def.columns.map((x) => esc(x.label)).join(" · ")}. Une ligne d'en-tête est ignorée.</p>
@@ -727,7 +758,7 @@
           <span class="small muted" id="${id}_count"></span></div>` : ""}
         <div class="tablebox"><table>
           <thead><tr><th style="width:46px">Ligne</th>${def.columns.map((col, i) =>
-            (isRename && i === 1 ? "<th>Description actuelle</th>" : "") + `<th style="${col.width ? "width:" + col.width : ""}">${esc(col.label)}${col.required ? " *" : ""}</th>`).join("")}
+            (isRename && i === 1 ? "<th>Description actuelle</th>" : "") + `<th class="sortable" data-sort="${esc(col.key)}" title="Cliquer pour trier" style="${col.width ? "width:" + col.width : ""}">${esc(col.label)}${col.required ? " *" : ""}${st.sort && st.sort.key === col.key ? (st.sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>`).join("")}
             <th style="width:100px">Contrôle</th><th style="width:22%">Remarques</th><th></th></tr></thead>
           <tbody id="${id}_rows">${plan.items.map((it, i) => `<tr data-row="${i}">
             <td class="mono">${esc(it.line)}</td>
@@ -746,6 +777,8 @@
       <div class="card">
         <div class="row">
           <label>Votre nom (journal) <input id="${id}_actor" value="${esc(actor)}" placeholder="Prénom Nom"></label>
+          <label>Motif fréquent <select id="${id}_preset"><option value="">— choisir —</option>${REASONS.map((r) => `<option ${st.preset === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+          <label>N° de ticket <input id="${id}_ticket" value="${esc(st.ticket)}" placeholder="ex. INC123456" style="width:130px"></label>
           <label style="flex:1">Motif / référence (obligatoire, inscrit au journal)
             <input id="${id}_reason" value="${esc(st.reason)}" placeholder="ex. Demande DAF du 12/01, ticket 123"></label>
           <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run…</button>
@@ -804,7 +837,7 @@
     const def = C.PROCESSES[id];
     const g = (s) => $(`${id}_${s}`);
     const rerender = () => renderProcess(id);
-    const save = () => saveDraft(id, dim.key);
+    const save = (typing) => saveDraft(id, dim.key, typing === true);
     const panel = document.querySelector(`section[data-panel="${id}"]`);
 
     g("dim").onchange = (e) => { LS.set(K.dimChoice(id), e.target.value); rerender(); };
@@ -815,8 +848,33 @@
     const tbody = g("rows");
     tbody.addEventListener("input", (e) => {
       const t = e.target; if (t.dataset.i === undefined || t.tagName !== "INPUT") return;
-      st.rows[+t.dataset.i][t.dataset.k] = t.value; save();
+      st.rows[+t.dataset.i][t.dataset.k] = t.value; st.sort = null; save(true);
     });
+    // QOL-04 : coller un bloc Excel a partir de la cellule selectionnee
+    tbody.addEventListener("paste", (e) => {
+      const t = e.target; if (t.tagName !== "INPUT" || t.dataset.i === undefined) return;
+      const text = (e.clipboardData || window.clipboardData).getData("text");
+      if (!/[\t\n]/.test(text.replace(/[\r\n]+$/, ""))) return; // une seule valeur : collage normal
+      e.preventDefault();
+      const grid = text.replace(/[\r\n]+$/, "").split(/\r?\n/).map((l) => l.split("\t"));
+      const c0 = def.columns.findIndex((c) => c.key === t.dataset.k), r0 = +t.dataset.i;
+      let cells = 0;
+      grid.forEach((line, dy) => {
+        while (st.rows.length <= r0 + dy) st.rows.push(emptyRow(def));
+        line.forEach((v, dx) => { const col = def.columns[c0 + dx]; if (col) { st.rows[r0 + dy][col.key] = v.trim(); cells++; } });
+      });
+      save(); rerender(); toast(`${cells} cellule(s) collée(s) à partir de la ligne ${r0 + 2}.`);
+    });
+    // QOL-05 : tri par clic sur un en-tete (l'ordre des lignes change ; annulable)
+    panel.querySelectorAll("th[data-sort]").forEach((th) => (th.onclick = () => {
+      const key = th.dataset.sort, dir = st.sort && st.sort.key === key && st.sort.dir === "asc" ? "desc" : "asc";
+      const val = (r) => C.fold(r[key] ?? "");
+      st.rows.sort((a, b) => (!val(a) - !val(b)) || val(a).localeCompare(val(b), "fr", { numeric: true }) * (dir === "asc" ? 1 : -1));
+      st.sort = { key, dir }; save(); rerender();
+      toast(`Lignes triées par « ${th.textContent.replace(/[▲▼*]/g, "").trim()} » (${dir === "asc" ? "croissant" : "décroissant"}). Ctrl+Z pour revenir à l'ordre précédent.${def.op === "AddMember" ? " Attention : un parent créé dans le lot doit rester au-dessus de ses enfants." : ""}`);
+    }));
+    if (g("undo")) g("undo").onclick = () => undoRows(id, dim, "undo");
+    if (g("redo")) g("redo").onclick = () => undoRows(id, dim, "redo");
     tbody.addEventListener("change", (e) => {
       const t = e.target;
       if (t.tagName === "SELECT" && t.dataset.i !== undefined) { st.rows[+t.dataset.i][t.dataset.k] = t.value; save(); }
@@ -862,6 +920,9 @@
     g("exportPlan").onclick = () => download(`controle-${id}-${dim.key}.csv`, C.CSV.stringify(["ligne", "membre", "avant", "apres", "parent", "statut", "remarques"],
       st.plan.items.map((it) => [it.line, it.member, it.before ?? "", it.after, it.parent ?? "", it.status, it.issues.map((x) => x[1]).join(" ")])));
     g("reason").oninput = (e) => (st.reason = e.target.value);
+    const composeReason = () => { st.reason = st.preset ? st.preset + (st.ticket ? ` (ticket ${st.ticket})` : "") : st.ticket ? `Ticket ${st.ticket}` : st.reason; g("reason").value = st.reason; };
+    g("preset").onchange = (e) => { st.preset = e.target.value; composeReason(); };
+    g("ticket").oninput = (e) => { st.ticket = e.target.value.trim(); if (st.preset || !st.reason || /^Ticket /.test(st.reason)) composeReason(); };
     g("actor").oninput = (e) => setActor(e.target.value);
 
     if (g("doRepl")) {
@@ -1175,13 +1236,43 @@
     runs = []; LS.set(K.history, runs); renderJournal();
   };
 
+  // ------------------------------------------------------------------ aide contextuelle (« ? » a cote des champs de connexion)
+  const HELP = {
+    f_name: ["Nom du profil", "Un nom pour retrouver cet environnement dans la liste.", "Test, Recette, Production"],
+    f_isProd: ["Type d'environnement", "Choisissez « Production » pour l'environnement réel : l'outil affiche alors un bandeau rouge et un filigrane, et demande de retaper le nom du profil avant d'appliquer.", "Production"],
+    f_baseUrl: ["Adresse OneStream", "L'adresse que vous tapez dans le navigateur pour ouvrir OneStream, sans « /OneStreamWeb » à la fin et sans chemin.", "https://votre-societe.onestreamcloud.com"],
+    f_appName: ["Nom de l'application", "Le nom de l'application tel qu'il est proposé dans OneStream au moment de choisir où vous connecter. L'outil le compare à celui que la clé renvoie, pour vous protéger d'une clé d'un autre environnement.", "GolfStream"],
+    f_authType: ["Type de clé", "Le jeton d'accès personnel (PAT) est le plus simple : il se crée dans OneStream et se révoque à volonté. Le jeton OAuth expire vite (souvent une heure). Le cookie de session ne marche qu'avec le relais local.", "Personal Access Token"],
+    secret: ["Clé", "Collez ici la clé. Elle n'est jamais écrite sur le disque et disparaît quand vous fermez l'onglet, sauf si vous cochez la case en dessous.", "(une longue suite de caractères)"],
+    f_transport: ["Mode de connexion", "Le relais local (lancé par Lancer-Outil.cmd) évite les blocages du navigateur et écrit les journaux sur votre poste. L'appel direct n'est possible que si OneStream l'autorise.", "Le relais local"],
+    f_apiVersion: ["Version d'API", "Si OneStream répond « version non prise en charge », essayez 7.2.0 puis 5.2.0 ou demandez à l'administrateur.", "7.2.0"],
+    f_sequenceName: ["Séquence Data Management", "Le nom de la séquence créée par l'administrateur qui appelle la règle OS_MetadataSync.", "OS_MetadataSync"],
+    f_logTable: ["Table de journal", "La table où la règle écrit son résultat et que l'outil relit. Fournie avec le dossier « pour-administrateur ».", "XFC_MetadataSyncLog"],
+    f_chunkSize: ["Taille des lots", "Nombre de lignes envoyées à OneStream à chaque appel. Diminuez-la si OneStream coupe les appels trop longs.", "100"],
+  };
+  function installHelp() {
+    Object.entries(HELP).forEach(([id, [title, text, example]]) => {
+      const el = $(id), label = el && el.closest("label");
+      if (!label || label.querySelector(".help")) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "help"; b.textContent = "?"; b.title = "Aide : " + title; b.setAttribute("aria-label", "Aide : " + title);
+      b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); modal(title, `<p>${esc(text)}</p><p class="small muted">Exemple : <code>${esc(example)}</code></p>`, { okLabel: "Fermer", hideCancel: true }); };
+      const first = [...label.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      first ? first.after(b) : label.prepend(b);
+    });
+  }
+
   // ------------------------------------------------------------------ raccourcis clavier
   const SHORTCUTS = [["Alt + N", "Ajouter une ligne"], ["Alt + L", "Lire la liste des membres de la dimension"], ["Alt + M", "Ouvrir le sélecteur de membres (ajout en série)"],
-    ["Alt + D", "Lancer le dry run"], ["Alt + I", "Qui suis-je ? (badge)"], ["Alt + 1 … 9", "Aller à l'onglet numéro 1 … 9"], ["?", "Afficher cette liste (hors saisie)"]];
+    ["Alt + D", "Lancer le dry run"], ["Alt + I", "Qui suis-je ? (badge)"], ["Alt + 1 … 9", "Aller à l'onglet numéro 1 … 9"], ["Ctrl + Z / Ctrl + Y", "Annuler / rétablir la dernière saisie du tableau (hors champ de texte)"], ["Clic sur un en-tête", "Trier le tableau par cette colonne"], ["?", "Afficher cette liste (hors saisie)"]];
   const shortcutsHtml = () => `<dl class="small">${SHORTCUTS.map(([k, d]) => `<dt><span class="kbd">${esc(k)}</span></dt><dd>${esc(d)}</dd>`).join("")}</dl>`;
   document.addEventListener("keydown", (e) => {
     if (!$("modal").hidden || !$("picker").hidden) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName);
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && (/^[zy]$/i.test(e.key)) && C.PROCESSES[currentTab()]) {
+      const dim = currentDim(currentTab()); if (dim) { e.preventDefault(); undoRows(currentTab(), dim, e.key.toLowerCase() === "z" && !e.shiftKey ? "undo" : "redo"); }
+      return;
+    }
     if (e.key === "?" && !typing && !e.ctrlKey && !e.altKey) { e.preventDefault(); modal("Raccourcis clavier", shortcutsHtml(), { okLabel: "Fermer", hideCancel: true }); return; }
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     const tab = currentTab(), click = (sfx) => { const b = tab && $(`${tab}_${sfx}`); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
@@ -1222,6 +1313,7 @@
   loadDiscovery();
   document.addEventListener("DOMContentLoaded", () => {
     $("shortcutList").innerHTML = shortcutsHtml();
+    installHelp();
     renderHeader();
     loadRelayInfo();
     const initial = location.hash.slice(1);

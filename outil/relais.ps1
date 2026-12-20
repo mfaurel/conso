@@ -144,6 +144,19 @@ $Handler = {
         return $true
     }
 
+    # trace de chaque appel a OneStream : heure, serveur, chemin, statut, duree. Jamais la cle, ni les en-tetes, ni le corps.
+    function Write-CallLog([string]$target, [string]$endpoint, $status, [long]$ms) {
+        try {
+            $file = Join-Path $S.LogDir ("relais-{0:yyyy-MM-dd}.log" -f (Get-Date))
+            $line = "{0:yyyy-MM-dd HH:mm:ss}`t{1}`t{2}`t{3}`t{4} ms`r`n" -f (Get-Date), $target, $endpoint, $status, $ms
+            [System.Threading.Monitor]::Enter($S.FileLock)
+            try {
+                if (-not (Test-Path $S.LogDir)) { New-Item -ItemType Directory -Path $S.LogDir -Force | Out-Null }
+                [System.IO.File]::AppendAllText($file, $line, $Utf8)
+            } finally { [System.Threading.Monitor]::Exit($S.FileLock) }
+        } catch { }
+    }
+
     try {
         $path = $ctx.Request.Url.AbsolutePath
         $method = $ctx.Request.HttpMethod
@@ -161,7 +174,11 @@ $Handler = {
             $req = Read-Body
             $endpoint = ([Uri]$req.url).AbsolutePath
             Write-Line "-> $endpoint"
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
             $result = Invoke-Proxy $req
+            $sw.Stop()
+            $target = ''; try { $target = ([Uri]$req.url).Host } catch { }
+            Write-CallLog $target $endpoint $result.status $sw.ElapsedMilliseconds
             $color = 'Green'; if ($result.status -ge 400 -or $result.status -eq 0) { $color = 'Red' }
             Write-Line ("<- {0} {1}" -f $result.status, $endpoint) $color
             Send-Json 200 $result

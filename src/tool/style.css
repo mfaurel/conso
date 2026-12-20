@@ -273,3 +273,6 @@ body.print-modal::before { display: none; }
 .tech code { word-break: break-all; }
 .kbd { display: inline-block; border: 1px solid #aab; border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font: 12px/1.6 monospace; background: #f6f7fa; }
 .picker-path { padding: 4px 10px; border-top: 1px solid #dde; min-height: 1.6em; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { background: var(--accent-soft); }
+button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-radius: 50%; font-size: 12px; line-height: 1; font-weight: 700; vertical-align: middle; }
