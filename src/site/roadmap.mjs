@@ -3,6 +3,7 @@
 // effort: S (moins d'une journee) | M (quelques jours) | L (une semaine ou plus)
 // dep   : ce dont l'element depend en dehors de l'outil (vide = rien)
 // ask   : true si l'element repond directement a une demande exprimee
+// done  : version de l'outil qui a livre l'element (absent = a faire)
 
 export const TYPES = {
   feat: "Fonctionnalité",
@@ -20,14 +21,14 @@ export const AXES = [
     title: "Savoir qui est connecté, et où",
     intro: "Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.",
     items: [
-      { t: "Badge de connexion en haut à droite", d: "Affiche en permanence : utilisateur OneStream (identifiant), nom et prénom, application, environnement (TEST / PRODUCTION) et heure de la dernière vérification. Gris = non vérifié, vert = vérifié, orange = vérification ancienne, rouge = clé refusée.", type: "feat", prio: "P1", effort: "M", ask: true },
-      { t: "Récupérer l'identité complète de l'utilisateur", d: "Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, e-mail et groupes de sécurité de l'utilisateur, nom de l'application, version du serveur. Les appels exacts de l'API des règles sont à confirmer à la compilation.", type: "admin", prio: "P1", effort: "M", dep: "Règle OS_MetadataSync", ask: true },
-      { t: "Panneau « Où suis-je ? » en un clic sur le badge", d: "Adresse du serveur, application, profil, type de clé, version d'API, séquence, table de journal, dimension et filtre en cours, nombre de membres lus et date de lecture, relais actif ou non, utilisateur Windows du poste.", type: "feat", prio: "P1", effort: "S", ask: true },
-      { t: "Alerte d'incohérence d'identité", d: "Avertir si l'utilisateur OneStream renvoyé ne correspond pas au nom saisi pour le journal ou à l'utilisateur Windows, ou si l'application renvoyée diffère de celle du profil (clé d'un autre environnement).", type: "secu", prio: "P1", effort: "S", ask: true },
-      { t: "Afficher les droits effectifs", d: "Lire / dry run / appliquer : le Ping indique si l'utilisateur figure dans la liste autorisée à appliquer. Le bouton Appliquer est expliqué (« vous n'êtes pas autorisé à appliquer, voir l'administrateur ») au lieu d'échouer à l'exécution.", type: "feat", prio: "P1", effort: "S", dep: "Règle OS_MetadataSync" },
+      { done: "0.6.0", t: "Badge de connexion en haut à droite", d: "Affiche en permanence : utilisateur OneStream (identifiant), nom et prénom, application, environnement (TEST / PRODUCTION) et heure de la dernière vérification. Gris = non vérifié, vert = vérifié, orange = vérification ancienne, rouge = clé refusée.", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Récupérer l'identité complète de l'utilisateur", d: "Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, e-mail et groupes de sécurité de l'utilisateur, nom de l'application, version du serveur. Les appels exacts de l'API des règles sont à confirmer à la compilation.", type: "admin", prio: "P1", effort: "M", dep: "Règle OS_MetadataSync", ask: true },
+      { done: "0.6.0", t: "Panneau « Où suis-je ? » en un clic sur le badge", d: "Adresse du serveur, application, profil, type de clé, version d'API, séquence, table de journal, dimension et filtre en cours, nombre de membres lus et date de lecture, relais actif ou non, utilisateur Windows du poste.", type: "feat", prio: "P1", effort: "S", ask: true },
+      { done: "0.6.0", t: "Alerte d'incohérence d'identité", d: "Avertir si l'utilisateur OneStream renvoyé ne correspond pas au nom saisi pour le journal ou à l'utilisateur Windows, ou si l'application renvoyée diffère de celle du profil (clé d'un autre environnement).", type: "secu", prio: "P1", effort: "S", ask: true },
+      { done: "0.6.0", t: "Afficher les droits effectifs", d: "Lire / dry run / appliquer : le Ping indique si l'utilisateur figure dans la liste autorisée à appliquer. Le bouton Appliquer est expliqué (« vous n'êtes pas autorisé à appliquer, voir l'administrateur ») au lieu d'échouer à l'exécution.", type: "feat", prio: "P1", effort: "S", dep: "Règle OS_MetadataSync" },
       { t: "Revérification automatique", d: "Ping silencieux avant chaque dry run ou application, et toutes les 10 minutes quand la page est ouverte. Un 401 fait passer le badge au rouge avec le message « clé expirée, recollez-la ».", type: "qol", prio: "P2", effort: "S" },
       { t: "Expiration des jetons OAuth", d: "Pour un jeton OAuth au format JWT, lire sa date d'expiration localement et afficher un compte à rebours. Les PAT OneStream sont opaques : rien à décoder, seule la revérification fait foi.", type: "qol", prio: "P3", effort: "S" },
-      { t: "Changement de profil = déconnexion explicite", d: "Passer d'un profil à l'autre efface la clé en mémoire et les listes chargées, pour ne jamais envoyer à la production une clé ou une liste de test.", type: "secu", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Changement de profil = déconnexion explicite", d: "Passer d'un profil à l'autre efface la clé en mémoire et les listes chargées, pour ne jamais envoyer à la production une clé ou une liste de test.", type: "secu", prio: "P1", effort: "S" },
       { t: "Filigrane PRODUCTION", d: "En plus du bandeau rouge, un filigrane discret en fond de page quand le profil est marqué production.", type: "qol", prio: "P3", effort: "S" },
     ],
   },
@@ -36,13 +37,13 @@ export const AXES = [
     title: "Exécuter en sachant exactement ce qui va se passer",
     intro: "Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.",
     items: [
-      { t: "Fenêtre de confirmation récapitulative", d: "Pour le dry run et l'application : environnement, utilisateur OneStream, application, processus, dimension (nom, type, filtre), nombre de lignes par statut, aperçu avant → après des premières lignes, motif, empreinte du lot. Boutons « Annuler » et « Exécuter ».", type: "feat", prio: "P1", effort: "M", ask: true },
-      { t: "Résultat prévu dans la confirmation d'application", d: "La fenêtre d'application reprend le résultat du dry run : « 42 descriptions seront modifiées, 3 lignes inchangées ignorées, 0 erreur ».", type: "feat", prio: "P1", effort: "S", ask: true },
-      { t: "Ce qui ne sera pas fait", d: "Lister dans la confirmation les lignes exclues (inchangées, en erreur) pour éviter les surprises.", type: "feat", prio: "P1", effort: "S" },
-      { t: "Réversibilité annoncée", d: "La confirmation précise si l'action se défait depuis l'outil (renommage : retour arrière en un clic) ou non (création de membre : suppression manuelle dans OneStream).", type: "feat", prio: "P1", effort: "S" },
-      { t: "Case « J'ai relu » et délai en production", d: "En production : case à cocher obligatoire en plus de la saisie du nom de l'environnement, et bouton Exécuter actif après 3 secondes.", type: "secu", prio: "P2", effort: "S" },
-      { t: "Compte rendu d'audit après exécution", d: "Fenêtre de fin : identifiant du lot, durée, utilisateur OneStream, résultats par statut, anomalies en tête, emplacement des fichiers de journal, boutons « Copier le résumé » (pour un ticket ou un e-mail) et « Imprimer / PDF ».", type: "feat", prio: "P1", effort: "M", ask: true },
-      { t: "Vérification automatique après application", d: "L'outil relit déjà la liste. Ajouter la comparaison attendu / obtenu et afficher « 0 écart » ou la liste des écarts.", type: "feat", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Fenêtre de confirmation récapitulative", d: "Pour le dry run et l'application : environnement, utilisateur OneStream, application, processus, dimension (nom, type, filtre), nombre de lignes par statut, aperçu avant → après des premières lignes, motif, empreinte du lot. Boutons « Annuler » et « Exécuter ».", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Résultat prévu dans la confirmation d'application", d: "La fenêtre d'application reprend le résultat du dry run : « 42 descriptions seront modifiées, 3 lignes inchangées ignorées, 0 erreur ».", type: "feat", prio: "P1", effort: "S", ask: true },
+      { done: "0.6.0", t: "Ce qui ne sera pas fait", d: "Lister dans la confirmation les lignes exclues (inchangées, en erreur) pour éviter les surprises.", type: "feat", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Réversibilité annoncée", d: "La confirmation précise si l'action se défait depuis l'outil (renommage : retour arrière en un clic) ou non (création de membre : suppression manuelle dans OneStream).", type: "feat", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Case « J'ai relu » avant application", d: "Case à cocher obligatoire avant toute application, en plus de la saisie du nom de l'environnement en production.", type: "secu", prio: "P2", effort: "S" },
+      { done: "0.6.0", t: "Compte rendu d'audit après exécution", d: "Fenêtre de fin : identifiant du lot, durée, utilisateur OneStream, résultats par statut, anomalies en tête, emplacement des fichiers de journal, boutons « Copier le résumé » (pour un ticket ou un e-mail) et « Imprimer / PDF ».", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Vérification automatique après application", d: "L'outil relit déjà la liste. Ajouter la comparaison attendu / obtenu et afficher « 0 écart » ou la liste des écarts.", type: "feat", prio: "P1", effort: "S" },
       { t: "Détail technique dépliable", d: "Pour la transparence : adresse appelée, séquence, paramètres envoyés (jamais la clé), nombre de paquets et taille des données.", type: "feat", prio: "P2", effort: "S" },
       { t: "Barre de progression et arrêt propre", d: "Pourcentage par paquet et bouton « Arrêter après le paquet en cours » pour les gros lots. Le journal indique où l'exécution s'est arrêtée.", type: "qol", prio: "P2", effort: "M" },
       { t: "Confirmation légère pour les lectures", d: "La lecture ne modifie rien : pas de fenêtre, mais un rappel de la cible dans le bouton (« Lire UD7_Principal sur TEST »).", type: "qol", prio: "P2", effort: "S" },
@@ -53,8 +54,8 @@ export const AXES = [
     title: "Voir la structure : arborescence et contexte",
     intro: "Savoir sur quel membre, quel parent et quelle branche on agit.",
     items: [
-      { t: "Fil d'Ariane sur chaque formulaire", d: "Environnement › Application › Dimension › Processus, toujours visible au-dessus du tableau.", type: "qol", prio: "P1", effort: "S", ask: true },
-      { t: "Vue en arbre de la dimension", d: "Afficher la liste lue sous forme d'arbre dépliable (parents / enfants), avec recherche. Le choix d'un membre ou d'un parent peut se faire dans l'arbre.", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Fil d'Ariane sur chaque formulaire", d: "Environnement › Application › Dimension › Processus, toujours visible au-dessus du tableau.", type: "qol", prio: "P1", effort: "S", ask: true },
+      { done: "0.6.0", t: "Vue en arbre de la dimension", d: "Afficher la liste lue sous forme d'arbre dépliable (parents / enfants), avec recherche. Le choix d'un membre ou d'un parent peut se faire dans l'arbre.", type: "feat", prio: "P1", effort: "M", ask: true },
       { t: "Chemin complet du membre", d: "Dans le sélecteur et le tableau : Root › Groupe › Sous-groupe › membre, pour lever les ambiguïtés entre membres de libellé proche.", type: "qol", prio: "P2", effort: "S" },
       { t: "Fiche membre au survol", d: "Description, parent, nombre d'enfants, propriétés principales (devise, type de compte, IC) lorsqu'elles sont lues.", type: "qol", prio: "P2", effort: "S" },
       { t: "Lecture des propriétés des membres", d: "Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.", type: "admin", prio: "P2", effort: "M", dep: "Règle OS_MetadataSync" },
@@ -66,6 +67,11 @@ export const AXES = [
     title: "Nouvelles fonctionnalités métier",
     intro: "Étendre ce que l'outil sait faire, toujours avec liste, contrôle, dry run, application et journal.",
     items: [
+      { done: "0.6.0", t: "Lecture automatique du paramétrage à la connexion", d: "Dimensions, cubes, correspondance cube / type de dimension (UD1 = Fonctions…) et scénarios lus dans OneStream à chaque connexion : rien n'est saisi en dur, une dimension ajoutée dans OneStream apparaît dans l'outil. Requêtes modifiables dans les paramètres avancés.", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Onglet Référentiel", d: "Tout le paramétrage et tous les membres en lecture, arborescences, téléchargement CSV, comparaison avec un export précédent ou avec un autre profil (TEST / PRODUCTION).", type: "feat", prio: "P1", effort: "M", ask: true },
+      { done: "0.6.0", t: "Consolidation planifiée", d: "Lancement à la demande ou à des créneaux (7 h, 13 h, 18 h, 22 h…), suivi lancement / réception / fin, contrôles lus après consolidation, notifications du navigateur, historique et fichiers de journal. Séquence OS_ConsoAuto à créer par l'administrateur.", type: "feat", prio: "P1", effort: "L", dep: "Administrateur OneStream", ask: true },
+      { t: "Consolidation planifiée côté serveur", d: "Alternative sans poste allumé : planifier la séquence OS_ConsoAuto dans le Task Scheduler de OneStream ; l'outil ne sert plus qu'à lire les rapports et alerter.", type: "admin", prio: "P2", effort: "S", dep: "Administrateur OneStream" },
+      { t: "Alerte par e-mail ou Teams en fin de consolidation", d: "Depuis la règle OS_ConsoAuto (envoi par le serveur OneStream), pour être prévenu sans l'outil ouvert.", type: "feat", prio: "P3", effort: "M", dep: "Administrateur OneStream" },
       { t: "Activer la création de membres", d: "Valider CreateMember en environnement de test, puis activer l'application réelle pour les entités, comptes et membres.", type: "admin", prio: "P1", effort: "M", dep: "Administrateur OneStream" },
       { t: "Lot multi-dimensions", d: "Un seul fichier avec une colonne « dimension » : l'outil le découpe en lots, un par dimension, avec un dry run et une confirmation communs.", type: "feat", prio: "P2", effort: "M" },
       { t: "Descriptions par langue", d: "Renommer les descriptions fr-FR, en-US… en plus de la description par défaut.", type: "feat", prio: "P2", effort: "M", dep: "Règle OS_MetadataSync" },
@@ -84,12 +90,12 @@ export const AXES = [
     title: "Confort d'usage",
     intro: "Rendre la saisie plus rapide et moins sujette aux erreurs.",
     items: [
-      { t: "Filtrer le tableau", d: "Afficher seulement les erreurs, les avertissements ou les lignes à traiter ; recherche dans le tableau.", type: "qol", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Filtrer le tableau", d: "Afficher seulement les erreurs, les avertissements ou les lignes à traiter ; recherche dans le tableau.", type: "qol", prio: "P1", effort: "S" },
       { t: "Annuler la dernière saisie", d: "Ctrl+Z sur le tableau (ajouts, suppressions, remplacements en masse).", type: "qol", prio: "P2", effort: "M" },
       { t: "Glisser-déposer un CSV", d: "Déposer un fichier sur le tableau ou sur la zone « liste actuelle ».", type: "qol", prio: "P2", effort: "S" },
       { t: "Coller dans une cellule", d: "Ctrl+V d'un bloc Excel directement dans le tableau, à partir de la cellule sélectionnée.", type: "qol", prio: "P2", effort: "M" },
       { t: "Tri des colonnes", d: "Cliquer sur un en-tête pour trier.", type: "qol", prio: "P3", effort: "S" },
-      { t: "Avertir avant de quitter", d: "Prévenir si une exécution est en cours ou si un dry run n'a pas été appliqué.", type: "qol", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Avertir avant de quitter", d: "Prévenir si une exécution est en cours ou si un dry run n'a pas été appliqué.", type: "qol", prio: "P1", effort: "S" },
       { t: "Indicateur « brouillon enregistré »", d: "Le brouillon est déjà sauvegardé automatiquement : l'afficher, avec l'heure.", type: "qol", prio: "P3", effort: "S" },
       { t: "Raccourcis clavier", d: "Ajouter une ligne, ouvrir le sélecteur, lancer le dry run. Liste des raccourcis dans l'aide.", type: "qol", prio: "P3", effort: "S" },
       { t: "Aide contextuelle", d: "Un « ? » à côté de chaque champ de connexion, avec l'explication et un exemple.", type: "qol", prio: "P2", effort: "S" },
@@ -101,7 +107,7 @@ export const AXES = [
     title: "Tests et qualité",
     intro: "Prouver que chaque version fonctionne avant de la publier.",
     items: [
-      { t: "Scénario navigateur dans le dépôt et la CI", d: "Le scénario complet de démonstration (lecture, sélecteur, dry run, application, retour arrière, changement de dimension) tourne aujourd'hui sur poste. Le versionner et l'exécuter dans GitHub Actions à chaque modification.", type: "test", prio: "P1", effort: "M" },
+      { done: "0.6.0", t: "Scénario navigateur dans le dépôt et la CI", d: "Le scénario complet de démonstration (lecture, sélecteur, dry run, application, retour arrière, changement de dimension) tourne aujourd'hui sur poste. Le versionner et l'exécuter dans GitHub Actions à chaque modification.", type: "test", prio: "P1", effort: "M" },
       { t: "Tests du relais PowerShell", d: "Tests Pester : clé de session, refus des cibles locales et http, écriture de journaux, nom de fichier malveillant, encodage.", type: "test", prio: "P1", effort: "M" },
       { t: "Recette de la règle en environnement de test", d: "Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.", type: "test", prio: "P1", effort: "M", dep: "Administrateur OneStream" },
       { t: "Tests de volume", d: "5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.", type: "test", prio: "P2", effort: "S" },
@@ -117,7 +123,7 @@ export const AXES = [
     title: "Sécurité",
     intro: "Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.",
     items: [
-      { t: "Relais limité au serveur du profil", d: "Le relais n'accepte que l'adresse OneStream déclarée au démarrage, plus aucune autre cible https.", type: "secu", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Relais limité aux serveurs autorisés", d: "Le relais n'accepte que les adresses listées dans serveurs-autorises.txt (par défaut *.onestreamcloud.com), plus aucune autre cible https.", type: "secu", prio: "P1", effort: "S" },
       { t: "Politique de contenu (CSP) dans l'outil", d: "Interdire tout appel réseau autre que le relais ou le serveur du profil.", type: "secu", prio: "P2", effort: "S" },
       { t: "Bibliothèque de diagrammes intégrée au site", d: "Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.", type: "secu", prio: "P2", effort: "S" },
       { t: "Empreinte du zip publiée", d: "Publier l'empreinte SHA-256 du zip pour vérifier qu'il n'a pas été modifié.", type: "secu", prio: "P2", effort: "S" },
@@ -141,7 +147,7 @@ export const AXES = [
     title: "Documentation et mises à jour",
     intro: "Garder l'utilisateur non technique autonome.",
     items: [
-      { t: "Numéro de version dans l'outil", d: "Version et date affichées dans l'outil, journal des changements sur le site.", type: "maint", prio: "P1", effort: "S" },
+      { done: "0.6.0", t: "Numéro de version dans l'outil", d: "Version et date affichées dans l'outil, journal des changements sur le site.", type: "maint", prio: "P1", effort: "S" },
       { t: "Versions publiées", d: "Une version GitHub par livraison, avec le zip attaché et la liste des nouveautés.", type: "maint", prio: "P2", effort: "S" },
       { t: "Démonstration animée", d: "Courte animation du circuit complet sur l'accueil.", type: "doc", prio: "P2", effort: "S" },
       { t: "Guide imprimable", d: "Version PDF du guide utilisateur.", type: "doc", prio: "P3", effort: "S" },

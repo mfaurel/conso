@@ -27,7 +27,8 @@ flowchart LR
     <li><b>Étape et séquence DM</b> : étape <code>OS_MetadataSync_Step</code> (type <i>Execute Business Rule</i>) dans une séquence <code>OS_MetadataSync</code>, réservée à un groupe dédié.</li>
     <li><b>Accès</b> : chaque utilisateur utilise son propre Personal Access Token. Droits nécessaires : accès à l'application, au groupe de la séquence et, pour appliquer, à la modification des métadonnées concernées.</li>
     <li><b>Configuration à distribuer</b> : régler un poste (adresse, application, version d'API, dimensions), puis utiliser <i>Exporter la configuration</i> et transmettre le fichier aux utilisateurs. Ce fichier ne contient aucune clé.</li>
-    <li><b>Vérifier</b> avec le bouton <i>Tester la connexion</i>, qui contrôle la clé et la table, puis la séquence, puis la règle (Ping).</li>
+    <li><b>Consolidation automatique (facultatif)</b> : règle <code>OS_ConsoAuto</code> et séquence <code>OS_ConsoAuto</code> en trois étapes (<code>Step=Start</code>, Calculate, <code>Step=Report</code>). Détail dans <code>pour-administrateur/README.md</code>.</li>
+    <li><b>Vérifier</b> avec le bouton <i>Se connecter et tout récupérer</i> : clé et table, règle (Ping et identité), lecture du paramétrage, puis des membres. Les requêtes SQL de lecture du paramétrage sont à valider une fois sur votre version (modifiables dans les paramètres avancés).</li>
   </ol>
 
   <h2>Options de la règle</h2>
@@ -36,6 +37,7 @@ flowchart LR
     <tbody>
       <tr><td class="mono">ENABLE_CREATE</td><td>False</td><td>Les créations d'entités et de comptes restent en dry run. Passer à True après validation de <code>CreateMember</code> en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode).</td></tr>
       <tr><td class="mono">APPLY_USERS</td><td>vide = personne</td><td>Seuls les utilisateurs listés peuvent appliquer. Tant que la liste est vide, aucune application n'est possible (sécurité par défaut). Les autres peuvent tester, lire et faire des dry runs.</td></tr>
+      <tr><td class="mono">CONSO_USERS</td><td>vide = personne</td><td>Dans <code>OS_ConsoAuto</code> : seuls les utilisateurs listés peuvent lancer une consolidation depuis l'outil.</td></tr>
     </tbody>
   </table></div>
 
@@ -43,10 +45,11 @@ flowchart LR
   <div class="tablebox" style="max-height:none"><table>
     <thead><tr><th>Mode</th><th>Effet</th><th>Modifie ?</th></tr></thead>
     <tbody>
-      <tr><td class="mono">Ping</td><td>Écrit « pong » dans le journal (test de connexion)</td><td>Non</td></tr>
+      <tr><td class="mono">Ping</td><td>Écrit « pong » et l'identité de l'utilisateur (nom, e-mail, groupes, application, droits)</td><td>Non</td></tr>
       <tr><td class="mono">Extract</td><td>Écrit la liste des membres (nom, description, parent) selon le filtre</td><td>Non</td></tr>
       <tr><td class="mono">DryRun</td><td>Lit la valeur actuelle, détecte les conflits, dit ce qui serait fait</td><td>Non</td></tr>
       <tr><td class="mono">Apply</td><td>Vérifie qu'il n'y a pas de conflit, sauvegarde, relit et journalise</td><td>Oui</td></tr>
+      <tr><td class="mono">Conso</td><td>Règle <code>OS_ConsoAuto</code> : « started », consolidation, puis rapport de contrôles</td><td>Recalcule les montants consolidés</td></tr>
     </tbody>
   </table></div>
   <p class="small muted">Le détail complet est dans <code>pour-administrateur/README.md</code>, dans le zip.</p>

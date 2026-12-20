@@ -6,7 +6,8 @@ Ce dossier contient donc ce qu'il faut installer **une fois** dans l'application
 | Fichier | Rôle |
 |---|---|
 | `sql/XFC_MetadataSyncLog.sql` | Table de journal : l'outil y relit le résultat de chaque ligne |
-| `business_rules/OS_MetadataSync.vb` | Règle d'extensibilité qui lit, vérifie et modifie les membres |
+| `business_rules/OS_MetadataSync.vb` | Règle d'extensibilité qui lit, vérifie et modifie les membres, et dit qui est connecté (Ping) |
+| `business_rules/OS_ConsoAuto.vb` | Règle d'extensibilité qui encadre une consolidation lancée par l'outil (facultatif) |
 
 ## 1. Table de journal
 
@@ -16,7 +17,8 @@ Exécuter `sql/XFC_MetadataSyncLog.sql` sur la base **Application**, via un Data
 
 1. *Application › Tools › Business Rules › Extensibility Rules* : créer `OS_MetadataSync`.
 2. Coller le contenu de `business_rules/OS_MetadataSync.vb`, compiler et ajuster les éventuels écarts de signature BRApi propres à votre version (le code a été écrit pour les versions 8.x / 9.x et n'a pas encore été compilé).
-3. Options en tête de règle :
+3. Le mode `Ping` écrit l'identité de l'utilisateur (identifiant, nom complet, e-mail, groupes, application, droit d'appliquer, version de la règle) : l'outil l'affiche en haut à droite et refuse d'appliquer si l'application ne correspond pas au profil. Les appels `BRApi.Security.Admin.GetUser` et `si.AppToken.AppName` sont protégés par des `Try` : s'ils diffèrent dans votre version, seule l'information correspondante manque.
+4. Options en tête de règle :
    - `ENABLE_CREATE = False` : l'ajout d'entités et de comptes reste en **dry run seulement**. Passer à `True` après validation de `CreateMember` en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode de consolidation).
    - `APPLY_USERS` : liste des utilisateurs autorisés à **appliquer**. Elle est **vide par défaut, donc personne ne peut appliquer** : la règle refuse plutôt qu'elle n'autorise. Les autres utilisateurs peuvent tester, lire et faire des dry runs. Renseigner les noms exacts des utilisateurs OneStream (ex. `{"jdupont", "mmartin"}`).
 
@@ -41,16 +43,53 @@ Les variables envoyées par l'outil (`RunId`, `Mode`, `Payload`…) arrivent dan
 Elles se saisissent dans l'outil, onglet *Connexion › Paramètres avancés*, ou via un fichier de configuration à importer (bouton *Exporter la configuration* depuis un poste déjà réglé) :
 
 - adresse OneStream, nom de l'application ;
-- version d'API acceptée (7.2.0, sinon 5.2.0) ;
-- noms des dimensions UD7, Entités et Comptes, et leur filtre de membres (ex. `U7#Root.Descendants`).
+- version d'API acceptée (7.2.0, sinon 5.2.0).
 
-## 6. Vérification
+Les dimensions **ne se saisissent plus** : l'outil les lit à la connexion (voir ci-dessous).
 
-Dans l'outil, le bouton **Tester la connexion** vérifie trois choses dans l'ordre :
+## 6. Lecture automatique du paramétrage
+
+À chaque connexion, l'outil lit par l'appel SQL de l'API (base *Application*, lecture seule) :
+
+| Requête | Sert à |
+|---|---|
+| `dims` | toutes les dimensions : type (`DimTypeId`), nom, description, nombre de membres |
+| `cubes` | les cubes |
+| `cubeDims` | la dimension affectée à chaque type (UD1, UD2…) dans chaque cube |
+| `scenarios` | les membres de la dimension Scénario |
+
+**À valider en test** : les noms de tables et de colonnes (`Dim`, `Member`, `Cube`, `CubeDim`, `DimTypeId`) et la numérotation des types supposée par l'outil (0 Entity, 3 Scenario, 6 Account, 7 Flow, 10 à 17 pour UD1 à UD8 ; la requête `dims` peut renvoyer une autre numérotation si besoin). Si une requête ne convient pas, la corriger dans *Connexion › Paramètres avancés › Requêtes de lecture du paramétrage*, puis exporter la configuration pour les utilisateurs. En dernier recours, l'outil garde une saisie manuelle des dimensions.
+
+## 7. Consolidation automatique (facultatif)
+
+L'onglet *Consolidation* lance une séquence Data Management à la demande ou à des créneaux (par exemple 7 h, 13 h, 18 h, 22 h), puis lit le rapport de contrôle dans la table de journal.
+
+1. Créer l'Extensibility Rule `OS_ConsoAuto` avec `business_rules/OS_ConsoAuto.vb` et compiler.
+2. Renseigner `CONSO_USERS` (vide par défaut : **personne ne peut lancer**).
+3. Créer la séquence `OS_ConsoAuto`, avec trois étapes dans cet ordre :
+
+| Étape | Type | Paramètres |
+|---|---|---|
+| `OS_ConsoAuto_Start` | Execute Business Rule, règle `OS_ConsoAuto` | `Step=Start` |
+| `OS_ConsoAuto_Calc` | Calculate (Consolidate) | cube, entité, scénario, période |
+| `OS_ConsoAuto_Report` | Execute Business Rule, règle `OS_ConsoAuto` | `Step=Report` |
+
+L'outil envoie `RunId`, `Mode=Conso`, `Cube`, `Entity`, `Scenario`, `Time`, `CalcType` et la liste des contrôles. **Point à vérifier** : si l'étape *Calculate* de votre version n'accepte pas ces variables de substitution, fixer le point de vue dans l'étape (une séquence par périmètre) et garder les mêmes valeurs dans l'outil.
+
+Les contrôles du rapport sont des fins de member script lues après consolidation (ex. `A#EcartBilan:C#Local:V#YTD:F#Top:O#Top:I#Top`), comparées à une valeur attendue avec une tolérance.
+
+La planification de l'outil tourne dans le navigateur : la page et le relais doivent rester ouverts, poste allumé. Pour une planification indépendante de tout poste, planifier la même séquence dans le *Task Scheduler* de OneStream : l'outil sert alors à suivre les rapports.
+
+**Synchrone ou non** : selon la version, `ExecuteSequence` attend la fin de la séquence ou rend la main tout de suite. L'outil fonctionne dans les deux cas : il suit l'avancement dans la table de journal (lignes `ConsoStart` puis `ConsoReport`).
+
+## 8. Vérification
+
+Dans l'outil, le bouton **Se connecter et tout récupérer** vérifie dans l'ordre :
 
 1. la clé est acceptée et la table de journal existe ;
-2. la séquence s'exécute ;
-3. la règle répond (mode `Ping`).
+2. la séquence s'exécute et la règle répond (mode `Ping`), avec l'identité de l'utilisateur ;
+3. le paramétrage se lit (dimensions, cubes, scénarios) ;
+4. les membres de chaque dimension se lisent.
 
 Côté OneStream, chaque exécution laisse aussi une ligne dans le journal d'erreurs (`OS_MetadataSync run=...`).
 

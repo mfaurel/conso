@@ -32,7 +32,10 @@ Il vous faut (a demander a l'administrateur OneStream) :
   - le nom de l'application
   - une cle d'acces (Personal Access Token)
 Commencez TOUJOURS par un environnement de test.
-Bouton "Tester la connexion" : chaque etape est verifiee et expliquee.
+Bouton "Se connecter et tout recuperer" : la cle, votre identite OneStream,
+les dimensions, cubes et scenarios, puis tous les membres sont lus.
+Votre nom et l'application s'affichent en haut a droite. Un clic dessus
+ouvre "Ou suis-je ?" : serveur, application, profil, droits.
 
 La cle n'est jamais enregistree sur le disque. Ne l'envoyez a personne
 et ne la collez nulle part ailleurs que dans l'outil.
@@ -40,7 +43,8 @@ et ne la collez nulle part ailleurs que dans l'outil.
 
 LE CIRCUIT D'UNE MODIFICATION
 -----------------------------
-0. Choisir la dimension en haut du formulaire (UD7, UD1, Flow, Entites...)
+0. Choisir la dimension en haut du formulaire. La liste vient de OneStream :
+   une dimension ajoutee dans OneStream y apparait a la connexion suivante.
 1. Lire la liste actuelle des membres depuis OneStream
 2. Choisir les membres dans la liste (bouton "Ajouter des membres depuis
    la liste") : pas de code a taper. On peut aussi coller ou importer.
@@ -49,6 +53,29 @@ LE CIRCUIT D'UNE MODIFICATION
 4. Lancer le DRY RUN : OneStream verifie tout sans rien modifier
 5. Si tout est vert : APPLIQUER
 6. Le journal est ecrit dans le dossier journaux\ (CSV lisible dans Excel)
+
+
+Avant chaque dry run et chaque application, une fenetre recapitule ce qui
+va etre fait. Apres, un compte rendu peut etre copie ou imprime.
+
+
+REFERENTIEL ET CONSOLIDATION
+
+Onglet Referentiel : tous les cubes, dimensions et membres en lecture,
+telechargement en CSV, comparaison avec un export precedent ou un autre
+profil (TEST / PRODUCTION).
+
+Onglet Consolidation : lancement a la demande ou a heures fixes
+(ex. 7h, 13h, 18h, 22h). La page et la fenetre noire doivent rester
+ouvertes, ordinateur allume. Autoriser les notifications pour etre
+prevenu au lancement et a la fin. Rapports dans journaux\conso\.
+
+
+SERVEURS AUTORISES
+
+Le relais ne transmet qu'aux adresses listees dans serveurs-autorises.txt
+(par defaut *.onestreamcloud.com). Si votre OneStream a une autre adresse,
+l'ajouter dans ce fichier (une ligne), puis relancer Lancer-Outil.cmd.
 
 
 SI QUELQUE CHOSE NE MARCHE PAS

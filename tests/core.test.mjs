@@ -6,8 +6,9 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const C = require("../src/tool/core.js");
-const cfg = C.normalizeConfig({});
-const demoCfg = C.normalizeConfig({ dims: C.DEMO_DIMS });
+const cfg = C.normalizeConfig({ dimSource: "manual", dims: [
+  { dimType: "UD7", dimName: "UD7_Principal" }, { dimType: "Entity", dimName: "Entites" }, { dimType: "Account", dimName: "Comptes" }] });
+const demoCfg = C.normalizeConfig({ dimSource: "manual", dims: C.DEMO_DIMS });
 
 const snap = C.snapshotFromRows([
   { name: "A", description: "Alpha" }, { name: "B", description: "Beta" }, { name: "C", description: "Gamma" },
@@ -97,7 +98,7 @@ test("demo : extraction, dry run, application, conflit", async () => {
   const ping = await C.ping(client, demoCfg);
   assert.ok(ping.ok);
 
-  const rows = await C.extract(client, demoCfg, "ud7");
+  const rows = await C.extract(client, demoCfg, "ud7_principal");
   const s = C.snapshotFromRows(rows);
   assert.equal(s.get("ud7_capex").description, "Capex");
 
@@ -142,20 +143,114 @@ test("configuration : migration des anciennes dimensions et filtres par defaut",
   const d = C.normalizeConfig({ dims: [{ label: "Flux", dimType: "Flow", dimName: "Flux" }, { dimType: "Bidon", dimName: "Z" }] });
   assert.equal(d.dims.length, 1);
   assert.equal(d.dims[0].filter, "F#Root.Descendants");
-  assert.deepEqual(C.dimsFor("add_member", demoCfg).map((x) => x.key), ["ud7", "ud1", "flow"]);
-  assert.deepEqual(C.dimsFor("add_entity", demoCfg).map((x) => x.key), ["entity"]);
+  assert.deepEqual(C.dimsFor("add_member", demoCfg).map((x) => x.key), ["ud7_principal", "ud1_fonctions", "flux"]);
+  assert.deepEqual(C.dimsFor("add_entity", demoCfg).map((x) => x.key), ["entites"]);
+  assert.equal(C.normalizeConfig({}).dimSource, "auto");
+  assert.equal(C.normalizeConfig({ dims: [{ dimType: "UD1", dimName: "X" }] }).dimSource, "manual"); // ancien profil
+  const k = C.normalizeConfig({ conso: { cube: "G", schedule: { enabled: true } } });
+  assert.equal(k.conso.cube, "G");
+  assert.deepEqual(k.conso.schedule.slots, ["07:00", "13:00", "18:00", "22:00"]);
+  assert.equal(k.conso.sequenceName, "OS_ConsoAuto");
 });
 
 test("demo : renommage sur une autre dimension (UD1) et ajout generique", async () => {
   const demo = C.createDemoBackend();
   const client = C.makeClient(Object.assign({}, demoCfg, { baseUrl: "https://demo" }), "s", demo.transport);
-  const s = C.snapshotFromRows(await C.extract(client, demoCfg, "ud1"));
-  const plan = C.buildPlan("rename", [{ member: "ACT_IND", new_description: "Industrie lourde" }], s, demoCfg, "ud1");
-  assert.equal(plan.dimName, "UD1_Activites");
+  const s = C.snapshotFromRows(await C.extract(client, demoCfg, "ud1_fonctions"));
+  const plan = C.buildPlan("rename", [{ member: "FCT_PROD", new_description: "Production industrielle" }], s, demoCfg, "ud1_fonctions");
+  assert.equal(plan.dimName, "UD1_Fonctions");
   const run = await C.runPlan(plan, client, demoCfg, "apply", {});
   assert.equal(run.counts.updated, 1);
-  assert.equal(demo.state.dims.UD1_Activites.act_ind.description, "Industrie lourde");
+  assert.equal(demo.state.dims.UD1_Fonctions.fct_prod.description, "Production industrielle");
   const add = C.buildPlan("add_member", [{ name: "F_FUS", description: "Fusions", parent: "F_TOP" }],
-    C.snapshotFromRows(await C.extract(client, demoCfg, "flow")), demoCfg, "flow");
+    C.snapshotFromRows(await C.extract(client, demoCfg, "flux")), demoCfg, "flux");
   assert.equal(add.items[0].status, "would_create");
+});
+
+test("identite : lecture du Ping et alertes d'incoherence", async () => {
+  const demo = C.createDemoBackend();
+  const client = C.makeClient(Object.assign({}, demoCfg, { baseUrl: "https://demo" }), "s", demo.transport);
+  const p = await C.ping(client, demoCfg);
+  assert.equal(p.identity.user, "j.martin");
+  assert.equal(p.identity.fullName, "Jeanne Martin (démo)");
+  assert.equal(p.identity.canApply, true);
+  assert.deepEqual(p.identity.groups, ["GRP_Outil_Metadonnees", "GRP_Conso_Auto"]);
+  const ok = C.identityWarnings(p.identity, { appName: "Demo", windowsUser: "jmartin", actor: "Jeanne Martin" });
+  assert.equal(ok.length, 0);
+  const bad = C.identityWarnings(p.identity, { appName: "Prod", windowsUser: "pdupont", actor: "Paul Dupont" });
+  assert.deepEqual(bad.map((x) => x[0]), ["error", "warning", "warning"]);
+  // ancienne regle : seulement "pong"
+  const old = C.identityFromPing([{ Status: "pong", UserName: "x" }]);
+  assert.equal(old.user, "x");
+  assert.equal(old.canApply, null);
+});
+
+test("decouverte : dimensions, cubes et affectations lues dans OneStream", async () => {
+  const demo = C.createDemoBackend();
+  const client = C.makeClient(Object.assign({}, cfg, { baseUrl: "https://demo" }), "s", demo.transport);
+  const d = await C.discover(client, C.normalizeConfig({}));
+  assert.deepEqual(d.cubes.map((c) => c.name), ["Groupe", "Budget"]);
+  assert.deepEqual(d.scenarios.map((x) => x.name), ["Actual", "Budget", "Forecast"]);
+  const ud1 = d.dims.find((x) => x.dimType === "UD1");
+  assert.equal(ud1.name, "UD1_Fonctions");
+  assert.deepEqual(ud1.cubes, ["Groupe", "Budget"]);
+  const dims = C.dimsFromDiscovery(d);
+  assert.ok(!dims.some((x) => x.dimType === "Scenario" || /^Root/.test(x.dimName)));
+  assert.deepEqual(dims.map((x) => x.dimType), ["Entity", "Account", "Flow", "UD1", "UD2", "UD7"]);
+  const c = C.normalizeConfig({ dims });
+  assert.equal(C.dimsFor("rename", c).find((x) => x.dimType === "UD1").label, "Fonctions");
+  assert.equal(C.dimTypeOf("10"), "UD1");
+  assert.equal(C.dimTypeOf("ud8"), "UD8");
+  // requete en echec : message clair
+  const failing = C.makeClient(Object.assign({}, cfg, { baseUrl: "https://x" }), "s", async () => ({ status: 500, text: "Invalid object name 'Dim'" }));
+  await assert.rejects(C.discover(failing, C.normalizeConfig({})), /liste des dimensions/);
+});
+
+test("arbre et comparaison", () => {
+  const rows = [{ name: "Root", parent: "" }, { name: "A", parent: "Root" }, { name: "A1", parent: "A" }, { name: "B", parent: "Root" }, { name: "X", parent: "Inconnu" }];
+  const t = C.buildTree(rows);
+  assert.deepEqual(t.map((r) => `${r.depth}:${r.name}`), ["0:Root", "1:A", "2:A1", "1:B", "0:X"]);
+  assert.deepEqual(t[2].path, ["Root", "A", "A1"]);
+  const cyc = C.buildTree([{ name: "P", parent: "Q" }, { name: "Q", parent: "P" }]);
+  assert.equal(cyc.length, 2);
+  const a = [{ dimension: "D", name: "A", description: "a", parent: "R" }, { dimension: "D", name: "B", description: "b", parent: "R" }];
+  const b = [{ dimension: "D", name: "A", description: "a2", parent: "S" }, { dimension: "D", name: "C", description: "c", parent: "R" }];
+  assert.deepEqual(C.diffMembers(a, b).map((x) => `${x.change}:${x.name}`), ["removed:B", "added:C", "parent:A", "description:A"]);
+});
+
+test("planification : creneaux, rattrapage, periodes", () => {
+  assert.deepEqual(C.parseSlots("7h, 13:00 ; 18h30 22:00 25:00 x").slots, ["07:00", "13:00", "18:30", "22:00"]);
+  assert.deepEqual(C.parseSlots("25:00 x").bad, ["25:00", "x"]);
+  const s = { enabled: true, slots: ["07:00", "13:00"], days: [1, 2, 3, 4, 5], graceMin: 20, skipDates: ["2026-12-25"] };
+  const mon = new Date(2026, 11, 21, 13, 5); // lundi 21/12/2026 13:05
+  assert.equal(C.dueSlot(s, mon, {}).key, "2026-12-21 13:00");
+  assert.equal(C.dueSlot(s, mon, { "2026-12-21 13:00": "run" }), null);
+  assert.equal(C.dueSlot(s, new Date(2026, 11, 21, 13, 30), {}), null); // delai de grace depasse
+  assert.equal(C.dueSlot(s, new Date(2026, 11, 20, 13, 5), {}), null); // dimanche
+  assert.equal(C.dueSlot(s, new Date(2026, 11, 25, 7, 1), {}), null); // jour ferme
+  assert.equal(C.dueSlot(Object.assign({}, s, { enabled: false }), mon, {}), null);
+  assert.equal(C.nextSlot(s, new Date(2026, 11, 24, 14, 0)).key, "2026-12-28 07:00"); // jeudi apres-midi -> lundi (25 ferme, WE)
+  const missed = C.missedSlots(s, new Date(2026, 11, 21, 6, 0), new Date(2026, 11, 21, 15, 0), { "2026-12-21 07:00": "r" });
+  assert.deepEqual(missed.map((x) => x.key), ["2026-12-21 13:00"]);
+  const now = new Date(2026, 0, 15);
+  assert.equal(C.resolvePeriod("M", now), "2026M1");
+  assert.equal(C.resolvePeriod("M-1", now), "2025M12");
+  assert.equal(C.resolvePeriod("2026m11", now), "2026M11");
+  assert.equal(C.resolvePeriod("Y-1", now), "2025");
+  assert.throws(() => C.resolvePeriod("hier", now), /Période illisible/);
+});
+
+test("demo : consolidation lancee, suivie puis rapport", async () => {
+  const demo = C.createDemoBackend();
+  demo.state.consoDelayMs = 0;
+  const client = C.makeClient(Object.assign({}, cfg, { baseUrl: "https://demo" }), "s", demo.transport);
+  const job = Object.assign({}, C.normalizeConfig({}).conso, { cube: "Groupe", entity: "GROUPE", scenario: "Actual", time: "2026M11" });
+  job.checks = [{ label: "Bilan équilibré", script: "A#Ecart", expected: "0", tolerance: "1" }, { label: "Écart interco", script: "A#IC", expected: "0", tolerance: "0.1" }];
+  await C.consoLaunch(client, cfg, job, "conso-test");
+  const st = await C.consoStatus(client, cfg, "conso-test");
+  assert.ok(st.started);
+  assert.equal(st.report.status, "finished_with_issues");
+  assert.deepEqual(st.report.checks.map((c) => c.status), ["ok", "ko"]);
+  assert.equal(st.report.ko, 1);
+  await assert.rejects(C.consoLaunch(client, cfg, Object.assign({}, job, { cube: "" }), "x"), /obligatoires/);
 });

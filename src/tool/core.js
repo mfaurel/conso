@@ -29,12 +29,30 @@
     logTable: "XFC_MetadataSyncLog",
     chunkSize: 100,
     maxDescriptionLength: 500,
-    // Dimensions proposees dans les formulaires. key : identifiant interne stable.
-    dims: [
-      { key: "ud7", label: "UD7 principale", dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
-      { key: "entity", label: "Entités", dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
-      { key: "account", label: "Comptes", dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
-    ],
+    // Origine des dimensions proposees dans les formulaires :
+    //   auto   : lues dans OneStream a chaque connexion (rien n'est saisi en dur) ;
+    //   manual : liste ci-dessous, en secours si la lecture automatique n'est pas possible.
+    dimSource: "auto",
+    dims: [],
+    // Requetes de lecture du parametrage (base Application, lecture seule). Les noms de tables et de
+    // colonnes sont ceux de OneStream 8.x / 9.x : a valider avec l'administrateur, modifiables ici.
+    discoverySql: {
+      dims: "SELECT d.DimTypeId, d.Name, d.Description, (SELECT COUNT(*) FROM Member m WHERE m.DimId = d.DimId) AS MemberCount FROM Dim d ORDER BY d.DimTypeId, d.Name",
+      cubes: "SELECT c.Name, c.Description FROM Cube c ORDER BY c.Name",
+      cubeDims: "SELECT c.Name AS CubeName, cd.ScenarioTypeId, cd.DimTypeId, d.Name AS DimName FROM CubeDim cd JOIN Cube c ON c.CubeId = cd.CubeId JOIN Dim d ON d.DimId = cd.DimId",
+      scenarios: "SELECT m.Name, m.Description FROM Member m JOIN Dim d ON d.DimId = m.DimId WHERE d.DimTypeId = 3 ORDER BY m.Name",
+    },
+    // Consolidation automatique : sequence Data Management a lancer et ce qu'elle consolide.
+    conso: {
+      sequenceName: "OS_ConsoAuto",
+      cube: "", entity: "", scenario: "", period: "M-1", calcType: "Consolidate",
+      checks: [
+        { label: "Bilan équilibré (actif - passif)", script: "", expected: "0", tolerance: "1" },
+        { label: "Écarts interco résiduels", script: "", expected: "0", tolerance: "1" },
+      ],
+      schedule: { enabled: false, slots: ["07:00", "13:00", "18:00", "22:00"], days: [1, 2, 3, 4, 5], graceMin: 20, skipDates: [] },
+      pollSec: 30, timeoutMin: 180,
+    },
     consolidationMethods: ["FullConsolidation", "Holding", "Equity", "Proportional", "Custom"],
     accountTypes: ["Asset", "Liability", "Equity", "Revenue", "Expense", "Flow", "Balance",
       "BalanceRecurring", "NonFinancial", "DynamicCalc", "Group"],
@@ -50,7 +68,16 @@
 
   /** Met a niveau une configuration (anciennes versions : dims en objet) et complete les valeurs manquantes. */
   function normalizeConfig(c) {
-    const out = Object.assign(JSON.parse(JSON.stringify(DEFAULT_CONFIG)), c || {});
+    c = c || {};
+    const def = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    const out = Object.assign(def, c);
+    out.discoverySql = Object.assign({}, def.discoverySql, c.discoverySql || {});
+    out.conso = Object.assign({}, DEFAULT_CONFIG.conso, JSON.parse(JSON.stringify(c.conso || {})));
+    out.conso.schedule = Object.assign({}, DEFAULT_CONFIG.conso.schedule, (c.conso || {}).schedule || {});
+    if (!Array.isArray(out.conso.checks)) out.conso.checks = [];
+    // anciens profils : dimensions saisies a la main, sans choix de source
+    if (c.dimSource === undefined && Array.isArray(c.dims) && c.dims.length) out.dimSource = "manual";
+    if (c.dimSource === undefined && c.dims && !Array.isArray(c.dims)) out.dimSource = "manual";
     if (out.dims && !Array.isArray(out.dims)) {
       out.dims = Object.entries(out.dims).map(([k, d]) => ({ key: k.toLowerCase(), label: k, dimType: d.dimType, dimName: d.dimName, filter: d.filter }));
     }
@@ -59,7 +86,8 @@
       let key = String(d.key || d.dimName).toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "dim" + i;
       while (seen.has(key)) key += "_";
       seen.add(key);
-      return { key, label: d.label || d.dimName, dimType: d.dimType, dimName: d.dimName, filter: d.filter || defaultFilter(d.dimType) };
+      return { key, label: d.label || d.dimName, dimType: d.dimType, dimName: d.dimName, filter: d.filter || defaultFilter(d.dimType),
+        description: d.description || "", cubes: Array.isArray(d.cubes) ? d.cubes : [], memberCount: d.memberCount ?? null };
     });
     return out;
   }
@@ -428,14 +456,14 @@
     }
     const baseBody = () => ({ BaseWebServerUrl: webServerUrl, ApplicationName: cfg.appName });
     return {
-      async executeSequence(subst) {
+      async executeSequence(subst, sequenceName) {
         const pairs = Object.entries(subst).map(([k, v]) => {
           const s = String(v ?? "");
           if (/[,=]/.test(s)) throw new OneStreamError(`Valeur interdite pour ${k}`);
           return `${k}=${s}`;
         }).join(", ");
         return post("DataManagement/ExecuteSequence", Object.assign(baseBody(),
-          { SequenceName: cfg.sequenceName, CustomSubstVarsAsCommaSeparatedPairs: pairs }));
+          { SequenceName: sequenceName || cfg.sequenceName, CustomSubstVarsAsCommaSeparatedPairs: pairs }));
       },
       async sqlQuery(sql) {
         const data = await post("DataProvider/GetAdoDataSetForSqlCommand", Object.assign(baseBody(),
@@ -466,7 +494,222 @@
     const d = (cfg.dims || [])[0] || { dimType: "UD7", dimName: "-" };
     await client.executeSequence({ RunId: runId, Mode: "Ping", ChangeType: "ping", DimType: d.dimType, DimName: d.dimName, Chunk: 0, Payload: "" });
     const rows = await readLog(client, cfg, runId, "Ping");
-    return { ok: rows.length > 0, rows, runId };
+    return { ok: rows.some((r) => r.Status === "pong"), rows, runId, identity: identityFromPing(rows) };
+  }
+
+  /** Identite renvoyee par la regle (mode Ping) : une ligne "info" par propriete. */
+  function identityFromPing(rows) {
+    const info = {};
+    (rows || []).forEach((r) => { if (r.Status === "info" && r.MemberName) info[r.MemberName] = r.AfterValue == null ? "" : String(r.AfterValue); });
+    const pong = (rows || []).find((r) => r.Status === "pong") || {};
+    const bool = (v) => (v == null || v === "" ? null : /^(true|vrai|oui|1)$/i.test(v));
+    return {
+      user: info.UserName || pong.UserName || "",
+      fullName: info.FullName || "",
+      email: info.Email || "",
+      app: info.AppName || "",
+      groups: (info.Groups || "").split(/\s*;\s*/).filter(Boolean),
+      canApply: bool(info.CanApply),
+      canConso: bool(info.CanConso),
+      server: info.ServerVersion || "",
+      ruleVersion: info.RuleVersion || "",
+    };
+  }
+
+  /** Incoherences entre la cle utilisee et le contexte (profil, poste, nom saisi). */
+  function identityWarnings(id, ctx) {
+    const w = [];
+    if (!id) return w;
+    const norm = (x) => fold(x).replace(/[^a-z0-9]/g, "");
+    if (id.app && ctx.appName && norm(id.app) !== norm(ctx.appName))
+      w.push(["error", `OneStream répond pour l'application « ${id.app} » alors que le profil vise « ${ctx.appName} » : la clé ne correspond pas à cet environnement.`]);
+    const login = String(id.user || "").split("\\").pop().split("@")[0];
+    if (ctx.windowsUser && login) {
+      const a = norm(login), b = norm(ctx.windowsUser);
+      if (a && b && !a.includes(b) && !b.includes(a))
+        w.push(["warning", `Utilisateur OneStream « ${id.user} » différent de la session Windows « ${ctx.windowsUser} » : vérifiez que la clé est bien la vôtre.`]);
+    }
+    if (ctx.actor && (id.fullName || id.user)) {
+      const hay = fold([id.fullName, id.user, id.email].join(" "));
+      const tokens = fold(ctx.actor).split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+      if (tokens.length && !tokens.every((t) => hay.includes(t)))
+        w.push(["warning", `Le nom saisi pour le journal (« ${ctx.actor} ») ne correspond pas à l'utilisateur OneStream (${id.fullName || id.user}).`]);
+    }
+    if (id.canApply === false) w.push(["info", "Ce compte peut lire et faire des dry runs, mais pas appliquer (droits définis dans la règle OneStream)."]);
+    return w;
+  }
+
+  // ------------------------------------------------------------------ decouverte du parametrage
+  // Identifiants des types de dimension dans la base Application (colonne DimTypeId). A valider.
+  const DIM_TYPE_BY_ID = { 0: "Entity", 1: "Parent", 2: "Consolidation", 3: "Scenario", 4: "Time", 5: "View", 6: "Account",
+    7: "Flow", 8: "Origin", 9: "IC", 10: "UD1", 11: "UD2", 12: "UD3", 13: "UD4", 14: "UD5", 15: "UD6", 16: "UD7", 17: "UD8" };
+  const DIM_ORDER = ["Entity", "Account", "Flow", "UD1", "UD2", "UD3", "UD4", "UD5", "UD6", "UD7", "UD8"];
+  const SYSTEM_DIM_RE = /^Root.*Dim$/i;
+  function dimTypeOf(v) {
+    if (v == null) return null;
+    const s = String(v).trim();
+    if (/^\d+$/.test(s)) return DIM_TYPE_BY_ID[s] || null;
+    return Object.values(DIM_TYPE_BY_ID).find((t) => t.toLowerCase() === s.toLowerCase()) || null;
+  }
+  const col = (r, ...names) => {
+    for (const n of names) for (const k of Object.keys(r || {})) if (k.toLowerCase() === n.toLowerCase()) return r[k];
+    return undefined;
+  };
+
+  /** Lit dimensions, cubes, affectations cube / dimension et scenarios. Rien n'est enregistre en dur. */
+  async function discover(client, cfg, onProgress) {
+    const q = cfg.discoverySql || {};
+    const out = { at: new Date().toISOString(), dims: [], cubes: [], mapping: [], scenarios: [], warnings: [] };
+    const run = async (label, sql) => {
+      if (!sql) return [];
+      if (onProgress) onProgress(`Lecture : ${label}…`);
+      try { return await client.sqlQuery(sql); } catch (e) { out.warnings.push(`${label} : ${e.message}`); return null; }
+    };
+    const dims = await run("dimensions", q.dims);
+    if (dims === null) throw new OneStreamError("Impossible de lire la liste des dimensions. " + out.warnings[0] +
+      " Vérifiez avec l'administrateur la requête « dimensions » des paramètres avancés.");
+    out.dims = dims.map((r) => ({ dimType: dimTypeOf(col(r, "DimTypeId", "DimType")), name: String(col(r, "Name", "DimName") ?? "").trim(),
+      description: String(col(r, "Description") ?? "").trim(), memberCount: col(r, "MemberCount") == null ? null : Number(col(r, "MemberCount")), cubes: [] }))
+      .filter((d) => d.name && d.dimType);
+    out.cubes = ((await run("cubes", q.cubes)) || []).map((r) => ({ name: String(col(r, "Name", "CubeName") ?? "").trim(), description: String(col(r, "Description") ?? "").trim() })).filter((c) => c.name);
+    const seen = new Set();
+    out.mapping = ((await run("dimensions de chaque cube", q.cubeDims)) || []).map((r) => ({ cube: String(col(r, "CubeName", "Cube") ?? "").trim(),
+      dimType: dimTypeOf(col(r, "DimTypeId", "DimType")), dimName: String(col(r, "DimName") ?? "").trim(), scenarioType: String(col(r, "ScenarioTypeId", "ScenarioType") ?? "") }))
+      .filter((m) => { const k = `${m.cube}|${m.dimType}|${m.dimName}`; if (!m.cube || !m.dimType || !m.dimName || seen.has(k)) return false; seen.add(k); return true; });
+    out.mapping.forEach((m) => { const d = out.dims.find((x) => fold(x.name) === fold(m.dimName)); if (d && !d.cubes.includes(m.cube)) d.cubes.push(m.cube); });
+    out.scenarios = ((await run("scénarios", q.scenarios)) || []).map((r) => ({ name: String(col(r, "Name") ?? "").trim(), description: String(col(r, "Description") ?? "").trim() })).filter((x) => x.name);
+    return out;
+  }
+
+  /** Dimensions modifiables par l'outil, deduites de la lecture : libelle = description OneStream. */
+  function dimsFromDiscovery(disc) {
+    if (!disc || !Array.isArray(disc.dims)) return [];
+    return disc.dims.filter((d) => DIM_TYPES[d.dimType] && !SYSTEM_DIM_RE.test(d.name))
+      .sort((a, b) => DIM_ORDER.indexOf(a.dimType) - DIM_ORDER.indexOf(b.dimType) || a.name.localeCompare(b.name))
+      .map((d) => ({ label: d.description && fold(d.description) !== fold(d.name) ? d.description : d.name, description: d.description,
+        dimType: d.dimType, dimName: d.name, filter: defaultFilter(d.dimType), cubes: d.cubes || [], memberCount: d.memberCount }));
+  }
+
+  // ------------------------------------------------------------------ arbre et comparaison
+  /** Ordre hierarchique (parents puis enfants, ordre d'origine conserve) avec profondeur et chemin. */
+  function buildTree(rows) {
+    const byName = new Map(), kids = new Map(), roots = [], out = [], seen = new Set();
+    (rows || []).forEach((r) => byName.set(fold(r.name), r));
+    (rows || []).forEach((r) => {
+      const p = fold(r.parent || "");
+      if (p && byName.has(p) && p !== fold(r.name)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(r); } else roots.push(r);
+    });
+    const walk = (r, depth, path) => {
+      const k = fold(r.name);
+      if (seen.has(k)) return;
+      seen.add(k);
+      const p = path.concat(r.name);
+      out.push(Object.assign({}, r, { depth, path: p, childCount: (kids.get(k) || []).length }));
+      (kids.get(k) || []).forEach((c) => walk(c, depth + 1, p));
+    };
+    roots.forEach((r) => walk(r, 0, []));
+    (rows || []).forEach((r) => walk(r, 0, [])); // membres pris dans un cycle
+    return out;
+  }
+
+  /** Ecarts entre deux extractions (rows : {dimension, name, description, parent}). a = reference, b = compare. */
+  function diffMembers(a, b) {
+    const key = (r) => fold(r.dimension || "") + "|" + fold(r.name);
+    const A = new Map((a || []).map((r) => [key(r), r])), B = new Map((b || []).map((r) => [key(r), r]));
+    const out = [];
+    B.forEach((r, k) => {
+      const o = A.get(k);
+      if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "" }); return; }
+      if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "" });
+      if (fold(o.parent || "") !== fold(r.parent || "")) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: o.parent || "", after: r.parent || "" });
+    });
+    A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "" }); });
+    const order = { removed: 0, added: 1, parent: 2, description: 3 };
+    return out.sort((x, y) => String(x.dimension).localeCompare(String(y.dimension)) || order[x.change] - order[y.change] || x.name.localeCompare(y.name));
+  }
+
+  // ------------------------------------------------------------------ consolidation automatique
+  const SLOT_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+  /** "7h, 13:00 ; 18h30" -> ["07:00", "13:00", "18:30"] ; les valeurs illisibles sont renvoyees dans bad. */
+  function parseSlots(text) {
+    const ok = new Set(), bad = [];
+    String(text || "").split(/[\s,;]+/).filter(Boolean).forEach((t) => {
+      const m = SLOT_RE.exec(t.replace(/h$/i, ":00").replace(/h/i, ":"));
+      if (m) ok.add(`${m[1].padStart(2, "0")}:${m[2]}`); else bad.push(t);
+    });
+    return { slots: [...ok].sort(), bad };
+  }
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const dateKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const slotKey = (d, slot) => `${dateKey(d)} ${slot}`;
+  const atSlot = (d, slot) => { const [h, m] = slot.split(":").map(Number); const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+  const dayEnabled = (s, d) => (s.days || []).includes(d.getDay()) && !(s.skipDates || []).includes(dateKey(d));
+
+  /** Creneau a lancer maintenant (dans le delai de grace et pas encore lance), sinon null. */
+  function dueSlot(s, now, fired) {
+    if (!s || !s.enabled || !dayEnabled(s, now)) return null;
+    for (const slot of s.slots || []) {
+      const at = atSlot(now, slot), key = slotKey(now, slot);
+      if (now >= at && now - at <= (s.graceMin ?? 20) * 60000 && !(fired || {})[key]) return { slot, key, at };
+    }
+    return null;
+  }
+  /** Prochain creneau strictement apres "now" (14 jours max). */
+  function nextSlot(s, now) {
+    if (!s || !(s.slots || []).length) return null;
+    for (let i = 0; i < 15; i++) {
+      const d = new Date(now); d.setDate(d.getDate() + i);
+      if (!dayEnabled(s, d)) continue;
+      for (const slot of s.slots) { const at = atSlot(d, slot); if (at > now) return { slot, key: slotKey(d, slot), at }; }
+    }
+    return null;
+  }
+  /** Creneaux passes entre deux instants, depasses du delai de grace et jamais lances (page fermee, veille). */
+  function missedSlots(s, from, to, fired) {
+    const out = [];
+    if (!s || !s.enabled || !(from < to)) return out;
+    const d = new Date(from); d.setHours(0, 0, 0, 0);
+    for (; d <= to; d.setDate(d.getDate() + 1)) {
+      if (!dayEnabled(s, d)) continue;
+      for (const slot of s.slots || []) {
+        const at = atSlot(d, slot), key = slotKey(d, slot);
+        if (at > from && at.getTime() + (s.graceMin ?? 20) * 60000 < to.getTime() && !(fired || {})[key]) out.push({ slot, key, at });
+      }
+    }
+    return out;
+  }
+  /** "M" mois en cours, "M-1" mois precedent, "Y" annee en cours, sinon periode OneStream telle quelle (2026M11). */
+  function resolvePeriod(spec, now) {
+    const s = String(spec || "").trim().toUpperCase();
+    const m = /^M(?:-(\d{1,2}))?$/.exec(s);
+    if (m) { const d = new Date(now.getFullYear(), now.getMonth() - Number(m[1] || 0), 1); return `${d.getFullYear()}M${d.getMonth() + 1}`; }
+    if (s === "Y") return String(now.getFullYear());
+    if (s === "Y-1") return String(now.getFullYear() - 1);
+    if (/^\d{4}(M([1-9]|1[0-2])|Q[1-4]|H[12])?$/.test(s)) return s;
+    throw new OneStreamError(`Période illisible : « ${spec} ». Exemples : M, M-1, 2026M11, 2026.`);
+  }
+  /** Lance la sequence de consolidation (elle ecrit ConsoStart, consolide, puis ConsoReport). */
+  async function consoLaunch(client, cfg, job, runId) {
+    const c = job;
+    if (!c.cube || !c.entity || !c.scenario) throw new OneStreamError("Consolidation : cube, entité et scénario sont obligatoires.");
+    const checks = (c.checks || []).filter((x) => x.label && x.script).map((x) => ({ Label: x.label, Script: x.script, Expected: x.expected ?? "", Tolerance: x.tolerance ?? "" }));
+    return client.executeSequence({ RunId: runId, Mode: "Conso", Cube: c.cube, Entity: c.entity, Scenario: c.scenario, Time: c.time,
+      CalcType: c.calcType || "Consolidate", Payload: b64urlEncode(JSON.stringify(checks)) }, c.sequenceName);
+  }
+  /** Etat d'une consolidation d'apres la table de journal. */
+  async function consoStatus(client, cfg, runId) {
+    const started = await readLog(client, cfg, runId, "ConsoStart");
+    const report = started.length ? await readLog(client, cfg, runId, "ConsoReport") : [];
+    return { started: started.length > 0, startedAt: started[0] ? started[0].LoggedAt : null, user: started[0] ? started[0].UserName : null, report: consoReport(report) };
+  }
+  function consoReport(rows) {
+    const head = (rows || []).find((r) => Number(r.LineNo) === 0);
+    if (!head) return null;
+    const num = (v) => (v == null || v === "" ? null : Number(String(v).replace(/\s/g, "").replace(",", ".")));
+    const checks = rows.filter((r) => Number(r.LineNo) > 0).sort((a, b) => a.LineNo - b.LineNo)
+      .map((r) => ({ label: r.MemberName, value: num(r.BeforeValue), expected: r.AfterValue ?? "", status: r.Status, message: r.Message || "" }));
+    return { finishedAt: head.LoggedAt, status: head.Status, calcStatus: head.BeforeValue || "", message: head.Message || "",
+      checks, ko: checks.filter((x) => x.status === "ko" || x.status === "error").length };
   }
 
   async function extract(client, cfg, dimKey) {
@@ -527,7 +770,8 @@
   /** Simule la regle OS_MetadataSync et la table de journal, a partir d'un etat en memoire. */
   function createDemoBackend(state) {
     state = state || demoInitialState();
-    const log = [];
+    if (!state.dims.UD1_Fonctions) state = demoInitialState(); // etat d'une ancienne version
+    const log = [], pendingConso = [];
     function handle(req) {
       const body = JSON.parse(req.body || "{}");
       if (req.url.includes("ExecuteSequence")) {
@@ -536,8 +780,17 @@
           const i = p.indexOf("="); if (i > 0) vars[p.slice(0, i)] = p.slice(i + 1);
         });
         const dim = state.dims[vars.DimName] || state.dims[vars.DimType];
-        const add = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: vars.RunId, Mode: vars.Mode, UserName: "demo_user", LoggedAt: new Date().toISOString() }, o));
-        if (vars.Mode === "Ping") { add({ LineNo: 0, MemberName: "", Status: "pong", Message: "Démonstration : règle joignable." }); return ok({ Success: true }); }
+        const add = (o, mode) => log.push(Object.assign({ LogId: log.length + 1, RunId: vars.RunId, Mode: mode || vars.Mode, UserName: DEMO_USER.UserName, LoggedAt: new Date().toISOString() }, o));
+        if (vars.Mode === "Ping") {
+          add({ LineNo: 0, MemberName: "", Status: "pong", Message: "Démonstration : règle joignable." });
+          Object.entries(DEMO_USER).forEach(([k, v], i) => add({ LineNo: i + 1, MemberName: k, AfterValue: v, Status: "info" }));
+          return ok({ Success: true });
+        }
+        if (vars.Mode === "Conso") {
+          add({ LineNo: 0, MemberName: vars.Entity, BeforeValue: `${vars.Cube} / ${vars.Scenario} / ${vars.Time}`, AfterValue: vars.CalcType, Status: "started", Message: "Consolidation reçue par OneStream." }, "ConsoStart");
+          pendingConso.push({ vars, at: Date.now() + (state.consoDelayMs ?? 6000) });
+          return ok({ Success: true });
+        }
         if (!dim) return { status: 500, text: `Dimension inconnue dans la démonstration : ${vars.DimName}` };
         if (vars.Mode === "Extract") {
           Object.values(dim).forEach((m) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: m.parent, Status: "snapshot" }));
@@ -569,7 +822,32 @@
         return ok({ Success: true });
       }
       if (req.url.includes("GetAdoDataSetForSqlCommand")) {
-        const m = /RunId = '([^']+)' AND Mode = '([^']+)'/.exec(body.SqlQuery || "");
+        const sql = body.SqlQuery || "";
+        // lecture du parametrage (requetes de decouverte)
+        if (/FROM\s+CubeDim/i.test(sql)) return ok({ Table: DEMO_CUBES.flatMap((c) => c.dims.map(([t, n]) => ({ CubeName: c.name, ScenarioTypeId: -1, DimTypeId: t, DimName: n }))) });
+        if (/FROM\s+Cube\b/i.test(sql)) return ok({ Table: DEMO_CUBES.map((c) => ({ Name: c.name, Description: c.description })) });
+        if (/DimTypeId\s*=\s*3/i.test(sql)) return ok({ Table: DEMO_SCENARIOS.map(([n, d]) => ({ Name: n, Description: d })) });
+        if (/FROM\s+Dim\b/i.test(sql)) return ok({ Table: DEMO_DIM_DEFS.map(([t, n, d]) => ({ DimTypeId: t, Name: n, Description: d, MemberCount: Object.keys(state.dims[n] || {}).length })) });
+        // fin des consolidations simulees
+        for (let i = pendingConso.length - 1; i >= 0; i--) {
+          const job = pendingConso[i];
+          if (job.at > Date.now()) continue;
+          pendingConso.splice(i, 1);
+          const v = job.vars, at = (o) => log.push(Object.assign({ LogId: log.length + 1, RunId: v.RunId, Mode: "ConsoReport", UserName: DEMO_USER.UserName, LoggedAt: new Date().toISOString() }, o));
+          let checks = [];
+          try { checks = JSON.parse(b64urlDecode(v.Payload || "")) || []; } catch (e) { checks = []; }
+          let ko = 0;
+          checks.forEach((c, i2) => {
+            const exp = c.Expected === "" ? null : Number(c.Expected), tol = Number(c.Tolerance || 0);
+            const val = exp == null ? 1254300.55 : exp + (/interco|ic\b/i.test(c.Label) ? 0.42 : 0);
+            const st = exp == null ? "info" : Math.abs(val - exp) <= tol ? "ok" : "ko";
+            if (st === "ko") ko++;
+            at({ LineNo: i2 + 1, MemberName: c.Label, BeforeValue: String(val), AfterValue: c.Expected, Status: st, Message: c.Script });
+          });
+          at({ LineNo: 0, MemberName: v.Entity, BeforeValue: "OK", AfterValue: v.CalcType, Status: ko ? "finished_with_issues" : "finished",
+            Message: `Consolidation ${v.Cube} / ${v.Entity} / ${v.Scenario} / ${v.Time} terminée (démonstration).` });
+        }
+        const m = /RunId = '([^']+)' AND Mode = '([^']+)'/.exec(sql);
         return ok({ Table: m ? log.filter((r) => r.RunId === m[1] && r.Mode === m[2]) : [] });
       }
       return { status: 404, text: "not found" };
@@ -581,13 +859,26 @@
     };
   }
 
-  // Dimensions de la demonstration (OneStream fictif)
+  // OneStream fictif de la demonstration : un parametrage propre a "l'entreprise" (UD1 = Fonctions…)
+  const DEMO_USER = { UserName: "j.martin", FullName: "Jeanne Martin (démo)", Email: "jeanne.martin@exemple.test", AppName: "Demo",
+    Groups: "GRP_Outil_Metadonnees; GRP_Conso_Auto", CanApply: "true", CanConso: "true", ServerVersion: "9.1 (démonstration)", RuleVersion: "2" };
+  const DEMO_DIM_DEFS = [ // [DimTypeId, nom, description]
+    [0, "Entites", "Entités du groupe"], [6, "Comptes", "Plan de comptes groupe"], [7, "Flux", "Flux de variation"],
+    [10, "UD1_Fonctions", "Fonctions"], [11, "UD2_Produits", "Lignes de produits"], [16, "UD7_Principal", "Analyses complémentaires"],
+    [3, "Scenarios", "Scénarios"], [0, "RootEntityDim", ""],
+  ];
+  const DEMO_CUBES = [
+    { name: "Groupe", description: "Consolidation statutaire", dims: [[0, "Entites"], [6, "Comptes"], [7, "Flux"], [10, "UD1_Fonctions"], [11, "UD2_Produits"], [16, "UD7_Principal"]] },
+    { name: "Budget", description: "Budget et reprévisions", dims: [[0, "Entites"], [6, "Comptes"], [7, "Flux"], [10, "UD1_Fonctions"]] },
+  ];
+  const DEMO_SCENARIOS = [["Actual", "Réel"], ["Budget", "Budget"], ["Forecast", "Reprévision"]];
+  // Liste de secours (mode manuel) ; en mode automatique les dimensions viennent de la lecture.
   const DEMO_DIMS = [
-    { key: "ud7", label: "UD7 principale", dimType: "UD7", dimName: "UD7_Principal", filter: "U7#Root.Descendants" },
-    { key: "ud1", label: "UD1 activités", dimType: "UD1", dimName: "UD1_Activites", filter: "U1#Root.Descendants" },
-    { key: "flow", label: "Flux", dimType: "Flow", dimName: "Flux", filter: "F#Root.Descendants" },
-    { key: "entity", label: "Entités", dimType: "Entity", dimName: "Entites", filter: "E#Root.Descendants" },
-    { key: "account", label: "Comptes", dimType: "Account", dimName: "Comptes", filter: "A#Root.Descendants" },
+    { label: "Analyses complémentaires", dimType: "UD7", dimName: "UD7_Principal" },
+    { label: "Fonctions", dimType: "UD1", dimName: "UD1_Fonctions" },
+    { label: "Flux de variation", dimType: "Flow", dimName: "Flux" },
+    { label: "Entités du groupe", dimType: "Entity", dimName: "Entites" },
+    { label: "Plan de comptes groupe", dimType: "Account", dimName: "Comptes" },
   ];
 
   function demoInitialState() {
@@ -605,9 +896,14 @@
           ["UD7_DEPREC", "Depreciations", "UD7_TOP"], ["UD7_PROV", "Provisions risques", "UD7_TOP"],
           ["UD7_SUBV", "Subventions", "UD7_TOP"], ["UD7_NONE", "Aucun", "Root"],
         ]),
-        UD1_Activites: mk([
-          ["Root", "Racine activités", ""], ["ACT_TOTAL", "Total activités", "Root"], ["ACT_IND", "Industrie", "ACT_TOTAL"],
-          ["ACT_SERV", "Services", "ACT_TOTAL"], ["ACT_DIST", "Distribution", "ACT_TOTAL"], ["ACT_NONE", "Non affecté", "Root"],
+        UD1_Fonctions: mk([
+          ["Root", "Racine fonctions", ""], ["FCT_TOTAL", "Total fonctions", "Root"], ["FCT_PROD", "Production", "FCT_TOTAL"],
+          ["FCT_COM", "Commercial", "FCT_TOTAL"], ["FCT_ADM", "Administration", "FCT_TOTAL"], ["FCT_RD", "Recherche et développement", "FCT_TOTAL"],
+          ["FCT_NONE", "Non affecté", "Root"],
+        ]),
+        UD2_Produits: mk([
+          ["Root", "Racine produits", ""], ["PRD_TOTAL", "Total produits", "Root"], ["PRD_MAROQ", "Maroquinerie", "PRD_TOTAL"],
+          ["PRD_PAP", "Prêt-à-porter", "PRD_TOTAL"], ["PRD_ACC", "Accessoires", "PRD_TOTAL"], ["PRD_NONE", "Non affecté", "Root"],
         ]),
         Flux: mk([
           ["Root", "Racine flux", ""], ["F_TOP", "Variation totale", "Root"], ["F_OUV", "Ouverture", "F_TOP"],
@@ -630,7 +926,9 @@
     };
   }
 
-  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, CURRENCIES, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
-    ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId };
+    ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
+    identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,
+    parseSlots, dueSlot, nextSlot, missedSlots, resolvePeriod, consoLaunch, consoStatus, consoReport, dateKey };
 });

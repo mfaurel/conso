@@ -1,0 +1,6 @@
+# Serveurs OneStream vers lesquels le relais local accepte d'envoyer votre cle.
+# Une adresse par ligne, sans https:// ni chemin. Une etoile remplace le debut de l'adresse.
+# Si votre OneStream n'est pas heberge en *.onestreamcloud.com, ajoutez son adresse ci-dessous
+# (exemple : onestream.votre-societe.fr), enregistrez, puis relancez Lancer-Outil.cmd.
+# Si ce fichier est supprime, le relais accepte tout serveur https : deconseille.
+*.onestreamcloud.com

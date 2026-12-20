@@ -10,20 +10,23 @@
 </head>
 <body>
 <header class="bar">
-  <div class="brand">Outil OneStream <span class="muted">· métadonnées</span></div>
+  <div class="brand">Outil OneStream <span class="muted">· v__VERSION__</span></div>
   <div class="bar-right">
     <span id="modeBadge" class="badge"></span>
     <span id="envBadge" class="badge"></span>
+    <button id="idBadge" class="id-badge" type="button" title="Qui suis-je, où suis-je ?"></button>
   </div>
 </header>
 <div id="prodBanner" class="prod-banner" hidden>PRODUCTION : chaque application modifie réellement OneStream.</div>
 <nav class="tabs" id="tabs">
   <button data-tab="start">Démarrer</button>
-  <button data-tab="connexion">1 · Connexion</button>
+  <button data-tab="connexion">Connexion</button>
+  <button data-tab="referentiel">Référentiel</button>
   <button data-tab="rename">Renommage</button>
   <button data-tab="add_entity">Ajout d'entités</button>
   <button data-tab="add_account">Ajout de comptes</button>
   <button data-tab="add_member">Ajout de membres</button>
+  <button data-tab="conso">Consolidation</button>
   <button data-tab="journal">Journal</button>
   <button data-tab="aide">Aide</button>
 </nav>
@@ -37,10 +40,11 @@
         <p>Le <b>mode démonstration</b> simule un OneStream fictif. Vous pouvez tout essayer : lire les membres, contrôler, faire un dry run, appliquer.</p>
         <button class="primary" id="startDemo">Utiliser la démonstration</button></div>
       <div class="card"><h3>Se connecter à OneStream</h3>
-        <p>Renseignez l'adresse, l'application et votre clé, puis cliquez sur « Tester la connexion ». Commencez par un environnement de <b>test</b>.</p>
+        <p>Renseignez l'adresse, l'application et votre clé, puis cliquez sur « Se connecter ». L'outil vérifie qui vous êtes et récupère tout le paramétrage. Commencez par un environnement de <b>test</b>.</p>
         <button id="startReal">Configurer la connexion</button></div>
       <div class="card"><h3>Comment ça marche</h3>
         <ol class="small">
+          <li><b>Se connecter</b> : identité vérifiée, dimensions et cubes récupérés</li>
           <li><b>Choisir</b> la dimension et <b>lire</b> ses membres</li>
           <li><b>Sélectionner</b> les membres dans la liste (ou coller depuis Excel)</li>
           <li><b>Contrôler</b> : l'outil signale les erreurs</li>
@@ -105,23 +109,38 @@
           <label>Taille des lots <input id="f_chunkSize" type="number" min="1" max="500"></label>
           <label>Longueur max. d'une description <input id="f_maxDescriptionLength" type="number" min="1"></label>
         </div>
+        <h3 style="margin-top:18px">Lecture du paramétrage (lecture seule, base Application)</h3>
+        <p class="small muted">Requêtes utilisées à la connexion pour retrouver dimensions, cubes et scénarios. À n'adapter qu'avec l'administrateur si votre version de OneStream diffère.</p>
+        <div class="form">
+          <label>Dimensions <textarea id="f_sql_dims" rows="3"></textarea></label>
+          <label>Cubes <textarea id="f_sql_cubes" rows="3"></textarea></label>
+          <label>Dimensions de chaque cube <textarea id="f_sql_cubeDims" rows="3"></textarea></label>
+          <label>Scénarios <textarea id="f_sql_scenarios" rows="3"></textarea></label>
+        </div>
       </details>
     </div>
     <div class="card">
+      <div class="row">
+        <button class="primary" id="connectBtn">Se connecter et tout récupérer</button>
+        <label class="check small"><input type="checkbox" id="readAllMembers" checked> lire aussi les membres de toutes les dimensions</label>
+      </div>
+      <ul id="testResult" class="checklist"></ul>
+    </div>
+    <div class="card">
       <h3>Dimensions proposées dans les formulaires</h3>
-      <p class="small muted">Chaque ligne devient un choix dans les onglets. Le type détermine les formulaires concernés : tous les types pour le renommage, Entity pour les entités, Account pour les comptes, Flow et UD1 à UD8 pour l'ajout de membres.
-        Le nom doit être exactement celui de la dimension dans OneStream.</p>
+      <div class="row small" style="margin-bottom:8px">
+        <label class="check"><input type="radio" name="dimSource" value="auto"> Automatique : lues dans OneStream à chaque connexion (recommandé)</label>
+        <label class="check"><input type="radio" name="dimSource" value="manual"> Manuelle : liste saisie ci-dessous (secours)</label>
+      </div>
       <div id="dimsEditor"></div>
     </div>
     <div class="card">
       <div class="row">
-        <button class="primary" id="saveCfg">Enregistrer le profil</button>
-        <button id="testCfg">Tester la connexion</button>
+        <button id="saveCfg">Enregistrer le profil</button>
         <button id="exportCfg">Exporter la configuration</button>
         <label class="btn">Importer une configuration <input type="file" id="importCfg" accept=".json" hidden></label>
         <button id="resetDemo">Réinitialiser la démonstration</button>
       </div>
-      <ul id="testResult" class="checklist"></ul>
     </div>
   </section>
 
@@ -129,6 +148,8 @@
   <section data-panel="add_entity"></section>
   <section data-panel="add_account"></section>
   <section data-panel="add_member"></section>
+  <section data-panel="referentiel"></section>
+  <section data-panel="conso"></section>
 
   <section data-panel="journal">
     <h1>Journal des exécutions</h1>
@@ -155,6 +176,8 @@
           <dt>Dry run</dt><dd>« Répétition à blanc » : OneStream vérifie chaque ligne et dit ce qu'il ferait, <b>sans rien modifier</b>.</dd>
           <dt>Appliquer</dt><dd>Modification réelle. Elle n'est possible qu'après un dry run réussi sur exactement les mêmes lignes.</dd>
           <dt>Conflit</dt><dd>La valeur a été modifiée dans OneStream depuis la lecture de la liste. Relisez la liste, puis recommencez.</dd>
+          <dt>Badge en haut à droite</dt><dd>Qui est connecté (selon OneStream), sur quelle application et quand cela a été vérifié. Un clic affiche tout le contexte.</dd>
+          <dt>Référentiel</dt><dd>Les dimensions, cubes et scénarios lus dans OneStream à la connexion, et tous les membres : à consulter, comparer et télécharger.</dd>
           <dt>Journal</dt><dd>La trace de chaque exécution : qui, quand, pourquoi, et pour chaque ligne la valeur avant, la valeur après et le résultat.</dd>
         </dl></div>
       <div class="card"><h3>En cas de problème</h3>
@@ -171,7 +194,7 @@
 </main>
 
 <div id="modal" class="modal" hidden>
-  <div class="modal-box">
+  <div class="modal-box" id="modalBox">
     <h2 id="modalTitle"></h2>
     <div id="modalBody"></div>
     <div class="row" style="justify-content:flex-end;margin-top:16px">
@@ -189,5 +212,7 @@
 </div>
 <script>/*@CORE*/</script>
 <script>/*@APP*/</script>
+<script>/*@REFERENTIEL*/</script>
+<script>/*@CONSO*/</script>
 </body>
 </html>

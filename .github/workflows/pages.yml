@@ -28,6 +28,8 @@ jobs:
         run: node --test tests/core.test.mjs
       - name: Fichiers generes a jour (page unique, fiches, zip)
         run: node build/build.mjs --check
+      - name: Scenario navigateur complet (mode demonstration, Chrome sans interface)
+        run: node tests/ui/scenario.mjs "$(command -v google-chrome || command -v chromium)"
       - name: Zip a telecharger (regenere)
         run: node build/build.mjs
       - uses: actions/configure-pages@v5

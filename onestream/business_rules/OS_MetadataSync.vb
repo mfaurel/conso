@@ -7,7 +7,7 @@
 '
 ' Variables de substitution recues (args.NameValuePairs) :
 '   RunId        identifiant de l'execution (sert de cle dans le journal)
-'   Mode         Ping | Extract | DryRun | Apply
+'   Mode         Ping (renvoie aussi l'identite de l'utilisateur) | Extract | DryRun | Apply
 '   ChangeType   ud7_rename | add_entity | add_account | extract
 '   DimType      UD7 | Entity | Account ...
 '   DimName      nom de la dimension OneStream
@@ -47,6 +47,7 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
 
         Private Const LOG_TABLE As String = "XFC_MetadataSyncLog"
         Private Const ENABLE_CREATE As Boolean = False   ' passer a True apres validation en dev
+        Private Const RULE_VERSION As String = "2"      ' lu par l'outil (panneau "Ou suis-je ?")
         ' Utilisateurs autorises a APPLIQUER (mode Apply). Ferme par defaut : liste vide = aucune
         ' application possible. Ex. {"jdupont", "mmartin"}. Tous les autres peuvent seulement faire
         ' Ping, Extract et DryRun (lecture seule).
@@ -67,6 +68,7 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
                 If String.IsNullOrWhiteSpace(ctx.RunId) Then Throw New XFException(si, "OS_MetadataSync : RunId manquant.")
                 If ctx.Mode = "Ping" Then
                     InsertLog(si, ctx, 0, "", Nothing, Nothing, "pong", "Regle joignable.")
+                    WriteIdentity(si, ctx)
                     Return Nothing
                 End If
                 If ctx.Mode <> "Extract" AndAlso ctx.Mode <> "DryRun" AndAlso ctx.Mode <> "Apply" Then
@@ -289,6 +291,35 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
             Using dbConn As DbConnInfo = BRApi.Database.CreateApplicationDbConnInfo(si)
                 BRApi.Database.ExecuteActionQuery(dbConn, sql, p, False, True)
             End Using
+        End Sub
+
+        '------------------------------------------------------------------------------- identite (mode Ping)
+        ' Une ligne "info" par propriete : l'outil affiche qui est connecte, sur quelle application, avec
+        ' quels droits. Chaque lecture est protegee : si un appel BRApi differe dans votre version, la
+        ' propriete est simplement absente et le Ping reste valide. Appels a confirmer a la compilation.
+        Private Sub WriteIdentity(ByVal si As SessionInfo, ByVal ctx As RunContext)
+            Dim info As New List(Of KeyValuePair(Of String, String))
+            info.Add(New KeyValuePair(Of String, String)("UserName", si.UserName))
+            info.Add(New KeyValuePair(Of String, String)("CanApply", APPLY_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase).ToString()))
+            info.Add(New KeyValuePair(Of String, String)("RuleVersion", RULE_VERSION))
+            TryAdd(info, "AppName", Function() si.AppToken.AppName)
+            TryAdd(info, "FullName", Function() BRApi.Security.Admin.GetUser(si, si.UserName).User.Description)
+            TryAdd(info, "Email", Function() BRApi.Security.Admin.GetUser(si, si.UserName).User.Email)
+            TryAdd(info, "Groups", Function() String.Join("; ", BRApi.Security.Admin.GetUser(si, si.UserName).ParentGroups.Values.Select(Function(g) g.Name)))
+            Dim lineNo As Integer = 1
+            For Each kv In info
+                InsertLog(si, ctx, lineNo, kv.Key, Nothing, kv.Value, "info", Nothing)
+                lineNo += 1
+            Next
+        End Sub
+
+        Private Sub TryAdd(ByVal info As List(Of KeyValuePair(Of String, String)), ByVal key As String, ByVal getter As Func(Of String))
+            Try
+                Dim v As String = getter()
+                If Not String.IsNullOrWhiteSpace(v) Then info.Add(New KeyValuePair(Of String, String)(key, v))
+            Catch
+                ' propriete indisponible dans cette version : ignoree
+            End Try
         End Sub
 
         Private Class RunContext

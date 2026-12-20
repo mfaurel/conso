@@ -9,22 +9,24 @@
 <body>
 <main class="wrap">
 <h1>Feuille de route</h1>
-<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Rien n'est encore engagé : cette liste sert à choisir ensemble le prochain lot.
-La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l'identité de connexion et la confirmation avant exécution.</p>
+<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
+les autres servent à choisir ensemble le prochain lot.</p>
 <div class="kpis">
-  <div class="kpi"><b>71</b><span>éléments</span></div>
-  <div class="kpi"><b>24</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>35</b><span>P2 · Ensuite</span></div><div class="kpi"><b>12</b><span>P3 · Si utile</span></div>
-  <div class="kpi"><b>9</b><span>demandés</span></div>
-  <div class="kpi"><b>17</b><span>dépendent de OneStream ou de l'admin</span></div>
+  <div class="kpi"><b>76</b><span>éléments</span></div>
+  <div class="kpi"><b>23</b><span>livrés</span></div>
+  <div class="kpi"><b>27</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>36</b><span>P2 · Ensuite</span></div><div class="kpi"><b>13</b><span>P3 · Si utile</span></div>
+  <div class="kpi"><b>12</b><span>demandés</span></div>
+  <div class="kpi"><b>20</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
 <div class="card"><div class="row">
   <label>Priorité <select id="fPrio"><option value="">Toutes</option><option value="P1">P1 · Prochain lot</option><option value="P2">P2 · Ensuite</option><option value="P3">P3 · Si utile</option></select></label>
+  <label>État <select id="fDone"><option value="">Tous</option><option value="0">À faire</option><option value="1">Livrés</option></select></label>
   <label>Type <select id="fType"><option value="">Tous</option><option value="feat">Fonctionnalité</option><option value="qol">Confort d'usage</option><option value="test">Test</option><option value="secu">Sécurité</option><option value="admin">OneStream / admin</option><option value="doc">Documentation</option><option value="maint">Mise à jour</option></select></label>
   <span class="small muted">Effort : S = moins d'une journée, M = quelques jours, L = une semaine ou plus.</span>
 </div>
 <p class="small" style="margin:10px 0 0">Thèmes : <a href="#ID">Savoir qui est connecté, et où</a> · <a href="#EX">Exécuter en sachant exactement ce qui va se passer</a> · <a href="#NAV">Voir la structure : arborescence et contexte</a> · <a href="#FN">Nouvelles fonctionnalités métier</a> · <a href="#QOL">Confort d'usage</a> · <a href="#TST">Tests et qualité</a> · <a href="#SEC">Sécurité</a> · <a href="#OPS">OneStream et administration</a> · <a href="#DOC">Documentation et mises à jour</a></p></div>
 <h2>Aperçu : connexion, confirmation et compte rendu</h2>
-<p class="small muted">Maquette des trois éléments prioritaires (ID-01, EX-01, EX-06). Valeurs fictives.</p>
+<p class="small muted">Maquette des trois éléments ID-01, EX-01 et EX-06, livrés en version 0.6.0 : à essayer dans la démonstration. Valeurs fictives.</p>
 <div class="grid">
   <div class="card"><h3>Badge en haut à droite</h3>
     <p><span class="badge test">TEST</span> <span class="badge" style="background:var(--ok-soft);color:var(--ok)">● connecté</span></p>
@@ -47,55 +49,55 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="feat" data-prio="P1">
+<tbody><tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">ID-01</td>
-<td><b>Badge de connexion en haut à droite</b> <span class="pill warn">demandé</span><div class="small muted">Affiche en permanence : utilisateur OneStream (identifiant), nom et prénom, application, environnement (TEST / PRODUCTION) et heure de la dernière vérification. Gris = non vérifié, vert = vérifié, orange = vérification ancienne, rouge = clé refusée.</div></td>
+<td><b>Badge de connexion en haut à droite</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Affiche en permanence : utilisateur OneStream (identifiant), nom et prénom, application, environnement (TEST / PRODUCTION) et heure de la dernière vérification. Gris = non vérifié, vert = vérifié, orange = vérification ancienne, rouge = clé refusée.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="admin" data-prio="P1">
+<tr data-type="admin" data-prio="P1" data-done="1">
 <td class="mono small">ID-02</td>
-<td><b>Récupérer l'identité complète de l'utilisateur</b> <span class="pill warn">demandé</span><div class="small muted">Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, e-mail et groupes de sécurité de l'utilisateur, nom de l'application, version du serveur. Les appels exacts de l'API des règles sont à confirmer à la compilation.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
+<td><b>Récupérer l'identité complète de l'utilisateur</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, e-mail et groupes de sécurité de l'utilisateur, nom de l'application, version du serveur. Les appels exacts de l'API des règles sont à confirmer à la compilation.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">ID-03</td>
-<td><b>Panneau « Où suis-je ? » en un clic sur le badge</b> <span class="pill warn">demandé</span><div class="small muted">Adresse du serveur, application, profil, type de clé, version d'API, séquence, table de journal, dimension et filtre en cours, nombre de membres lus et date de lecture, relais actif ou non, utilisateur Windows du poste.</div></td>
+<td><b>Panneau « Où suis-je ? » en un clic sur le badge</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Adresse du serveur, application, profil, type de clé, version d'API, séquence, table de journal, dimension et filtre en cours, nombre de membres lus et date de lecture, relais actif ou non, utilisateur Windows du poste.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P1">
+<tr data-type="secu" data-prio="P1" data-done="1">
 <td class="mono small">ID-04</td>
-<td><b>Alerte d'incohérence d'identité</b> <span class="pill warn">demandé</span><div class="small muted">Avertir si l'utilisateur OneStream renvoyé ne correspond pas au nom saisi pour le journal ou à l'utilisateur Windows, ou si l'application renvoyée diffère de celle du profil (clé d'un autre environnement).</div></td>
+<td><b>Alerte d'incohérence d'identité</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Avertir si l'utilisateur OneStream renvoyé ne correspond pas au nom saisi pour le journal ou à l'utilisateur Windows, ou si l'application renvoyée diffère de celle du profil (clé d'un autre environnement).</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">ID-05</td>
-<td><b>Afficher les droits effectifs</b><div class="small muted">Lire / dry run / appliquer : le Ping indique si l'utilisateur figure dans la liste autorisée à appliquer. Le bouton Appliquer est expliqué (« vous n'êtes pas autorisé à appliquer, voir l'administrateur ») au lieu d'échouer à l'exécution.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
+<td><b>Afficher les droits effectifs</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Lire / dry run / appliquer : le Ping indique si l'utilisateur figure dans la liste autorisée à appliquer. Le bouton Appliquer est expliqué (« vous n'êtes pas autorisé à appliquer, voir l'administrateur ») au lieu d'échouer à l'exécution.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">ID-06</td>
 <td><b>Revérification automatique</b><div class="small muted">Ping silencieux avant chaque dry run ou application, et toutes les 10 minutes quand la page est ouverte. Un 401 fait passer le badge au rouge avec le message « clé expirée, recollez-la ».</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P3">
+<tr data-type="qol" data-prio="P3" data-done="0">
 <td class="mono small">ID-07</td>
 <td><b>Expiration des jetons OAuth</b><div class="small muted">Pour un jeton OAuth au format JWT, lire sa date d'expiration localement et afficher un compte à rebours. Les PAT OneStream sont opaques : rien à décoder, seule la revérification fait foi.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P1">
+<tr data-type="secu" data-prio="P1" data-done="1">
 <td class="mono small">ID-08</td>
-<td><b>Changement de profil = déconnexion explicite</b><div class="small muted">Passer d'un profil à l'autre efface la clé en mémoire et les listes chargées, pour ne jamais envoyer à la production une clé ou une liste de test.</div></td>
+<td><b>Changement de profil = déconnexion explicite</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Passer d'un profil à l'autre efface la clé en mémoire et les listes chargées, pour ne jamais envoyer à la production une clé ou une liste de test.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P3">
+<tr data-type="qol" data-prio="P3" data-done="0">
 <td class="mono small">ID-09</td>
 <td><b>Filigrane PRODUCTION</b><div class="small muted">En plus du bandeau rouge, un filigrane discret en fond de page quand le profil est marqué production.</div></td>
 <td class="small">Confort d'usage</td>
@@ -105,61 +107,61 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="feat" data-prio="P1">
+<tbody><tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-01</td>
-<td><b>Fenêtre de confirmation récapitulative</b> <span class="pill warn">demandé</span><div class="small muted">Pour le dry run et l'application : environnement, utilisateur OneStream, application, processus, dimension (nom, type, filtre), nombre de lignes par statut, aperçu avant → après des premières lignes, motif, empreinte du lot. Boutons « Annuler » et « Exécuter ».</div></td>
+<td><b>Fenêtre de confirmation récapitulative</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Pour le dry run et l'application : environnement, utilisateur OneStream, application, processus, dimension (nom, type, filtre), nombre de lignes par statut, aperçu avant → après des premières lignes, motif, empreinte du lot. Boutons « Annuler » et « Exécuter ».</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-02</td>
-<td><b>Résultat prévu dans la confirmation d'application</b> <span class="pill warn">demandé</span><div class="small muted">La fenêtre d'application reprend le résultat du dry run : « 42 descriptions seront modifiées, 3 lignes inchangées ignorées, 0 erreur ».</div></td>
+<td><b>Résultat prévu dans la confirmation d'application</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">La fenêtre d'application reprend le résultat du dry run : « 42 descriptions seront modifiées, 3 lignes inchangées ignorées, 0 erreur ».</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-03</td>
-<td><b>Ce qui ne sera pas fait</b><div class="small muted">Lister dans la confirmation les lignes exclues (inchangées, en erreur) pour éviter les surprises.</div></td>
+<td><b>Ce qui ne sera pas fait</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Lister dans la confirmation les lignes exclues (inchangées, en erreur) pour éviter les surprises.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-04</td>
-<td><b>Réversibilité annoncée</b><div class="small muted">La confirmation précise si l'action se défait depuis l'outil (renommage : retour arrière en un clic) ou non (création de membre : suppression manuelle dans OneStream).</div></td>
+<td><b>Réversibilité annoncée</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">La confirmation précise si l'action se défait depuis l'outil (renommage : retour arrière en un clic) ou non (création de membre : suppression manuelle dans OneStream).</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P2">
+<tr data-type="secu" data-prio="P2" data-done="1">
 <td class="mono small">EX-05</td>
-<td><b>Case « J'ai relu » et délai en production</b><div class="small muted">En production : case à cocher obligatoire en plus de la saisie du nom de l'environnement, et bouton Exécuter actif après 3 secondes.</div></td>
+<td><b>Case « J'ai relu » avant application</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Case à cocher obligatoire avant toute application, en plus de la saisie du nom de l'environnement en production.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-06</td>
-<td><b>Compte rendu d'audit après exécution</b> <span class="pill warn">demandé</span><div class="small muted">Fenêtre de fin : identifiant du lot, durée, utilisateur OneStream, résultats par statut, anomalies en tête, emplacement des fichiers de journal, boutons « Copier le résumé » (pour un ticket ou un e-mail) et « Imprimer / PDF ».</div></td>
+<td><b>Compte rendu d'audit après exécution</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Fenêtre de fin : identifiant du lot, durée, utilisateur OneStream, résultats par statut, anomalies en tête, emplacement des fichiers de journal, boutons « Copier le résumé » (pour un ticket ou un e-mail) et « Imprimer / PDF ».</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">EX-07</td>
-<td><b>Vérification automatique après application</b><div class="small muted">L'outil relit déjà la liste. Ajouter la comparaison attendu / obtenu et afficher « 0 écart » ou la liste des écarts.</div></td>
+<td><b>Vérification automatique après application</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">L'outil relit déjà la liste. Ajouter la comparaison attendu / obtenu et afficher « 0 écart » ou la liste des écarts.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P2">
+<tr data-type="feat" data-prio="P2" data-done="0">
 <td class="mono small">EX-08</td>
 <td><b>Détail technique dépliable</b><div class="small muted">Pour la transparence : adresse appelée, séquence, paramètres envoyés (jamais la clé), nombre de paquets et taille des données.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">EX-09</td>
 <td><b>Barre de progression et arrêt propre</b><div class="small muted">Pourcentage par paquet et bouton « Arrêter après le paquet en cours » pour les gros lots. Le journal indique où l'exécution s'est arrêtée.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">EX-10</td>
 <td><b>Confirmation légère pour les lectures</b><div class="small muted">La lecture ne modifie rien : pas de fenêtre, mais un rappel de la cible dans le bouton (« Lire UD7_Principal sur TEST »).</div></td>
 <td class="small">Confort d'usage</td>
@@ -169,37 +171,37 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Savoir sur quel membre, quel parent et quelle branche on agit.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P1">
+<tbody><tr data-type="qol" data-prio="P1" data-done="1">
 <td class="mono small">NAV-01</td>
-<td><b>Fil d'Ariane sur chaque formulaire</b> <span class="pill warn">demandé</span><div class="small muted">Environnement › Application › Dimension › Processus, toujours visible au-dessus du tableau.</div></td>
+<td><b>Fil d'Ariane sur chaque formulaire</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Environnement › Application › Dimension › Processus, toujours visible au-dessus du tableau.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P1">
+<tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">NAV-02</td>
-<td><b>Vue en arbre de la dimension</b> <span class="pill warn">demandé</span><div class="small muted">Afficher la liste lue sous forme d'arbre dépliable (parents / enfants), avec recherche. Le choix d'un membre ou d'un parent peut se faire dans l'arbre.</div></td>
+<td><b>Vue en arbre de la dimension</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Afficher la liste lue sous forme d'arbre dépliable (parents / enfants), avec recherche. Le choix d'un membre ou d'un parent peut se faire dans l'arbre.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">NAV-03</td>
 <td><b>Chemin complet du membre</b><div class="small muted">Dans le sélecteur et le tableau : Root › Groupe › Sous-groupe › membre, pour lever les ambiguïtés entre membres de libellé proche.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">NAV-04</td>
 <td><b>Fiche membre au survol</b><div class="small muted">Description, parent, nombre d'enfants, propriétés principales (devise, type de compte, IC) lorsqu'elles sont lues.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2">
+<tr data-type="admin" data-prio="P2" data-done="0">
 <td class="mono small">NAV-05</td>
 <td><b>Lecture des propriétés des membres</b><div class="small muted">Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P3">
+<tr data-type="feat" data-prio="P3" data-done="0">
 <td class="mono small">NAV-06</td>
 <td><b>Parents multiples</b><div class="small muted">Gérer les membres présents sous plusieurs parents (hiérarchies alternatives) dans l'arbre et les contrôles.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
@@ -209,68 +211,98 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Étendre ce que l'outil sait faire, toujours avec liste, contrôle, dry run, application et journal.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="admin" data-prio="P1">
+<tbody><tr data-type="feat" data-prio="P1" data-done="1">
 <td class="mono small">FN-01</td>
+<td><b>Lecture automatique du paramétrage à la connexion</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Dimensions, cubes, correspondance cube / type de dimension (UD1 = Fonctions…) et scénarios lus dans OneStream à chaque connexion : rien n'est saisi en dur, une dimension ajoutée dans OneStream apparaît dans l'outil. Requêtes modifiables dans les paramètres avancés.</div></td>
+<td class="small">Fonctionnalité</td>
+<td><span class="pill err">P1</span></td>
+<td class="small" title="quelques jours">M</td></tr>
+<tr data-type="feat" data-prio="P1" data-done="1">
+<td class="mono small">FN-02</td>
+<td><b>Onglet Référentiel</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Tout le paramétrage et tous les membres en lecture, arborescences, téléchargement CSV, comparaison avec un export précédent ou avec un autre profil (TEST / PRODUCTION).</div></td>
+<td class="small">Fonctionnalité</td>
+<td><span class="pill err">P1</span></td>
+<td class="small" title="quelques jours">M</td></tr>
+<tr data-type="feat" data-prio="P1" data-done="1">
+<td class="mono small">FN-03</td>
+<td><b>Consolidation planifiée</b> <span class="pill ok">livré v0.6.0</span> <span class="pill warn">demandé</span><div class="small muted">Lancement à la demande ou à des créneaux (7 h, 13 h, 18 h, 22 h…), suivi lancement / réception / fin, contrôles lus après consolidation, notifications du navigateur, historique et fichiers de journal. Séquence OS_ConsoAuto à créer par l'administrateur.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
+<td class="small">Fonctionnalité</td>
+<td><span class="pill err">P1</span></td>
+<td class="small" title="une semaine ou plus">L</td></tr>
+<tr data-type="admin" data-prio="P2" data-done="0">
+<td class="mono small">FN-04</td>
+<td><b>Consolidation planifiée côté serveur</b><div class="small muted">Alternative sans poste allumé : planifier la séquence OS_ConsoAuto dans le Task Scheduler de OneStream ; l'outil ne sert plus qu'à lire les rapports et alerter.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
+<td class="small">OneStream / admin</td>
+<td><span class="pill warn">P2</span></td>
+<td class="small" title="moins d'une journée">S</td></tr>
+<tr data-type="feat" data-prio="P3" data-done="0">
+<td class="mono small">FN-05</td>
+<td><b>Alerte par e-mail ou Teams en fin de consolidation</b><div class="small muted">Depuis la règle OS_ConsoAuto (envoi par le serveur OneStream), pour être prévenu sans l'outil ouvert.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
+<td class="small">Fonctionnalité</td>
+<td><span class="pill info">P3</span></td>
+<td class="small" title="quelques jours">M</td></tr>
+<tr data-type="admin" data-prio="P1" data-done="0">
+<td class="mono small">FN-06</td>
 <td><b>Activer la création de membres</b><div class="small muted">Valider CreateMember en environnement de test, puis activer l'application réelle pour les entités, comptes et membres.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-02</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-07</td>
 <td><b>Lot multi-dimensions</b><div class="small muted">Un seul fichier avec une colonne « dimension » : l'outil le découpe en lots, un par dimension, avec un dry run et une confirmation communs.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-03</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-08</td>
 <td><b>Descriptions par langue</b><div class="small muted">Renommer les descriptions fr-FR, en-US… en plus de la description par défaut.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-04</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-09</td>
 <td><b>Déplacer un membre (changer de parent)</b><div class="small muted">Avec contrôle de cycle et aperçu de l'arbre avant / après.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-05</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-10</td>
 <td><b>Modifier des propriétés</b><div class="small muted">Devise d'entité, type de compte, caractère IC, textes. Même circuit que le renommage, avec retour arrière.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-06</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-11</td>
 <td><b>Comparer deux environnements</b><div class="small muted">Lire la même dimension sur TEST et PRODUCTION et afficher les écarts (membres manquants, descriptions, parents). Génère au choix les lignes pour aligner l'un sur l'autre.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-07</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-12</td>
 <td><b>Comparer à un référentiel Excel</b><div class="small muted">Importer le référentiel de la DAF et produire automatiquement les lignes de renommage ou d'ajout nécessaires.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-08</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-13</td>
 <td><b>Promouvoir un lot de TEST vers PRODUCTION</b><div class="small muted">Rejouer un journal appliqué en test sur la production, avec un nouveau dry run obligatoire.</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P2">
-<td class="mono small">FN-09</td>
+<tr data-type="feat" data-prio="P2" data-done="0">
+<td class="mono small">FN-14</td>
 <td><b>Contrôle du périmètre détenu à 100 %</b><div class="small muted">Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P3">
-<td class="mono small">FN-10</td>
+<tr data-type="qol" data-prio="P3" data-done="0">
+<td class="mono small">FN-15</td>
 <td><b>Motifs prédéfinis</b><div class="small muted">Liste de motifs fréquents (clôture mensuelle, demande DAF, correction) et numéro de ticket.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P3">
-<td class="mono small">FN-11</td>
+<tr data-type="feat" data-prio="P3" data-done="0">
+<td class="mono small">FN-16</td>
 <td><b>Désactivation / suppression de membres</b><div class="small muted">À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill info">P3</span></td>
@@ -279,61 +311,61 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Rendre la saisie plus rapide et moins sujette aux erreurs.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="qol" data-prio="P1">
+<tbody><tr data-type="qol" data-prio="P1" data-done="1">
 <td class="mono small">QOL-01</td>
-<td><b>Filtrer le tableau</b><div class="small muted">Afficher seulement les erreurs, les avertissements ou les lignes à traiter ; recherche dans le tableau.</div></td>
+<td><b>Filtrer le tableau</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Afficher seulement les erreurs, les avertissements ou les lignes à traiter ; recherche dans le tableau.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-02</td>
 <td><b>Annuler la dernière saisie</b><div class="small muted">Ctrl+Z sur le tableau (ajouts, suppressions, remplacements en masse).</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-03</td>
 <td><b>Glisser-déposer un CSV</b><div class="small muted">Déposer un fichier sur le tableau ou sur la zone « liste actuelle ».</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-04</td>
 <td><b>Coller dans une cellule</b><div class="small muted">Ctrl+V d'un bloc Excel directement dans le tableau, à partir de la cellule sélectionnée.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="qol" data-prio="P3">
+<tr data-type="qol" data-prio="P3" data-done="0">
 <td class="mono small">QOL-05</td>
 <td><b>Tri des colonnes</b><div class="small muted">Cliquer sur un en-tête pour trier.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P1">
+<tr data-type="qol" data-prio="P1" data-done="1">
 <td class="mono small">QOL-06</td>
-<td><b>Avertir avant de quitter</b><div class="small muted">Prévenir si une exécution est en cours ou si un dry run n'a pas été appliqué.</div></td>
+<td><b>Avertir avant de quitter</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Prévenir si une exécution est en cours ou si un dry run n'a pas été appliqué.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P3">
+<tr data-type="qol" data-prio="P3" data-done="0">
 <td class="mono small">QOL-07</td>
 <td><b>Indicateur « brouillon enregistré »</b><div class="small muted">Le brouillon est déjà sauvegardé automatiquement : l'afficher, avec l'heure.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P3">
+<tr data-type="qol" data-prio="P3" data-done="0">
 <td class="mono small">QOL-08</td>
 <td><b>Raccourcis clavier</b><div class="small muted">Ajouter une ligne, ouvrir le sélecteur, lancer le dry run. Liste des raccourcis dans l'aide.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-09</td>
 <td><b>Aide contextuelle</b><div class="small muted">Un « ? » à côté de chaque champ de connexion, avec l'explication et un exemple.</div></td>
 <td class="small">Confort d'usage</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="qol" data-prio="P2">
+<tr data-type="qol" data-prio="P2" data-done="0">
 <td class="mono small">QOL-10</td>
 <td><b>Listes très longues</b><div class="small muted">Sélecteur rapide au-delà de 300 membres (affichage progressif) et stockage de listes au-delà de la limite du navigateur.</div></td>
 <td class="small">Confort d'usage</td>
@@ -343,55 +375,55 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Prouver que chaque version fonctionne avant de la publier.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="test" data-prio="P1">
+<tbody><tr data-type="test" data-prio="P1" data-done="1">
 <td class="mono small">TST-01</td>
-<td><b>Scénario navigateur dans le dépôt et la CI</b><div class="small muted">Le scénario complet de démonstration (lecture, sélecteur, dry run, application, retour arrière, changement de dimension) tourne aujourd'hui sur poste. Le versionner et l'exécuter dans GitHub Actions à chaque modification.</div></td>
+<td><b>Scénario navigateur dans le dépôt et la CI</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Le scénario complet de démonstration (lecture, sélecteur, dry run, application, retour arrière, changement de dimension) tourne aujourd'hui sur poste. Le versionner et l'exécuter dans GitHub Actions à chaque modification.</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P1">
+<tr data-type="test" data-prio="P1" data-done="0">
 <td class="mono small">TST-02</td>
 <td><b>Tests du relais PowerShell</b><div class="small muted">Tests Pester : clé de session, refus des cibles locales et http, écriture de journaux, nom de fichier malveillant, encodage.</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P1">
+<tr data-type="test" data-prio="P1" data-done="0">
 <td class="mono small">TST-03</td>
 <td><b>Recette de la règle en environnement de test</b><div class="small muted">Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P2">
+<tr data-type="test" data-prio="P2" data-done="0">
 <td class="mono small">TST-04</td>
 <td><b>Tests de volume</b><div class="small muted">5 000 et 20 000 membres : lecture, sélecteur, contrôle, découpage en paquets, durée.</div></td>
 <td class="small">Test</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2">
+<tr data-type="test" data-prio="P2" data-done="0">
 <td class="mono small">TST-05</td>
 <td><b>Tests d'encodage et de format</b><div class="small muted">Accents, fichiers Excel en ANSI ou UTF-8, BOM, séparateur virgule ou point-virgule, guillemets.</div></td>
 <td class="small">Test</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2">
+<tr data-type="test" data-prio="P2" data-done="0">
 <td class="mono small">TST-06</td>
 <td><b>Navigateurs</b><div class="small muted">Edge, Chrome, Firefox ; ouverture directe et via le relais.</div></td>
 <td class="small">Test</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P2">
+<tr data-type="test" data-prio="P2" data-done="0">
 <td class="mono small">TST-07</td>
 <td><b>Accessibilité</b><div class="small muted">Navigation complète au clavier, lecteurs d'écran, contrastes de la charte.</div></td>
 <td class="small">Test</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P1">
+<tr data-type="test" data-prio="P1" data-done="0">
 <td class="mono small">TST-08</td>
 <td><b>Poste verrouillé</b><div class="small muted">Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.</div><div class="small">Dépend de : Support informatique</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="test" data-prio="P3">
+<tr data-type="test" data-prio="P3" data-done="0">
 <td class="mono small">TST-09</td>
 <td><b>Analyse statique</b><div class="small muted">ESLint pour le JavaScript, PSScriptAnalyzer pour le relais, vérification des liens du site.</div></td>
 <td class="small">Test</td>
@@ -401,37 +433,37 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="secu" data-prio="P1">
+<tbody><tr data-type="secu" data-prio="P1" data-done="1">
 <td class="mono small">SEC-01</td>
-<td><b>Relais limité au serveur du profil</b><div class="small muted">Le relais n'accepte que l'adresse OneStream déclarée au démarrage, plus aucune autre cible https.</div></td>
+<td><b>Relais limité aux serveurs autorisés</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Le relais n'accepte que les adresses listées dans serveurs-autorises.txt (par défaut *.onestreamcloud.com), plus aucune autre cible https.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P2">
+<tr data-type="secu" data-prio="P2" data-done="0">
 <td class="mono small">SEC-02</td>
 <td><b>Politique de contenu (CSP) dans l'outil</b><div class="small muted">Interdire tout appel réseau autre que le relais ou le serveur du profil.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P2">
+<tr data-type="secu" data-prio="P2" data-done="0">
 <td class="mono small">SEC-03</td>
 <td><b>Bibliothèque de diagrammes intégrée au site</b><div class="small muted">Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P2">
+<tr data-type="secu" data-prio="P2" data-done="0">
 <td class="mono small">SEC-04</td>
 <td><b>Empreinte du zip publiée</b><div class="small muted">Publier l'empreinte SHA-256 du zip pour vérifier qu'il n'a pas été modifié.</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2">
+<tr data-type="admin" data-prio="P2" data-done="0">
 <td class="mono small">SEC-05</td>
 <td><b>Droits d'application par groupe OneStream</b><div class="small muted">Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P3">
+<tr data-type="secu" data-prio="P3" data-done="0">
 <td class="mono small">SEC-06</td>
 <td><b>Journal des appels du relais</b><div class="small muted">Tracer chaque appel (heure, cible, statut, durée), sans la clé.</div></td>
 <td class="small">Sécurité</td>
@@ -441,25 +473,25 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Ce que l'administrateur installe et maintient.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="admin" data-prio="P1">
+<tbody><tr data-type="admin" data-prio="P1" data-done="0">
 <td class="mono small">OPS-01</td>
 <td><b>Confirmer la version d'API et l'appel SQL</b><div class="small muted">Valider api-version et le point d'accès de lecture SQL sur la version OneStream de l'entreprise.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2">
+<tr data-type="admin" data-prio="P2" data-done="0">
 <td class="mono small">OPS-02</td>
 <td><b>Tableau de bord du journal dans OneStream</b><div class="small muted">Un tableau de bord qui affiche la table de journal (qui, quand, quoi), filtrable.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="admin" data-prio="P3">
+<tr data-type="admin" data-prio="P3" data-done="0">
 <td class="mono small">OPS-03</td>
 <td><b>Archivage de la table de journal</b><div class="small muted">Purge ou archivage au-delà d'une durée de conservation, et index pour les lectures.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2">
+<tr data-type="admin" data-prio="P2" data-done="0">
 <td class="mono small">OPS-04</td>
 <td><b>Paquet d'installation</b><div class="small muted">Export OneStream (règle, séquence, table) prêt à importer, plutôt qu'une installation manuelle.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
@@ -469,46 +501,46 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 <p class="small muted">Garder l'utilisateur non technique autonome.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="maint" data-prio="P1">
+<tbody><tr data-type="maint" data-prio="P1" data-done="1">
 <td class="mono small">DOC-01</td>
-<td><b>Numéro de version dans l'outil</b><div class="small muted">Version et date affichées dans l'outil, journal des changements sur le site.</div></td>
+<td><b>Numéro de version dans l'outil</b> <span class="pill ok">livré v0.6.0</span><div class="small muted">Version et date affichées dans l'outil, journal des changements sur le site.</div></td>
 <td class="small">Mise à jour</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="maint" data-prio="P2">
+<tr data-type="maint" data-prio="P2" data-done="0">
 <td class="mono small">DOC-02</td>
 <td><b>Versions publiées</b><div class="small muted">Une version GitHub par livraison, avec le zip attaché et la liste des nouveautés.</div></td>
 <td class="small">Mise à jour</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="doc" data-prio="P2">
+<tr data-type="doc" data-prio="P2" data-done="0">
 <td class="mono small">DOC-03</td>
 <td><b>Démonstration animée</b><div class="small muted">Courte animation du circuit complet sur l'accueil.</div></td>
 <td class="small">Documentation</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="doc" data-prio="P3">
+<tr data-type="doc" data-prio="P3" data-done="0">
 <td class="mono small">DOC-04</td>
 <td><b>Guide imprimable</b><div class="small muted">Version PDF du guide utilisateur.</div></td>
 <td class="small">Documentation</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="doc" data-prio="P2">
+<tr data-type="doc" data-prio="P2" data-done="0">
 <td class="mono small">DOC-05</td>
 <td><b>Glossaire</b><div class="small muted">Dry run, membre, parent, UD, séquence, PAT… expliqués simplement.</div></td>
 <td class="small">Documentation</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="maint" data-prio="P2">
+<tr data-type="maint" data-prio="P2" data-done="0">
 <td class="mono small">DOC-06</td>
 <td><b>Export et import de tous les profils</b><div class="small muted">Un seul fichier pour transmettre la configuration à un collègue (sans clé).</div></td>
 <td class="small">Mise à jour</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
 <script>
-  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value;
-    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t); }); };
-  document.getElementById("fPrio").onchange = f; document.getElementById("fType").onchange = f;
+  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value, d = document.getElementById("fDone").value;
+    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t) || (d && r.dataset.done !== d); }); };
+  ["fPrio", "fType", "fDone"].forEach((id) => (document.getElementById(id).onchange = f));
 </script>
 </main>
 <script src="assets/common.js" data-base=""></script>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consolidation planifiée – Outil OneStream</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="wrap">
+<p class="small"><a href="index.html">← Tous les processus</a></p>
+<h1>Consolidation planifiée</h1>
+<p><span class="pill ok">Disponible dans l'outil</span></p>
+<p class="lead">Lancer la consolidation à la demande ou à heures fixes (7 h, 13 h, 18 h, 22 h…), savoir qu'elle est partie puis terminée, lire les contrôles et être prévenu dans le navigateur.</p>
+<p><a class="btn primary" href="../outil.html#conso" target="_blank" rel="noopener">Voir en démonstration</a></p>
+<div class="grid">
+  <div class="card"><h3>Pour qui</h3><p class="small">Consolidateur senior</p></div>
+  <div class="card"><h3>Quand</h3><p class="small">Pendant la clôture, plusieurs fois par jour</p></div>
+  <div class="card"><h3>Données d'entrée</h3><div class="small"><ul><li>Cube, entité, scénario, période (M-1 par défaut)</li><li>Créneaux et jours</li><li>Contrôles : member script, valeur attendue, tolérance</li></ul></div></div>
+</div>
+<h2>Déroulé</h2>
+<ol class="steps"><li>Réglages et créneaux dans l'onglet Consolidation</li><li>Confirmation récapitulative</li><li>À l'heure prévue : revérification de la clé, lancement de la séquence</li><li>Notification « lancée » dès que OneStream a reçu la demande</li><li>Lecture du rapport de contrôle, notification « terminée » ou « terminée avec écarts »</li><li>Historique, CSV et fichiers dans journaux\conso</li></ol>
+<h2>Diagramme de séquence</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant P as Planificateur (page)
+  participant O as Outil
+  participant OS as OneStream
+  P-&gt;&gt;O: 13:00, créneau dû
+  O-&gt;&gt;OS: Ping (clé toujours valide ?)
+  O-&gt;&gt;OS: ExecuteSequence OS_ConsoAuto
+  OS-&gt;&gt;OS: Step=Start : ligne « started »
+  O-&gt;&gt;OS: suivi du journal
+  O--&gt;&gt;P: notification « consolidation lancée »
+  OS-&gt;&gt;OS: Consolidate
+  OS-&gt;&gt;OS: Step=Report : contrôles
+  O-&gt;&gt;OS: suivi du journal
+  OS--&gt;&gt;O: rapport (2 conformes, 0 écart)
+  O--&gt;&gt;P: notification « terminée » + historique
+</pre>
+<div class="grid">
+  <div class="card"><h3>Contrôles et garde-fous</h3><div class="small"><ul><li>Un seul onglet lance un créneau</li><li>Créneau manqué signalé, jamais rattrapé en silence</li><li>Droit de lancer réservé à CONSO_USERS</li></ul></div></div>
+  <div class="card"><h3>API OneStream utilisées</h3><div class="small mono"><ul><li>DataManagement/ExecuteSequence (OS_ConsoAuto)</li><li>DataProvider/GetAdoDataSetForSqlCommand (suivi)</li></ul></div></div>
+  <div class="card"><h3>Objets OneStream</h3><div class="small"><ul><li>Règle OS_ConsoAuto</li><li>Séquence OS_ConsoAuto en trois étapes</li></ul></div></div>
+  <div class="card"><h3>Limites connues</h3><div class="small"><ul><li>Page et relais ouverts, poste allumé ; sinon Task Scheduler de OneStream</li><li>Variables de substitution de l'étape Calculate à vérifier</li></ul></div></div>
+</div>
+</main>
+<script src="../assets/common.js" data-base="../"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif", primaryColor: "#faf8f5", primaryBorderColor: "#8a5a3b", primaryTextColor: "#141414", lineColor: "#6f675f", secondaryColor: "#f4ede6", tertiaryColor: "#ffffff", actorBkg: "#ffffff", actorBorder: "#141414", actorTextColor: "#141414", signalColor: "#141414", signalTextColor: "#141414", noteBkgColor: "#f4ede6", noteBorderColor: "#8a5a3b", labelBoxBkgColor: "#faf8f5", sequenceNumberColor: "#ffffff" }, securityLevel: "strict" });
+</script>
+</body>
+</html>

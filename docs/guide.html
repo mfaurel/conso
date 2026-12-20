@@ -49,8 +49,8 @@
     <li>Onglet <b>1 · Connexion</b>, choisissez le mode <i>OneStream réel</i>. Importez le fichier de configuration, ou remplissez les champs.</li>
     <li>Donnez un nom au profil (ex. <i>Test</i>) et choisissez son type. <b>Commencez toujours par un environnement de test.</b></li>
     <li>Collez votre clé. Elle n'est pas enregistrée : vous la recollerez à chaque ouverture, sauf si vous cochez la case pour la garder jusqu'à la fermeture du navigateur.</li>
-    <li>Vérifiez la liste <b>Dimensions proposées dans les formulaires</b> : UD7 principale, Entités et Comptes sont prévues par défaut. Ajoutez une ligne par dimension utile (Flow, UD1 à UD8…) avec son nom exact dans OneStream ; le filtre se remplit tout seul.</li>
-    <li>Cliquez sur <b>Tester la connexion</b>. Des coches vertes partout signifient que tout est prêt : le test lit aussi chaque dimension, les listes sont alors prêtes dans les formulaires. Sinon, le message dit quoi faire (voir aussi l'onglet <i>Aide</i>).</li>
+    <li>Cliquez sur <b>Se connecter et tout récupérer</b>. L'outil vérifie la clé, demande à OneStream qui vous êtes, puis lit <b>tout le paramétrage</b> (dimensions, cubes, scénarios) et les membres de chaque dimension. Rien n'est saisi à la main : si UD1 s'appelle « Fonctions » chez vous, c'est ce que proposent les formulaires, et une dimension ajoutée dans OneStream apparaît à la connexion suivante.</li>
+    <li>En haut à droite, le <b>badge</b> affiche votre nom, votre identifiant et l'application : vert = vérifié, orange = vérification ancienne, rouge = clé refusée. Un clic dessus ouvre <b>« Où suis-je ? »</b> : serveur, application, profil, droits, listes chargées.</li>
   </ol>
 
   <h2>4. Faire une modification (exemple : renommage UD7)</h2>
@@ -60,16 +60,28 @@
     <li>Cliquez sur <b>Ajouter des membres depuis la liste</b> : tapez quelques lettres pour filtrer, cochez les membres voulus, validez. Aucun code n'est à taper, donc pas de faute de frappe. La description actuelle est reprise comme point de départ : il ne reste qu'à la modifier.</li>
     <li>Autres possibilités : <i>Ajouter une ligne</i> puis cliquer sur la case « — choisir — », coller deux colonnes depuis Excel, ou importer le modèle rempli. Pour les ajouts d'entités, comptes ou membres, le <b>parent</b> se choisit de la même façon, et la devise, la méthode ou le type de compte dans une liste déroulante.</li>
     <li>Regardez la colonne <b>Contrôle</b>. Corrigez tout ce qui est en rouge directement dans le tableau. L'orange est un avertissement à lire.</li>
-    <li>Indiquez votre <b>nom</b> et le <b>motif</b> (ex. référence de la demande), puis cliquez sur <b>Lancer le dry run</b>. OneStream vérifie tout <b>sans rien modifier</b>.</li>
-    <li>Si le résultat est vert, cliquez sur <b>Appliquer</b> et confirmez. En production, il faut retaper le nom de l'environnement.</li>
-    <li>Le résultat s'affiche ligne par ligne. Le journal est enregistré automatiquement dans <code>journaux\AAAA-MM\</code> (CSV pour Excel) et récapitulé dans <code>journaux\historique.csv</code>.</li>
+    <li>Indiquez votre <b>nom</b> et le <b>motif</b> (ex. référence de la demande), puis cliquez sur <b>Lancer le dry run</b>. Une fenêtre récapitule ce qui va se passer (environnement, utilisateur, dimension, aperçu avant → après, lignes exclues) ; OneStream vérifie ensuite tout <b>sans rien modifier</b>.</li>
+    <li>Si le résultat est vert, cliquez sur <b>Appliquer</b>. La confirmation reprend le résultat du dry run et dit si l'action est réversible ; cochez « J'ai relu ». En production, il faut aussi retaper le nom de l'environnement.</li>
+    <li>Un <b>compte rendu</b> s'affiche : résultats, anomalies, et la vérification « 0 écart » faite en relisant OneStream. Il se copie (ticket, e-mail) ou s'imprime. Le journal est enregistré automatiquement dans <code>journaux\AAAA-MM\</code> (CSV pour Excel) et récapitulé dans <code>journaux\historique.csv</code>.</li>
   </ol>
   <div class="callout warn small">Si vous modifiez une ligne après le dry run, le bouton <i>Appliquer</i> se désactive : il faut relancer un dry run. C'est voulu, pour qu'on n'applique jamais autre chose que ce qui a été vérifié.</div>
 
-  <h2>5. Retrouver ce qui a été fait</h2>
+  <h2>5. Référentiel : tout voir, télécharger, comparer</h2>
+  <p>L'onglet <b>Référentiel</b> montre ce que contient OneStream : quelle dimension est derrière chaque UD dans chaque cube, les scénarios, et tous les membres (en arborescence). Boutons pour tout <b>télécharger en CSV</b> et pour <b>comparer</b> à un export précédent ou à un autre profil (par exemple TEST contre PRODUCTION) : membres ajoutés, supprimés, descriptions et parents modifiés.</p>
+
+  <h2>6. Consolidation automatique</h2>
+  <ol class="steps">
+    <li>Onglet <b>Consolidation</b> : choisissez le cube, l'entité sommet, le scénario et la période (« mois précédent » par défaut, recalculé à chaque lancement).</li>
+    <li>Indiquez les <b>heures</b> (ex. <code>07:00, 13:00, 18:00, 22:00</code>) et les jours, et les <b>contrôles</b> à lire après consolidation (ex. écart de bilan attendu à 0, tolérance 1).</li>
+    <li>Cliquez sur <b>Notifications</b> pour autoriser les alertes, puis sur <b>Activer la planification</b>. Vous êtes prévenu quand OneStream a reçu la demande, puis à la fin, avec le rapport.</li>
+    <li><b>Lancer maintenant</b> déclenche une consolidation tout de suite, avec la même confirmation.</li>
+  </ol>
+  <div class="callout warn small">La planification tourne dans la page : gardez l'outil et la fenêtre noire ouverts, ordinateur allumé. Un créneau manqué est signalé dans l'historique. Pour ne dépendre d'aucun poste, l'administrateur peut planifier la même séquence dans OneStream.</div>
+
+  <h2>7. Retrouver ce qui a été fait</h2>
   <ul>
     <li>Onglet <b>Journal</b> : l'historique des exécutions dans ce navigateur, avec le détail de chaque ligne.</li>
-    <li>Dossier <code>journaux</code> : les fichiers CSV et JSONL de chaque exécution, à archiver avec les pièces de clôture.</li>
+    <li>Dossier <code>journaux</code> : les fichiers CSV et JSONL et le compte rendu de chaque exécution, à archiver avec les pièces de clôture. Les consolidations sont dans <code>journaux\conso\</code> (un fichier par lancement et <code>historique.csv</code>).</li>
     <li>Côté OneStream : la table <code>XFC_MetadataSyncLog</code> et l'audit natif gardent leur propre trace.</li>
   </ul>
 

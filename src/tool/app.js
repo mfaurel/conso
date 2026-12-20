@@ -1,4 +1,6 @@
-/* Interface de l'outil OneStream. Toute la logique metier est dans core.js (OSCore). */
+/* Interface de l'outil OneStream : socle commun (connexion, identite, formulaires, journal).
+ * Les onglets Referentiel (referentiel.js) et Consolidation (conso.js) s'appuient sur window.OSApp.
+ * Toute la logique metier est dans core.js (OSCore). */
 (function () {
   "use strict";
   const C = window.OSCore;
@@ -10,15 +12,21 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* rien */ } },
   };
   const K = { profiles: "osoutil.profiles", current: "osoutil.currentProfile", mode: "osoutil.mode", demo: "osoutil.demoState",
-    history: "osoutil.history", actor: "osoutil.actor", dimChoice: (p) => "osoutil.dim." + p,
-    draft: (p, d) => `osoutil.draft.${p}.${d}`, snap: (k) => "osoutil.snap." + k };
+    history: "osoutil.history", actor: "osoutil.actor", dimChoice: (p) => "osoutil.dim." + p, demoConso: "osoutil.demoConso",
+    draft: (p, d) => `osoutil.draft.${p}.${d}`, snap: (k) => "osoutil.snap." + k, discovery: (m) => "osoutil.discovery." + m };
+  const fmtDate = (d) => (d ? new Date(d).toLocaleString("fr-FR") : "—");
+  const ago = (d) => {
+    const m = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+    return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : fmtDate(d);
+  };
 
   // ------------------------------------------------------------------ relais local
   const meta = (n) => (document.querySelector(`meta[name="${n}"]`) || {}).content || "";
   const relayKey = meta("relay-key");
   const relayAvailable = location.protocol.startsWith("http") && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && relayKey && !relayKey.startsWith("__");
   const isPublicDemo = /github\.io$/.test(location.hostname);
-  const relayUser = meta("relay-user");
+  const relayUser = meta("relay-user").startsWith("__") ? "" : meta("relay-user");
+  let relayInfo = null;
 
   // ------------------------------------------------------------------ etat
   let profiles = LS.get(K.profiles, []).map((p) => C.normalizeConfig(p));
@@ -27,16 +35,35 @@
   let secret = sessionStorage.getItem("osoutil.secret") || "";
   let demo = C.createDemoBackend(LS.get(K.demo, null) || undefined);
   let runs = LS.get(K.history, []);
-  let actor = LS.get(K.actor, "") || (relayUser.startsWith("__") ? "" : relayUser);
-  const work = {}; // `${process}|${dimKey}` -> {rows, lastDry, lastRun, reason, busy, plan}
-  const snaps = {}; // `${modeKey}|${dimKey}` -> {map, rows, info}
+  let actor = LS.get(K.actor, "") || relayUser;
+  let identity = null; // verifiee a chaque connexion, jamais enregistree
+  let discovery = null; // parametrage lu dans OneStream (enregistre par profil, sans donnee sensible)
+  const work = {}; // `${process}|${dimKey}` -> {rows, lastDry, lastRun, reason, busy, plan, filter}
+  const snaps = {}; // `${modeKey}|${dimKey}` -> {map, rows, info, at}
+  const panels = {}; // onglets fournis par les autres scripts
+  const leaveGuards = [];
 
-  function cfg() {
-    if (mode === "demo") return C.normalizeConfig({ name: "Démonstration", baseUrl: "https://demo.invalid", appName: "Demo", dims: C.DEMO_DIMS });
+  function baseCfg() {
+    if (mode === "demo") return C.normalizeConfig({ name: "Démonstration", baseUrl: "https://demo.invalid", appName: "Demo", dimSource: "auto", dims: C.DEMO_DIMS, conso: LS.get(K.demoConso, {}) });
     return C.normalizeConfig(profiles.find((x) => x.name === currentProfile) || {});
   }
-  const modeKey = () => (mode === "demo" ? "demo" : "real:" + (cfg().name || ""));
+  const modeKey = () => (mode === "demo" ? "demo" : "real:" + (baseCfg().name || ""));
+  /** Configuration effective : en mode automatique, les dimensions sont celles lues dans OneStream. */
+  function cfg() {
+    const c = baseCfg();
+    if (c.dimSource !== "manual") c.dims = C.normalizeConfig({ dims: C.dimsFromDiscovery(discovery) }).dims;
+    return c;
+  }
+  const loadDiscovery = () => (discovery = LS.get(K.discovery(modeKey()), null));
   const saveDemo = () => LS.set(K.demo, demo.state);
+  const envLabel = () => (mode === "demo" ? "Démonstration" : (cfg().name || "profil ?") + (cfg().isProd ? " · PRODUCTION" : " · test"));
+  const isProdReal = () => mode === "real" && cfg().isProd;
+  function saveConso(conso) {
+    if (mode === "demo") { LS.set(K.demoConso, conso); return; }
+    const p = profiles.find((x) => x.name === currentProfile);
+    if (!p) return;
+    p.conso = conso; LS.set(K.profiles, profiles);
+  }
 
   // ------------------------------------------------------------------ transport
   async function transport(req) {
@@ -72,11 +99,15 @@
       return res.ok;
     } catch (e) { return false; }
   }
+  async function loadRelayInfo() {
+    if (!relayAvailable) return;
+    try { relayInfo = await (await fetch("/__info", { headers: { "X-Relay-Key": relayKey } })).json(); } catch (e) { relayInfo = null; }
+  }
 
   // ------------------------------------------------------------------ utilitaires UI
   function toast(msg) {
     const t = $("toast"); t.textContent = msg; t.hidden = false;
-    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 5000);
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 6000);
   }
   function download(name, content, type) {
     const a = document.createElement("a");
@@ -84,43 +115,100 @@
     a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
-  function modal(title, bodyHtml, { okLabel = "Confirmer", danger = false, check } = {}) {
+  /** Fenetre modale. Renvoie true si l'utilisateur confirme. */
+  function modal(title, bodyHtml, { okLabel = "Confirmer", danger = false, check, cancelLabel = "Annuler", hideCancel = false, wide = false, onOpen } = {}) {
     return new Promise((resolve) => {
       $("modalTitle").textContent = title;
       $("modalBody").innerHTML = bodyHtml;
-      const ok = $("modalOk");
+      $("modalBox").classList.toggle("wide", wide);
+      const ok = $("modalOk"), cancel = $("modalCancel");
       ok.textContent = okLabel; ok.className = danger ? "danger" : "primary";
+      cancel.textContent = cancelLabel; cancel.hidden = hideCancel;
       const refresh = () => (ok.disabled = check ? !check() : false);
-      $("modalBody").oninput = refresh; refresh();
+      $("modalBody").oninput = refresh; $("modalBody").onchange = refresh; refresh();
       $("modal").hidden = false;
-      const close = (v) => { $("modal").hidden = true; ok.onclick = $("modalCancel").onclick = null; resolve(v); };
+      const close = (v) => { $("modal").hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener("keydown", onKey); resolve(v); };
+      const onKey = (e) => { if (e.key === "Escape") close(false); };
+      document.addEventListener("keydown", onKey);
       ok.onclick = () => close(true);
-      $("modalCancel").onclick = () => close(false);
+      cancel.onclick = () => close(false);
+      if (onOpen) onOpen($("modalBody"));
+      (hideCancel ? ok : cancel).focus();
     });
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      ta.remove(); return ok;
+    }
+  }
+  function printModal() {
+    document.body.classList.add("print-modal");
+    window.print();
+    setTimeout(() => document.body.classList.remove("print-modal"), 500);
   }
   async function readFileText(file) { return C.CSV.decode(await file.arrayBuffer()); }
   const STATUS = {
     would_update: ["ok", "à modifier"], would_create: ["ok", "à créer"], updated: ["ok", "modifié"], created: ["ok", "créé"],
     unchanged: ["info", "inchangé"], error: ["err", "erreur"], conflict: ["warn", "conflit"], not_found: ["err", "introuvable"],
     exists: ["err", "existe déjà"], missing_result: ["warn", "sans réponse"],
+    ok: ["ok", "conforme"], ko: ["err", "écart"], info: ["info", "information"], started: ["info", "lancée"], running: ["warn", "en cours"],
+    finished: ["ok", "terminée"], finished_with_issues: ["warn", "terminée avec écarts"], failed: ["err", "échec"], timeout: ["err", "sans rapport"],
+    refused: ["err", "refusée"], missed: ["warn", "manquée"],
   };
   const pill = (s) => { const [c, l] = STATUS[s] || ["err", s]; return `<span class="pill ${c}">${esc(l)}</span>`; };
 
-  // ------------------------------------------------------------------ selecteur de membres (liste avec recherche)
-  // items : [{value, label, parent, disabled, note}] ; options : {multi, current, allowClear, onPick(values)}
+  /** Fil d'Ariane : environnement › application › ... ; toujours visible au-dessus des formulaires. */
+  function crumbs(...parts) {
+    const c = cfg();
+    const who = identity && !identity.error ? `connecté : ${identity.fullName || identity.user}` : "non connecté";
+    return `<nav class="crumbs" aria-label="Contexte"><span class="${isProdReal() ? "prod" : ""}">${esc(envLabel())}</span><span>${esc(mode === "demo" ? "Demo" : c.appName || "application ?")}</span>${parts.filter(Boolean).map((p) => `<span>${p}</span>`).join("")}<em>${esc(who)}</em></nav>`;
+  }
+
+  // ------------------------------------------------------------------ arbre
+  function treeHtml(rows, { open = 1 } = {}) {
+    const t = C.buildTree(rows);
+    let html = "", depth = -1;
+    const close = (to) => { while (depth > to) { html += "</ul></details></li>"; depth--; } };
+    t.forEach((r, i) => {
+      close(r.depth - 1);
+      const label = `<span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span>`;
+      const hasKids = t[i + 1] && t[i + 1].depth > r.depth;
+      if (hasKids) { html += `<li><details ${r.depth < open ? "open" : ""}><summary>${label} <span class="muted small">(${r.childCount})</span></summary><ul>`; depth = r.depth; }
+      else html += `<li class="leaf">${label}</li>`;
+    });
+    close(-1);
+    return `<ul class="tree">${html}</ul>`;
+  }
+  function treeModal(title, rows) {
+    return modal(title, `<input type="search" id="treeSearch" placeholder="Rechercher un code ou une description…" style="width:100%">
+      <div id="treeBox" class="tree-box">${treeHtml(rows)}</div>`, { okLabel: "Fermer", hideCancel: true, wide: true, onOpen: (box) => {
+      const all = C.buildTree(rows);
+      box.querySelector("#treeSearch").oninput = (e) => {
+        const q = C.fold(e.target.value);
+        box.querySelector("#treeBox").innerHTML = !q ? treeHtml(rows) : `<ul class="tree flat">${all.filter((r) => C.fold(r.name).includes(q) || C.fold(r.description).includes(q))
+          .slice(0, 300).map((r) => `<li class="leaf"><span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span><div class="small muted">${esc(r.path.join(" › "))}</div></li>`).join("") || "<li>Aucun résultat.</li>"}</ul>`;
+      };
+    } });
+  }
+
+  // ------------------------------------------------------------------ selecteur de membres (liste avec recherche, ordre de l'arbre)
+  // items : [{value, label, parent, depth, path, disabled, note}] ; options : {multi, current, allowClear, onPick(values)}
   const Picker = (function () {
     let items = [], opts = {}, selected = new Set(), focusIdx = 0, shown = [];
-    const MAX = 300;
+    const MAX = 400;
     function render() {
       const q = C.fold($("pickerSearch").value);
       shown = items.filter((it) => !q || C.fold(it.value).includes(q) || C.fold(it.label).includes(q));
       const visible = shown.slice(0, MAX);
       if (focusIdx >= visible.length) focusIdx = Math.max(0, visible.length - 1);
-      $("pickerInfo").textContent = `${shown.length} membre(s)${shown.length > MAX ? ` : ${MAX} affichés, précisez la recherche` : ""}${opts.multi ? ` · ${selected.size} sélectionné(s)` : ""}`;
-      $("pickerList").innerHTML = visible.map((it, i) => `<div class="picker-item ${it.disabled ? "used" : ""} ${i === focusIdx ? "focus" : ""}" data-i="${i}" role="option">
+      $("pickerInfo").textContent = `${shown.length} membre(s)${shown.length > MAX ? ` : ${MAX} affichés, précisez la recherche` : ""}${opts.multi ? ` · ${selected.size} sélectionné(s)` : ""}${q ? "" : " · ordre de l'arborescence"}`;
+      $("pickerList").innerHTML = visible.map((it, i) => `<div class="picker-item ${it.disabled ? "used" : ""} ${i === focusIdx ? "focus" : ""}" data-i="${i}" role="option"
+        style="padding-left:${10 + (q ? 0 : (it.depth || 0) * 16)}px" title="${esc((it.path || []).join(" › "))}">
         ${opts.multi ? `<input type="checkbox" ${selected.has(it.value) ? "checked" : ""} ${it.disabled ? "disabled" : ""} tabindex="-1">` : ""}
         <span class="v">${esc(it.value)}</span><span class="d">${esc(it.label)}</span>
-        <span class="p">${it.note ? esc(it.note) : it.parent ? "↳ " + esc(it.parent) : ""}</span></div>`).join("") ||
+        <span class="p">${it.note ? esc(it.note) : q && it.parent ? "↳ " + esc(it.parent) : ""}</span></div>`).join("") ||
         `<div class="picker-item used"><span class="d">Aucun membre ne correspond.</span></div>`;
       $("pickerFoot").innerHTML = opts.multi
         ? `<button id="pickAll">Tout cocher (filtre)</button><button id="pickNone">Tout décocher</button><span style="flex:1"></span><button id="pickCancel">Annuler</button><button id="pickOk" class="primary" ${selected.size ? "" : "disabled"}>Ajouter ${selected.size} ligne(s)</button>`
@@ -173,37 +261,111 @@
     document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
     document.querySelectorAll("section[data-panel]").forEach((s) => s.classList.toggle("active", s.dataset.panel === name));
     if (C.PROCESSES[name]) renderProcess(name);
+    if (panels[name]) panels[name]();
     if (name === "journal") renderJournal();
     if (name === "connexion") fillConfigForm();
     try { window.history.replaceState(null, "", "#" + name); } catch (e) { /* file:// selon navigateur */ }
   }
+  const currentTab = () => (document.querySelector("section[data-panel].active") || {}).dataset?.panel;
+  const refreshCurrent = () => { const t = currentTab(); if (t && t !== "connexion") showTab(t); };
   $("tabs").addEventListener("click", (e) => e.target.dataset.tab && showTab(e.target.dataset.tab));
 
+  function identityState() {
+    if (!identity) return { cls: "off", title: "Non connecté", sub: mode === "demo" ? "démonstration : cliquez pour vous connecter" : "cliquez sur « Se connecter »" };
+    if (identity.error) return { cls: "err", title: "Connexion refusée", sub: identity.error };
+    const errors = C.identityWarnings(identity, warnCtx()).filter((w) => w[0] === "error");
+    const age = (Date.now() - Date.parse(identity.checkedAt)) / 60000;
+    return { cls: errors.length ? "err" : age > 30 ? "old" : "ok", title: identity.fullName || identity.user || "utilisateur ?",
+      sub: `${identity.user && identity.fullName ? identity.user + " · " : ""}${identity.app || cfg().appName || ""} · vérifié ${ago(identity.checkedAt)}` };
+  }
+  const warnCtx = () => ({ appName: mode === "demo" ? "Demo" : cfg().appName, windowsUser: relayUser, actor });
   function renderHeader() {
     const c = cfg();
     $("modeBadge").className = "badge " + (mode === "demo" ? "demo" : "");
     $("modeBadge").textContent = mode === "demo" ? "DÉMONSTRATION" : "OneStream réel";
     $("envBadge").className = "badge " + (mode === "demo" ? "" : c.isProd ? "prod" : "test");
     $("envBadge").textContent = mode === "demo" ? "aucune donnée réelle" : (c.name || "profil ?") + (c.isProd ? " · PRODUCTION" : " · test");
-    $("prodBanner").hidden = !(mode === "real" && c.isProd);
+    $("prodBanner").hidden = !isProdReal();
+    document.body.classList.toggle("is-prod", isProdReal());
+    const s = identityState();
+    $("idBadge").className = "id-badge " + s.cls;
+    $("idBadge").innerHTML = `<span class="dot"></span><span class="txt"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span>`;
     const rs = $("relayStatus");
     if (isPublicDemo) { rs.className = "callout warn small"; rs.innerHTML = "Version de présentation en ligne : seul le <b>mode démonstration</b> est utilisable ici. Pour travailler sur votre OneStream, téléchargez l'outil et lancez-le sur votre poste."; }
     else if (relayAvailable) { rs.className = "callout ok small"; rs.textContent = "Relais local actif : les appels à OneStream passent par lui, et les journaux sont écrits dans le dossier « journaux »."; }
     else { rs.className = "callout small"; rs.innerHTML = "Page ouverte directement, sans relais local. Pour OneStream réel, double-cliquez plutôt sur <code>Lancer-Outil.cmd</code>."; }
   }
+  setInterval(renderHeader, 60000); // l'anciennete de la verification evolue
+
+  /** Panneau « Ou suis-je ? » : tout le contexte en un clic. */
+  async function whereAmI() {
+    await loadRelayInfo();
+    const c = cfg(), id = identity;
+    const warns = C.identityWarnings(id, warnCtx());
+    const row = (k, v) => `<div><span>${esc(k)}</span><b>${v}</b></div>`;
+    const tab = currentTab(), proc = C.PROCESSES[tab], dim = proc ? currentDim(tab) : null, snap = dim ? getSnapshot(dim.key) : null;
+    const yes = (b) => (b === true ? "oui" : b === false ? "non" : "inconnu (règle à mettre à jour)");
+    const html = `
+      ${warns.map(([l, m]) => `<div class="callout ${l === "error" ? "err" : l === "warning" ? "warn" : ""} small">${esc(m)}</div>`).join("")}
+      <h3>Qui suis-je (selon OneStream)</h3>
+      <div class="recap">${id && !id.error ? [
+        row("Utilisateur", esc(id.user)), row("Nom", esc(id.fullName || "—")), row("E-mail", esc(id.email || "—")),
+        row("Groupes", esc(id.groups.join(", ") || "—")), row("Peut appliquer", yes(id.canApply)), row("Peut lancer une consolidation", yes(id.canConso)),
+        row("Vérifié", `${esc(fmtDate(id.checkedAt))} (${esc(ago(id.checkedAt))})`)].join("")
+        : row("État", id && id.error ? esc(id.error) : "pas encore vérifié : cliquez sur « Se connecter »")}</div>
+      <h3>Où suis-je</h3>
+      <div class="recap">
+        ${row("Environnement", esc(envLabel()))}
+        ${row("Serveur", esc(mode === "demo" ? "OneStream fictif (aucun appel réseau)" : c.baseUrl || "—"))}
+        ${row("Application", esc(mode === "demo" ? "Demo" : c.appName || "—") + (id && id.app ? ` <span class="muted">(OneStream confirme : ${esc(id.app)})</span>` : ""))}
+        ${row("Type de clé", esc({ pat: "Personal Access Token", bearer: "Jeton OAuth", cookie: "Cookie de session" }[c.authType]) + (mode !== "demo" ? (secret ? " · saisie" : " · <span class=\"issue-error\">absente</span>") : ""))}
+        ${row("Passage par", esc(c.transport === "relay" ? "relais local" : "appel direct"))}
+        ${row("API", `<code>${esc(c.apiPath)}</code> version ${esc(c.apiVersion)}${id && id.server ? " · serveur " + esc(id.server) : ""}`)}
+        ${row("Séquences", `<code>${esc(c.sequenceName)}</code> (métadonnées) · <code>${esc(c.conso.sequenceName)}</code> (consolidation)`)}
+        ${row("Table de journal", `<code>${esc(c.logTable)}</code>${id && id.ruleVersion ? " · règle v" + esc(id.ruleVersion) : ""}`)}
+      </div>
+      <h3>Données chargées</h3>
+      <div class="recap">
+        ${row("Paramétrage lu", discovery ? `${esc(fmtDate(discovery.at))} : ${discovery.dims.length} dimensions, ${discovery.cubes.length} cubes, ${discovery.scenarios.length} scénarios` : "pas encore lu")}
+        ${row("Source des dimensions", c.dimSource === "manual" ? "liste manuelle du profil" : "lecture automatique de OneStream")}
+        ${dim ? row("Onglet en cours", `${esc(proc.label)} · <b>${esc(dim.label)}</b> <code>${esc(dim.dimName)}</code> (${esc(dim.dimType)}) · filtre <code>${esc(dim.filter)}</code>`) : ""}
+        ${dim ? row("Liste des membres", snap ? esc(snap.info) : "non chargée") : ""}
+      </div>
+      <h3>Ce poste</h3>
+      <div class="recap">
+        ${row("Session Windows", esc(relayUser || "inconnue (page ouverte sans relais)"))}
+        ${row("Relais local", relayAvailable ? "actif" + (relayInfo ? (relayInfo.allowFile ? ` · serveurs autorisés : <code>${esc((relayInfo.allow || []).join(", "))}</code>` : " · <span class=\"issue-warning\">tout serveur https accepté (fichier serveurs-autorises.txt absent)</span>") : "") : "non utilisé")}
+        ${row("Nom inscrit au journal", esc(actor || "—"))}
+        ${row("Version de l'outil", esc(document.querySelector(".bar .brand .muted").textContent.replace(/[·\s]/g, "")))}
+      </div>`;
+    const again = await modal("Où suis-je ?", html, { okLabel: identity ? "Revérifier maintenant" : "Se connecter", cancelLabel: "Fermer", wide: true });
+    if (again) { showTab("connexion"); connect({ readMembers: false }); }
+  }
+  $("idBadge").onclick = whereAmI;
 
   // ------------------------------------------------------------------ connexion
   const FIELDS = ["name", "baseUrl", "appName", "apiPath", "webServerUrl", "apiVersion", "sequenceName", "logTable", "chunkSize", "maxDescriptionLength", "authType", "transport"];
+  const SQL_FIELDS = ["dims", "cubes", "cubeDims", "scenarios"];
   const AUTH_HELP = {
     pat: "Créé dans OneStream (menu de votre profil › Personal Access Tokens), ou fourni par l'administrateur.",
     bearer: "Jeton OAuth obtenu auprès du fournisseur d'identité (Entra ID…). Il expire en général au bout d'une heure.",
     cookie: "Valeur d'en-tête Cookie d'une session OneStream. Non garanti : l'API REST attend normalement un jeton. À n'utiliser que sur avis de l'administrateur.",
   };
-  let dimsDraft = [];
+  let dimsDraft = [], dimSourceDraft = "auto";
   function renderDimsEditor() {
     const ro = mode === "demo";
+    document.querySelectorAll('input[name="dimSource"]').forEach((r) => { r.checked = r.value === dimSourceDraft; r.disabled = ro; });
+    if (dimSourceDraft === "auto") {
+      const list = C.dimsFromDiscovery(discovery);
+      $("dimsEditor").innerHTML = discovery ? `<p class="small muted">Lues dans OneStream le ${esc(fmtDate(discovery.at))}. Elles sont relues à chaque connexion : une dimension ajoutée ou renommée dans OneStream apparaît ici sans rien saisir.</p>
+        <div class="tablebox" style="max-height:320px"><table><thead><tr><th>Type</th><th>Nom OneStream</th><th>Libellé affiché</th><th>Cubes</th><th>Membres</th></tr></thead><tbody>
+        ${list.map((d) => `<tr><td>${esc(d.dimType)}</td><td class="mono">${esc(d.dimName)}</td><td>${esc(d.label)}</td><td class="small">${esc(d.cubes.join(", ") || "—")}</td><td>${esc(d.memberCount ?? "—")}</td></tr>`).join("")}
+        </tbody></table></div>` : `<p class="small muted">Pas encore lues : cliquez sur « Se connecter et tout récupérer ».</p>`;
+      return;
+    }
     const types = Object.keys(C.DIM_TYPES);
-    $("dimsEditor").innerHTML = `<div class="tablebox" style="max-height:none"><table>
+    $("dimsEditor").innerHTML = `<p class="small muted">Secours si la lecture automatique n'est pas possible. Le nom doit être exactement celui de la dimension dans OneStream.</p>
+      <div class="tablebox" style="max-height:none"><table>
       <thead><tr><th>Libellé affiché</th><th style="width:130px">Type</th><th>Nom dans OneStream</th><th>Filtre des membres</th><th></th></tr></thead>
       <tbody>${dimsDraft.map((d, i) => `<tr>
         <td><input data-di="${i}" data-dk="label" value="${esc(d.label)}" ${ro ? "disabled" : ""}></td>
@@ -211,9 +373,10 @@
         <td><input data-di="${i}" data-dk="dimName" value="${esc(d.dimName)}" ${ro ? "disabled" : ""}></td>
         <td><input data-di="${i}" data-dk="filter" value="${esc(d.filter)}" ${ro ? "disabled" : ""}></td>
         <td>${ro ? "" : `<button data-ddel="${i}" title="Retirer">✕</button>`}</td></tr>`).join("")}</tbody></table></div>
-      ${ro ? '<p class="small muted">Dimensions de la démonstration (non modifiables).</p>' : '<button id="dimAdd">+ Ajouter une dimension</button>'}`;
+      ${ro ? "" : '<button id="dimAdd">+ Ajouter une dimension</button>'}`;
     if (!ro) $("dimAdd").onclick = () => { dimsDraft.push({ label: "", dimType: "UD1", dimName: "", filter: C.defaultFilter("UD1") }); renderDimsEditor(); };
   }
+  document.querySelectorAll('input[name="dimSource"]').forEach((r) => (r.onchange = () => { dimSourceDraft = r.value; renderDimsEditor(); }));
   $("dimsEditor").addEventListener("input", (e) => {
     const t = e.target; if (t.dataset.di === undefined) return;
     const d = dimsDraft[+t.dataset.di];
@@ -228,98 +391,142 @@
     $("realConfig").hidden = mode === "demo";
     $("cfgMode").disabled = isPublicDemo;
     $("profileSelect").innerHTML = profiles.length ? profiles.map((p) => `<option ${p.name === currentProfile ? "selected" : ""}>${esc(p.name)}</option>`).join("") : "<option value=''>(aucun)</option>";
-    const c = cfg();
+    const c = baseCfg();
     FIELDS.forEach((f) => { const el = $("f_" + f); if (el) el.value = mode === "demo" && f === "name" ? "" : c[f] ?? ""; });
+    SQL_FIELDS.forEach((f) => ($("f_sql_" + f).value = c.discoverySql[f] || ""));
     $("f_isProd").value = String(!!c.isProd);
     dimsDraft = c.dims.map((d) => Object.assign({}, d));
+    dimSourceDraft = c.dimSource;
     renderDimsEditor();
     $("secret").value = secret;
     $("rememberSecret").checked = !!sessionStorage.getItem("osoutil.secret");
     $("authHelp").textContent = AUTH_HELP[$("f_authType").value];
   }
   function readConfigForm() {
+    const prev = baseCfg();
     const c = C.normalizeConfig({});
     FIELDS.forEach((f) => { const v = $("f_" + f).value.trim(); if (v !== "") c[f] = ["chunkSize", "maxDescriptionLength"].includes(f) ? Number(v) : v; });
+    SQL_FIELDS.forEach((f) => { const v = $("f_sql_" + f).value.trim(); if (v) c.discoverySql[f] = v; });
     c.baseUrl = c.baseUrl.replace(/\/+$/, "").replace(/\/OneStreamWeb$/i, "");
     c.isProd = $("f_isProd").value === "true";
-    c.dims = dimsDraft.map((d) => ({ label: d.label.trim(), dimType: d.dimType, dimName: d.dimName.trim(), filter: d.filter.trim(), key: d.key }));
+    c.dimSource = dimSourceDraft;
+    c.dims = dimsDraft.map((d) => ({ label: (d.label || "").trim(), dimType: d.dimType, dimName: (d.dimName || "").trim(), filter: (d.filter || "").trim(), key: d.key }));
+    c.conso = prev.conso; // reglages de consolidation conserves
     return C.normalizeConfig(c);
   }
+  /** Changer de profil ou de mode = se deconnecter : la cle et l'identite ne suivent jamais. */
+  function logout(reason) {
+    const had = !!(secret || identity);
+    secret = ""; sessionStorage.removeItem("osoutil.secret"); identity = null;
+    loadDiscovery();
+    if (had && reason) toast(reason);
+  }
   $("f_authType").onchange = () => ($("authHelp").textContent = AUTH_HELP[$("f_authType").value]);
-  $("cfgMode").onchange = () => { mode = $("cfgMode").value; LS.set(K.mode, mode); fillConfigForm(); renderHeader(); };
-  $("profileSelect").onchange = () => { currentProfile = $("profileSelect").value; LS.set(K.current, currentProfile); fillConfigForm(); renderHeader(); };
-  $("profileNew").onclick = () => { currentProfile = null; mode = "real"; LS.set(K.mode, mode); fillConfigForm(); $("f_name").value = ""; $("f_name").focus(); renderHeader(); };
+  $("cfgMode").onchange = () => { mode = $("cfgMode").value; LS.set(K.mode, mode); logout("Changement de mode : clé effacée, reconnectez-vous."); fillConfigForm(); renderHeader(); };
+  $("profileSelect").onchange = () => { currentProfile = $("profileSelect").value; LS.set(K.current, currentProfile); logout("Changement de profil : clé et identité effacées, reconnectez-vous."); fillConfigForm(); renderHeader(); };
+  $("profileNew").onclick = () => { currentProfile = null; mode = "real"; LS.set(K.mode, mode); logout(); fillConfigForm(); $("f_name").value = ""; $("f_name").focus(); renderHeader(); };
   $("profileDelete").onclick = async () => {
     if (!currentProfile) return;
     if (!(await modal("Supprimer le profil", `<p>Supprimer le profil <b>${esc(currentProfile)}</b> ? (La clé n'est jamais enregistrée.)</p>`))) return;
     profiles = profiles.filter((p) => p.name !== currentProfile); LS.set(K.profiles, profiles);
-    currentProfile = profiles[0]?.name || null; LS.set(K.current, currentProfile); fillConfigForm(); renderHeader();
+    currentProfile = profiles[0]?.name || null; LS.set(K.current, currentProfile); logout(); fillConfigForm(); renderHeader();
   };
   $("toggleSecret").onclick = () => { const s = $("secret"); s.type = s.type === "password" ? "text" : "password"; $("toggleSecret").textContent = s.type === "password" ? "Afficher" : "Masquer"; };
-  $("secret").oninput = () => { secret = $("secret").value.trim(); if ($("rememberSecret").checked) sessionStorage.setItem("osoutil.secret", secret); };
+  $("secret").oninput = () => { secret = $("secret").value.trim(); identity = null; renderHeader(); if ($("rememberSecret").checked) sessionStorage.setItem("osoutil.secret", secret); };
   $("rememberSecret").onchange = () => { if ($("rememberSecret").checked) sessionStorage.setItem("osoutil.secret", secret); else sessionStorage.removeItem("osoutil.secret"); };
 
   function saveProfile(silent) {
     if (mode === "demo") { if (!silent) toast("Mode démonstration : rien à enregistrer."); return true; }
     const c = readConfigForm();
     if (!c.name) { toast("Donnez un nom au profil."); return false; }
-    const ignored = dimsDraft.filter((d) => !d.dimName.trim()).length;
+    const ignored = c.dimSource === "manual" ? dimsDraft.filter((d) => !(d.dimName || "").trim()).length : 0;
+    const renamed = currentProfile && currentProfile !== c.name;
     profiles = profiles.filter((p) => p.name !== c.name && p.name !== currentProfile).concat([c]);
     currentProfile = c.name; LS.set(K.profiles, profiles); LS.set(K.current, currentProfile);
+    if (renamed) loadDiscovery();
     fillConfigForm(); renderHeader();
     if (!silent) toast(ignored ? `Profil enregistré. ${ignored} dimension(s) sans nom ont été ignorées.` : "Profil enregistré (sans la clé).");
     return true;
   }
   $("saveCfg").onclick = () => saveProfile(false);
-  $("exportCfg").onclick = () => download(`config-${(cfg().name || "onestream").replace(/[^\w-]+/g, "_")}.json`, JSON.stringify(cfg(), null, 2), "application/json");
+  $("exportCfg").onclick = () => download(`config-${(baseCfg().name || "onestream").replace(/[^\w-]+/g, "_")}.json`, JSON.stringify(baseCfg(), null, 2), "application/json");
   $("importCfg").onchange = async (e) => {
     try {
       const c = C.normalizeConfig(JSON.parse(await e.target.files[0].text()));
       delete c.secret;
       profiles = profiles.filter((p) => p.name !== c.name).concat([c]); currentProfile = c.name; mode = "real";
       LS.set(K.profiles, profiles); LS.set(K.current, currentProfile); LS.set(K.mode, mode);
-      fillConfigForm(); renderHeader(); toast(`Profil « ${c.name} » importé.`);
+      logout(); fillConfigForm(); renderHeader(); toast(`Profil « ${c.name} » importé.`);
     } catch (err) { toast("Fichier de configuration illisible."); }
     e.target.value = "";
   };
   $("resetDemo").onclick = () => {
     demo = C.createDemoBackend(); saveDemo();
-    C.DEMO_DIMS.forEach((d) => { delete snaps["demo|" + d.key]; LS.del(K.snap("demo|" + d.key)); });
+    Object.keys(localStorage).filter((k) => k.startsWith("osoutil.snap.demo|")).forEach((k) => LS.del(k));
+    Object.keys(snaps).filter((k) => k.startsWith("demo|")).forEach((k) => delete snaps[k]);
     toast("Démonstration remise à zéro.");
   };
 
-  $("testCfg").onclick = async () => {
-    if (mode === "real" && !saveProfile(true)) return;
+  /** Connexion : verifie la cle, l'identite, lit tout le parametrage et (option) tous les membres. */
+  async function connect({ readMembers = true } = {}) {
+    if (mode === "real" && !saveProfile(true)) return false;
     const ul = $("testResult");
-    const line = (state, text) => { const li = document.createElement("li"); li.innerHTML = `${state === "ok" ? "✅" : state === "ko" ? "❌" : '<span class="spinner"></span>'} ${text}`; ul.appendChild(li); return li; };
+    const line = (state, text) => { const li = document.createElement("li"); li.innerHTML = `${state === "ok" ? "✅" : state === "ko" ? "❌" : state === "warn" ? "⚠️" : '<span class="spinner"></span>'} ${text}`; ul.appendChild(li); return li; };
     ul.innerHTML = "";
-    const c = cfg();
-    let cl;
-    try { cl = client(); line("ok", "Configuration complète."); }
-    catch (e) { line("ko", esc(e.message)); return; }
-    if (!c.dims.length) line("ko", "Aucune dimension configurée : ajoutez-en dans « Dimensions proposées ».");
-    let li = line("wait", "Connexion à OneStream et vérification de la clé…");
+    $("connectBtn").disabled = true;
     try {
-      await cl.sqlQuery(`SELECT TOP 1 LogId FROM ${c.logTable}`);
-      li.innerHTML = "✅ OneStream joignable, clé acceptée, table de journal présente.";
-    } catch (e) { li.innerHTML = "❌ " + esc(e.message); return; }
-    li = line("wait", "Vérification de la règle et de la séquence…");
-    try {
-      const p = await C.ping(cl, c);
-      li.innerHTML = p.ok ? `✅ La règle répond (utilisateur OneStream : <b>${esc(p.rows[0].UserName || "?")}</b>).`
-        : "❌ La séquence s'exécute mais la règle n'a rien écrit : vérifier la règle OS_MetadataSync avec l'administrateur.";
-      if (!p.ok) return;
-    } catch (e) { li.innerHTML = "❌ " + esc(e.message) + " <br><small>Vérifier que la séquence « " + esc(c.sequenceName) + " » existe et que vous y avez accès.</small>"; return; }
-    for (const d of c.dims) {
-      li = line("wait", `Lecture de la dimension « ${esc(d.label)} » (${esc(d.dimName)})…`);
+      const c = cfg();
+      let cl;
+      try { cl = client(); line("ok", `Configuration complète : <b>${esc(envLabel())}</b>.`); }
+      catch (e) { line("ko", esc(e.message)); return false; }
+      let li = line("wait", "Vérification de la clé et de la table de journal…");
       try {
-        const rows = await C.extract(cl, c, d.key);
-        if (rows.length) storeSnapshot(d.key, rows, "lus lors du test de connexion");
-        li.innerHTML = rows.length ? `✅ ${esc(d.label)} : ${rows.length} membres lus (listes prêtes dans les formulaires).`
-          : `❌ ${esc(d.label)} : aucun membre. Vérifier le nom « ${esc(d.dimName)} » et le filtre « ${esc(d.filter)} ».`;
-      } catch (e) { li.innerHTML = `❌ ${esc(d.label)} : ${esc(e.message)}`; }
+        await cl.sqlQuery(`SELECT TOP 1 LogId FROM ${c.logTable}`);
+        li.innerHTML = "✅ OneStream joignable, clé acceptée, table de journal présente.";
+      } catch (e) { identity = { error: e.message }; renderHeader(); li.innerHTML = "❌ " + esc(e.message); return false; }
+      li = line("wait", "Qui suis-je ? Interrogation de la règle OneStream…");
+      try {
+        const p = await C.ping(cl, c);
+        if (!p.ok) throw new C.OneStreamError("La séquence s'exécute mais la règle n'a rien écrit : vérifier la règle OS_MetadataSync avec l'administrateur.");
+        identity = Object.assign(p.identity, { checkedAt: new Date().toISOString() });
+        if (!actor && identity.fullName) setActor(identity.fullName.replace(/\s*\(.*\)\s*$/, ""));
+        li.innerHTML = `✅ Connecté en tant que <b>${esc(identity.user || "?")}</b>${identity.fullName ? ` (${esc(identity.fullName)})` : ""}${identity.app ? ` sur l'application <b>${esc(identity.app)}</b>` : ""}.`;
+        C.identityWarnings(identity, warnCtx()).forEach(([l, m]) => line(l === "error" ? "ko" : "warn", esc(m)));
+      } catch (e) {
+        identity = { error: e.message }; renderHeader();
+        li.innerHTML = "❌ " + esc(e.message) + " <br><small>Vérifier que la séquence « " + esc(c.sequenceName) + " » existe et que vous y avez accès.</small>"; return false;
+      }
+      renderHeader();
+      li = line("wait", "Lecture du paramétrage : dimensions, cubes, scénarios…");
+      try {
+        discovery = await C.discover(cl, c, (m) => (li.innerHTML = '<span class="spinner"></span> ' + esc(m)));
+        LS.set(K.discovery(modeKey()), discovery);
+        const usable = C.dimsFromDiscovery(discovery);
+        li.innerHTML = `✅ Paramétrage lu : ${discovery.dims.length} dimensions (dont ${usable.length} modifiables par l'outil), ${discovery.cubes.length} cubes, ${discovery.scenarios.length} scénarios.`;
+        discovery.warnings.forEach((w) => line("warn", esc(w)));
+      } catch (e) {
+        li.innerHTML = "❌ " + esc(e.message) + (c.dimSource === "auto" ? " En attendant, vous pouvez choisir « Manuelle » dans « Dimensions proposées »." : "");
+      }
+      if (readMembers) {
+        const fresh = cfg(), dims = fresh.dims; // dimensions issues de la lecture qui vient d'avoir lieu
+        for (const [i, d] of dims.entries()) {
+          li = line("wait", `Lecture des membres ${i + 1} / ${dims.length} : ${esc(d.label)} (${esc(d.dimName)})…`);
+          try {
+            const rows = await C.extract(cl, fresh, d.key);
+            if (rows.length) storeSnapshot(d.key, rows, "lus à la connexion");
+            li.innerHTML = rows.length ? `✅ ${esc(d.label)} : ${rows.length} membres.` : `❌ ${esc(d.label)} : aucun membre. Vérifier le filtre « ${esc(d.filter)} ».`;
+          } catch (e) { li.innerHTML = `❌ ${esc(d.label)} : ${esc(e.message)}`; }
+        }
+      }
+      line("ok", "<b>Prêt.</b> Les formulaires proposent maintenant vos dimensions et leurs membres.");
+      return true;
+    } finally {
+      $("connectBtn").disabled = false;
+      renderHeader();
+      if (currentTab() === "connexion") renderDimsEditor();
     }
-  };
+  }
+  $("connectBtn").onclick = () => connect({ readMembers: $("readAllMembers").checked });
 
   // ------------------------------------------------------------------ listes de membres (partagees entre formulaires)
   const snapKey = (dimKey) => modeKey() + "|" + dimKey;
@@ -327,24 +534,25 @@
     const k = snapKey(dimKey);
     if (!snaps[k]) {
       const saved = LS.get(K.snap(k), null);
-      if (saved && Array.isArray(saved.rows)) snaps[k] = { rows: saved.rows, map: C.snapshotFromRows(saved.rows), info: saved.info };
+      if (saved && Array.isArray(saved.rows)) snaps[k] = { rows: saved.rows, map: C.snapshotFromRows(saved.rows), info: saved.info, at: saved.at };
     }
     return snaps[k] || null;
   }
   function storeSnapshot(dimKey, rows, how) {
-    const k = snapKey(dimKey);
-    const info = `${rows.length} membres ${how} le ${new Date().toLocaleString("fr-FR")}`;
-    snaps[k] = { rows, map: C.snapshotFromRows(rows), info };
-    if (!LS.set(K.snap(k), { rows, info })) LS.del(K.snap(k)); // trop gros pour le navigateur : gardee en memoire seulement
+    const k = snapKey(dimKey), at = new Date().toISOString();
+    const info = `${rows.length} membres ${how} le ${fmtDate(at)}`;
+    snaps[k] = { rows, map: C.snapshotFromRows(rows), info, at };
+    if (!LS.set(K.snap(k), { rows, info, at })) LS.del(K.snap(k)); // trop gros pour le navigateur : gardee en memoire seulement
   }
   function dropSnapshot(dimKey) { const k = snapKey(dimKey); delete snaps[k]; LS.del(K.snap(k)); }
   function memberItems(snap, used, extra) {
-    const list = [...snap.map.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((m) => {
+    const list = C.buildTree(snap.rows).map((m) => {
       const isUsed = !!(used && used.has(C.fold(m.name)));
-      return { value: m.name, label: m.description, parent: m.parent, disabled: isUsed, note: isUsed ? "déjà dans le tableau" : "" };
+      return { value: m.name, label: m.description, parent: m.parent, depth: m.depth, path: m.path, disabled: isUsed, note: isUsed ? "déjà dans le tableau" : "" };
     });
     return (extra || []).concat(list);
   }
+  function setActor(v) { actor = v.trim(); LS.set(K.actor, actor); }
 
   // ------------------------------------------------------------------ processus
   const PROC_TEXT = {
@@ -354,6 +562,7 @@
     add_member: "Créer de nouveaux membres dans une dimension Flow ou UD1 à UD8, sous un parent existant.",
   };
   const CREATE_NOTE = "Le dry run des créations est opérationnel. L'application réelle doit d'abord être activée par l'administrateur OneStream, après validation en test.";
+  const FILTERS = { "": "Toutes les lignes", todo: "À traiter", err: "En erreur", warn: "Avec avertissement", same: "Inchangées" };
 
   function currentDim(id) {
     const dims = C.dimsFor(id, cfg());
@@ -362,11 +571,12 @@
   }
   function W(id, dimKey) {
     const k = id + "|" + dimKey;
-    if (!work[k]) work[k] = { rows: LS.get(K.draft(id, dimKey), []), lastDry: null, lastRun: null, reason: "", busy: false, plan: null };
+    if (!work[k]) work[k] = { rows: LS.get(K.draft(id, dimKey), []), lastDry: null, lastRun: null, reason: "", busy: false, plan: null, filter: "", q: "" };
     return work[k];
   }
   const saveDraft = (id, dimKey) => LS.set(K.draft(id, dimKey), W(id, dimKey).rows);
   const emptyRow = (def) => Object.fromEntries(def.columns.map((c) => [c.key, c.default || ""]));
+  const dimTitle = (d) => `<b>${esc(d.label)}</b> <code>${esc(d.dimName)}</code> (${esc(d.dimType)})`;
 
   function cellHtml(def, col, rows, i, it, snap, c) {
     const v = rows[i][col.key] ?? "";
@@ -388,15 +598,24 @@
     return `<input data-i="${i}" data-k="${col.key}" value="${esc(v)}" placeholder="${esc(col.placeholder || "")}"
       class="${def.id === "rename" && col.key === "new_description" && it.status === "would_update" ? "new" : ""}">`;
   }
+  function rowMatches(it, f) {
+    if (f === "todo") return C.ACTIONABLE.includes(it.status);
+    if (f === "err") return it.status === "error" || it.issues.some((x) => x[0] === "error");
+    if (f === "warn") return it.issues.some((x) => x[0] === "warning");
+    if (f === "same") return it.status === "unchanged";
+    return true;
+  }
 
   function renderProcess(id) {
     const def = C.PROCESSES[id], c = cfg(), panel = document.querySelector(`section[data-panel="${id}"]`);
     const dims = C.dimsFor(id, c), dim = currentDim(id);
     if (!dim) {
-      panel.innerHTML = `<h1>${esc(def.label)}</h1><p class="lead">${esc(PROC_TEXT[id])}</p>
-        <div class="callout warn">Aucune dimension de type ${esc(def.dimTypes.length > 4 ? "Flow ou UD1 à UD8" : def.dimTypes.join(" / "))} n'est configurée pour ce profil.
-        Ajoutez-la dans <a href="#connexion" data-goto="connexion">Connexion › Dimensions proposées</a>.</div>`;
-      panel.querySelector("[data-goto]").onclick = (e) => { e.preventDefault(); showTab("connexion"); };
+      const auto = c.dimSource !== "manual";
+      panel.innerHTML = `${crumbs(esc(def.label))}<h1>${esc(def.label)}</h1><p class="lead">${esc(PROC_TEXT[id])}</p>
+        <div class="callout warn">${auto && !discovery ? "Les dimensions sont lues dans OneStream à la connexion. Connectez-vous d'abord."
+          : `Aucune dimension de type ${esc(def.dimTypes.length > 4 ? "Flow ou UD1 à UD8" : def.dimTypes.join(" / "))} ${auto ? "n'a été trouvée dans OneStream" : "n'est configurée pour ce profil"}.`}</div>
+        <button class="primary" id="${id}_goConnect">${auto && !discovery ? "Se connecter" : "Voir la connexion"}</button>`;
+      $(`${id}_goConnect`).onclick = () => { showTab("connexion"); if (auto && !discovery) connect(); };
       return;
     }
     const st = W(id, dim.key), snap = getSnapshot(dim.key);
@@ -405,23 +624,25 @@
     const actionable = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
     const dryOk = st.lastDry && st.lastDry.planHash === plan.hash && st.lastDry.failed === 0 && st.lastDry.modeKey === modeKey();
     const isRename = id === "rename";
+    const noApply = identity && identity.canApply === false;
 
     panel.innerHTML = `
+      ${crumbs(`${esc(dim.label)} (${esc(dim.dimType)})`, esc(def.label))}
       <h1>${esc(def.label)}</h1>
       <p class="lead">${esc(PROC_TEXT[id])}</p>
       ${def.op === "AddMember" ? `<div class="callout warn small">${esc(CREATE_NOTE)}</div>` : ""}
       <div class="dimbar">
         <label class="row" style="flex-direction:row;align-items:center;gap:8px">Dimension
-          <select id="${id}_dim">${dims.map((d) => `<option value="${esc(d.key)}" ${d.key === dim.key ? "selected" : ""}>${esc(d.label)} (${esc(d.dimType)})</option>`).join("")}</select></label>
-        <span class="small muted">OneStream : <code>${esc(dim.dimName)}</code> · filtre <code>${esc(dim.filter)}</code> · ${mode === "demo" ? "démonstration" : esc(c.name)}</span>
+          <select id="${id}_dim">${dims.map((d) => `<option value="${esc(d.key)}" ${d.key === dim.key ? "selected" : ""}>${esc(d.dimType)} · ${esc(d.label)}${d.label !== d.dimName ? ` (${esc(d.dimName)})` : ""}</option>`).join("")}</select></label>
+        <span class="small muted">OneStream : <code>${esc(dim.dimName)}</code> · filtre <code>${esc(dim.filter)}</code>${dim.cubes.length ? ` · cubes : ${esc(dim.cubes.join(", "))}` : ""}</span>
       </div>
 
       <div class="step"><span class="num">1</span><h2>Liste actuelle des membres</h2></div>
       <div class="card"><div class="row">
-        <button id="${id}_extract" class="${snap ? "" : "primary"}">${snap ? "Relire depuis OneStream" : "Lire depuis OneStream"}</button>
+        <button id="${id}_extract" class="${snap ? "" : "primary"}">${snap ? "Relire" : "Lire"} ${esc(dim.dimName)} sur ${esc(mode === "demo" ? "la démo" : c.name)}</button>
         <label class="btn">ou importer un CSV <input type="file" id="${id}_snapFile" accept=".csv,.txt" hidden></label>
-        <span class="small ${snap ? "" : "muted"}">${snap ? "✅ " + esc(snap.info) : "Pas encore chargée. Une fois chargée, les membres et parents se choisissent dans une liste."}</span>
-        ${snap ? `<button id="${id}_snapDl">Télécharger la liste</button>` : ""}
+        <span class="small ${snap ? "" : "muted"}" id="${id}_snapInfo">${snap ? "✅ " + esc(snap.info) : "Pas encore chargée. Une fois chargée, les membres et parents se choisissent dans une liste."}</span>
+        ${snap ? `<button id="${id}_tree">Voir l'arborescence</button><button id="${id}_snapDl">Télécharger la liste</button>` : ""}
       </div></div>
 
       <div class="step"><span class="num">2</span><h2>Vos lignes</h2></div>
@@ -448,11 +669,15 @@
           </div></details>` : ""}
         <div class="kpis">${kpis(plan)}</div>
         ${plan.general.map(([lvl, m]) => `<div class="callout ${lvl === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
+        ${plan.items.length ? `<div class="row filterbar">
+          <label class="row" style="flex-direction:row;align-items:center;gap:6px">Afficher <select id="${id}_filter">${Object.entries(FILTERS).map(([k, l]) => `<option value="${k}" ${st.filter === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          <input id="${id}_q" type="search" placeholder="Rechercher dans le tableau" value="${esc(st.q)}" style="width:240px">
+          <span class="small muted" id="${id}_count"></span></div>` : ""}
         <div class="tablebox"><table>
           <thead><tr><th style="width:46px">Ligne</th>${def.columns.map((col, i) =>
             (isRename && i === 1 ? "<th>Description actuelle</th>" : "") + `<th style="${col.width ? "width:" + col.width : ""}">${esc(col.label)}${col.required ? " *" : ""}</th>`).join("")}
             <th style="width:100px">Contrôle</th><th style="width:22%">Remarques</th><th></th></tr></thead>
-          <tbody id="${id}_rows">${plan.items.map((it, i) => `<tr>
+          <tbody id="${id}_rows">${plan.items.map((it, i) => `<tr data-row="${i}">
             <td class="mono">${esc(it.line)}</td>
             ${def.columns.map((col, j) => (isRename && j === 1 ? `<td class="small">${it.before == null ? '<span class="muted">—</span>' : `<span class="${it.status === "would_update" ? "old" : ""}">${esc(it.before)}</span>`}</td>` : "") +
               `<td>${cellHtml(def, col, st.rows, i, it, snap, c)}</td>`).join("")}
@@ -470,21 +695,35 @@
           <label>Votre nom (journal) <input id="${id}_actor" value="${esc(actor)}" placeholder="Prénom Nom"></label>
           <label style="flex:1">Motif / référence (obligatoire, inscrit au journal)
             <input id="${id}_reason" value="${esc(st.reason)}" placeholder="ex. Demande DAF du 12/01, ticket 123"></label>
-          <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run</button>
+          <button id="${id}_dry" class="primary" ${plan.errors || !actionable || st.busy ? "disabled" : ""}>Lancer le dry run…</button>
         </div>
-        <p class="small muted" id="${id}_progress">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream.`}</p>
+        <p class="small muted" id="${id}_progress">${plan.errors ? "Corrigez d'abord les erreurs du contrôle." : !actionable ? "Rien à faire : aucune ligne à modifier ou à créer." : `${actionable} ligne(s) seront vérifiées dans OneStream. Un récapitulatif s'affiche avant l'envoi.`}</p>
         ${st.lastDry ? runBlock(st.lastDry, "dry") : ""}
       </div>
 
       <div class="step"><span class="num">4</span><h2>Appliquer dans OneStream</h2></div>
       <div class="card">
-        <p class="small">${dryOk ? "✅ Le dry run est réussi pour exactement ces lignes. Vous pouvez appliquer." :
+        <p class="small">${noApply ? "⛔ Votre compte OneStream n'est pas autorisé à appliquer (droits définis dans la règle OneStream). Vous pouvez préparer et faire des dry runs ; l'application doit être faite par une personne autorisée." :
+          dryOk ? "✅ Le dry run est réussi pour exactement ces lignes. Vous pouvez appliquer." :
           st.lastDry && st.lastDry.planHash !== plan.hash ? "⚠️ Les lignes ont changé depuis le dry run : relancez-le." :
           st.lastDry && st.lastDry.failed ? "❌ Le dry run a signalé des problèmes : corrigez puis relancez-le." : "L'application est possible seulement après un dry run réussi."}</p>
-        <button id="${id}_apply" class="${c.isProd && mode === "real" ? "danger" : "primary"}" ${dryOk && !st.busy ? "" : "disabled"}>Appliquer ${actionable} modification(s)</button>
+        <button id="${id}_apply" class="${isProdReal() ? "danger" : "primary"}" ${dryOk && !st.busy && !noApply ? "" : "disabled"}>Appliquer ${actionable} modification(s)…</button>
         ${st.lastRun ? runBlock(st.lastRun, "apply") : ""}
       </div>`;
     bindProcess(id, dim, st, snap);
+    applyFilter(id, st);
+  }
+  function applyFilter(id, st) {
+    const body = $(`${id}_rows`); if (!body || !st.plan) return;
+    const q = C.fold(st.q);
+    let n = 0;
+    st.plan.items.forEach((it, i) => {
+      const tr = body.querySelector(`tr[data-row="${i}"]`); if (!tr) return;
+      const r = st.rows[i] || {};
+      const ok = rowMatches(it, st.filter) && (!q || C.fold(Object.values(r).join(" ") + " " + (it.before || "")).includes(q));
+      tr.hidden = !ok; if (ok) n++;
+    });
+    const cnt = $(`${id}_count`); if (cnt) cnt.textContent = st.filter || q ? `${n} ligne(s) affichée(s) sur ${st.plan.items.length}` : "";
   }
 
   function kpis(plan) {
@@ -496,13 +735,14 @@
 
   function runBlock(run, kind) {
     const rows = run.entries.filter((e) => e.status !== "unchanged" || kind === "apply");
-    return `<h3 style="margin-top:14px">${kind === "dry" ? "Résultat du dry run" : "Résultat de l'application"} · ${esc(new Date(run.ts).toLocaleString("fr-FR"))}</h3>
+    return `<h3 style="margin-top:14px">${kind === "dry" ? "Résultat du dry run" : "Résultat de l'application"} · ${esc(fmtDate(run.ts))}</h3>
       <div class="kpis">${Object.entries(run.counts).map(([s, n]) => `<div class="kpi"><b>${esc(n)}</b><span>${pill(s)}</span></div>`).join("")}</div>
       ${run.failed ? `<div class="callout err small">${esc(run.failed)} ligne(s) en anomalie : lire la colonne « Message ».</div>` : `<div class="callout ok small">Aucune anomalie.</div>`}
+      ${run.verification ? `<div class="callout ${run.verification.issues.length ? "err" : "ok"} small">Vérification après application : ${run.verification.issues.length ? `${run.verification.issues.length} écart(s)` : "0 écart"} sur ${run.verification.checked} ligne(s) relue(s).</div>` : ""}
       <div class="tablebox" style="max-height:320px"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant (lu dans OneStream)</th><th>Après</th><th>Résultat</th><th>Message</th></tr></thead><tbody>
       ${rows.map((e) => `<tr><td class="mono">${esc(e.line)}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td>
         <td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</tbody></table></div>
-      <div class="row"><button data-dl="${esc(run.runId)}" data-fmt="csv">Journal CSV</button><button data-dl="${esc(run.runId)}" data-fmt="jsonl">Journal JSONL</button>
+      <div class="row"><button data-report="${esc(run.runId)}">Compte rendu</button><button data-dl="${esc(run.runId)}" data-fmt="csv">Journal CSV</button><button data-dl="${esc(run.runId)}" data-fmt="jsonl">Journal JSONL</button>
       ${kind === "apply" && run.process === "rename" && run.counts.updated ? `<button data-undo="${esc(run.runId)}">Préparer le retour arrière</button>` : ""}
       <span class="small muted">${run.savedTo ? "Enregistré dans " + esc(run.savedTo) : ""}</span></div>`;
   }
@@ -515,6 +755,10 @@
     const panel = document.querySelector(`section[data-panel="${id}"]`);
 
     g("dim").onchange = (e) => { LS.set(K.dimChoice(id), e.target.value); rerender(); };
+    if (g("filter")) {
+      g("filter").onchange = (e) => { st.filter = e.target.value; applyFilter(id, st); };
+      g("q").oninput = (e) => { st.q = e.target.value; applyFilter(id, st); };
+    }
     const tbody = g("rows");
     tbody.addEventListener("input", (e) => {
       const t = e.target; if (t.dataset.i === undefined || t.tagName !== "INPUT") return;
@@ -556,7 +800,7 @@
       } });
     };
     g("add").onclick = () => {
-      st.rows.push(emptyRow(def)); save(); rerender();
+      st.rows.push(emptyRow(def)); st.filter = ""; st.q = ""; save(); rerender();
       const last = g("rows").querySelector(`[data-i="${st.rows.length - 1}"]`); if (last) last.focus();
     };
     g("clear").onclick = async () => { if (st.rows.length && !(await modal("Tout effacer", "<p>Effacer toutes les lignes saisies ?</p>"))) return; st.rows = []; save(); rerender(); };
@@ -565,7 +809,7 @@
     g("exportPlan").onclick = () => download(`controle-${id}-${dim.key}.csv`, C.CSV.stringify(["ligne", "membre", "avant", "apres", "parent", "statut", "remarques"],
       st.plan.items.map((it) => [it.line, it.member, it.before ?? "", it.after, it.parent ?? "", it.status, it.issues.map((x) => x[1]).join(" ")])));
     g("reason").oninput = (e) => (st.reason = e.target.value);
-    g("actor").oninput = (e) => { actor = e.target.value.trim(); LS.set(K.actor, actor); };
+    g("actor").oninput = (e) => setActor(e.target.value);
 
     if (g("doRepl")) {
       g("doRepl").onclick = () => {
@@ -619,38 +863,86 @@
       } catch (err) { toast(err.message); }
       rerender();
     };
+    if (g("tree")) g("tree").onclick = () => treeModal(`Arborescence : ${dim.label} (${dim.dimName})`, snap.rows);
     if (g("snapDl")) g("snapDl").onclick = () => download(`liste-${dim.key}-${new Date().toISOString().slice(0, 10)}.csv`,
       C.CSV.stringify(["name", "description", "parent"], snap.rows.map((m) => [m.name, m.description, m.parent])));
     g("dry").onclick = () => execute(id, dim, "dry-run");
     g("apply").onclick = () => execute(id, dim, "apply");
-    panel.querySelectorAll("[data-dl],[data-undo]").forEach((b) => (b.onclick = () => {
-      const rid = b.dataset.dl || b.dataset.undo;
+    panel.querySelectorAll("[data-dl],[data-undo],[data-report]").forEach((b) => (b.onclick = () => {
+      const rid = b.dataset.dl || b.dataset.undo || b.dataset.report;
       const run = runs.find((h) => h.runId === rid) || [st.lastDry, st.lastRun].find((r) => r && r.runId === rid);
       if (!run) return;
-      if (b.dataset.undo) prepareUndo(run); else downloadRun(run, b.dataset.fmt);
+      if (b.dataset.undo) prepareUndo(run); else if (b.dataset.report) showReport(run); else downloadRun(run, b.dataset.fmt);
     }));
+  }
+
+  /** Recapitulatif avant execution : cible, action, resultat prevu, exclusions, reversibilite. */
+  function confirmRun(id, dim, runMode, plan, st) {
+    const def = C.PROCESSES[id], c = cfg(), apply = runMode === "apply", prod = isProdReal();
+    const items = plan.items.filter((i) => C.ACTIONABLE.includes(i.status));
+    const excluded = plan.items.filter((i) => !C.ACTIONABLE.includes(i.status));
+    const warns = C.identityWarnings(identity, warnCtx());
+    const blocking = apply && warns.some((w) => w[0] === "error");
+    const dry = st.lastDry, dc = dry ? dry.counts : {};
+    const row = (k, v) => `<div><span>${esc(k)}</span><b>${v}</b></div>`;
+    const create = def.op === "AddMember";
+    const html = `
+      <div class="recap">
+        ${row("Environnement", `<span class="${prod ? "issue-error" : ""}">${esc(envLabel())}</span> · ${esc(mode === "demo" ? "Demo" : c.appName)}`)}
+        ${row("Utilisateur OneStream", identity && !identity.error ? `${esc(identity.user)}${identity.fullName ? " (" + esc(identity.fullName) + ")" : ""}` : '<span class="issue-warning">non vérifié : cliquez sur le badge en haut à droite</span>')}
+        ${row("Action", apply ? "<span class=\"issue-error\">APPLICATION : modification réelle de OneStream</span>" : "Dry run : vérification par OneStream, <b>rien n'est modifié</b>")}
+        ${row("Processus", esc(def.label))}
+        ${row("Dimension", `${dimTitle(dim)} · filtre <code>${esc(dim.filter)}</code>`)}
+        ${row("Auteur et motif", `${esc(actor)} · ${esc(st.reason)}`)}
+        ${row("Empreinte du lot", `<code>${esc(plan.hash.slice(0, 16))}</code> (${items.length} ligne(s) envoyée(s))`)}
+      </div>
+      ${warns.filter((w) => w[0] !== "info").map(([l, m]) => `<div class="callout ${l === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
+      <h3>Résultat prévu</h3>
+      <p class="small">${apply
+        ? `Le dry run du ${esc(fmtDate(dry.ts))} a confirmé : <b>${esc((dc.would_update || 0) + (dc.would_create || 0))} ${create ? "création(s)" : "modification(s)"}</b>, ${esc(dc.unchanged || 0)} ligne(s) inchangée(s) ignorée(s), 0 erreur.`
+        : `OneStream va relire chaque valeur actuelle et dire, ligne par ligne, ce qu'il ferait : ${items.length} ligne(s) ${create ? "à créer" : "à modifier"}.`}</p>
+      <div class="tablebox" style="max-height:220px"><table><thead><tr><th>Membre</th><th>${create ? "Parent" : "Avant"}</th><th>Après</th></tr></thead><tbody>
+        ${items.slice(0, 8).map((it) => `<tr><td class="mono">${esc(it.member)}</td><td class="small">${esc(create ? it.parent : it.before ?? "—")}</td><td class="small new">${esc(it.after)}</td></tr>`).join("")}
+        ${items.length > 8 ? `<tr><td colspan="3" class="muted small">… et ${items.length - 8} autre(s) ligne(s), toutes visibles dans le tableau.</td></tr>` : ""}
+      </tbody></table></div>
+      <h3>Ce qui ne sera pas fait</h3>
+      <p class="small">${excluded.length ? `${excluded.length} ligne(s) exclue(s) car déjà à la bonne valeur : ${esc(excluded.slice(0, 10).map((i) => i.member).join(", "))}${excluded.length > 10 ? "…" : ""}` : "Aucune ligne exclue."}</p>
+      <h3>Réversibilité</h3>
+      <p class="small">${!apply ? "Aucune modification : rien à défaire." : create ? "<b>Non réversible depuis l'outil</b> : un membre créé se supprime dans OneStream (administrateur)." : "Réversible : le journal garde chaque ancienne valeur, et « Préparer le retour arrière » refait le chemin inverse avec dry run et application."}</p>
+      ${apply ? `<label class="check"><input type="checkbox" id="confirmRead"> J'ai relu ce récapitulatif et je confirme l'application.</label>` : ""}
+      ${apply && prod ? `<p>Production : tapez le nom de l'environnement <b>${esc(c.name)}</b> pour confirmer.</p><input id="confirmName" style="width:100%" autocomplete="off">` : ""}
+      ${blocking ? '<div class="callout err small">Application bloquée : la clé ne correspond pas à l\'environnement du profil.</div>' : ""}`;
+    return modal(apply ? (prod ? "Appliquer en PRODUCTION ?" : "Appliquer ces modifications ?") : "Lancer le dry run ?", html, {
+      okLabel: apply ? `Appliquer ${items.length} ${create ? "création(s)" : "modification(s)"}` : "Lancer le dry run", danger: apply && prod, wide: true,
+      check: apply ? () => !blocking && $("confirmRead")?.checked && (!prod || ($("confirmName")?.value || "") === c.name) : null,
+    });
   }
 
   async function execute(id, dim, runMode) {
     const st = W(id, dim.key), c = cfg(), plan = st.plan;
     if (!actor) { toast("Indiquez votre nom : il est inscrit au journal."); $(`${id}_actor`).focus(); return; }
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
-    if (runMode === "apply") {
-      const n = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
-      const prod = mode === "real" && c.isProd;
-      const ok = await modal(prod ? "Appliquer en PRODUCTION" : "Appliquer les modifications",
-        `<p>${n} modification(s) vont être appliquées sur <b>${esc(mode === "demo" ? "la démonstration" : c.name)}</b>, dimension <code>${esc(plan.dimName)}</code>.</p>
-         <p class="small">Motif : ${esc(st.reason)}</p>
-         ${prod ? `<p>Pour confirmer, tapez le nom de l'environnement : <b>${esc(c.name)}</b></p><input id="confirmName" style="width:100%">` : ""}`,
-        { okLabel: "Appliquer", danger: prod, check: prod ? () => ($("confirmName")?.value || "") === c.name : null });
-      if (!ok) return;
-    }
+    if (!(await confirmRun(id, dim, runMode, plan, st))) return;
     st.busy = true; renderProcess(id);
     const progress = (m) => { const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
+    const t0 = Date.now();
+    let run = null;
     try {
       const cl = client();
-      const run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: mode === "demo" ? "Démonstration" : c.name, onProgress: progress });
+      run = await C.runPlan(plan, cl, c, runMode, { actor, reason: st.reason, envName: envLabel(), onProgress: progress });
       run.modeKey = modeKey();
+      run.dimLabel = dim.label;
+      run.identity = identity && !identity.error ? { user: identity.user, fullName: identity.fullName, app: identity.app } : null;
+      if (runMode === "apply") {
+        // la liste n'est plus a jour : on la relit, puis on compare attendu / obtenu
+        try {
+          progress("Relecture de la liste et vérification…");
+          const rows = await C.extract(cl, c, dim.key);
+          storeSnapshot(dim.key, rows, "relus après application");
+          run.verification = verify(run, C.snapshotFromRows(rows));
+        } catch (e) { dropSnapshot(dim.key); run.verification = null; }
+      }
+      run.durationMs = Date.now() - t0;
       run.savedTo = await persistRun(run);
       runs.unshift(run); runs = runs.slice(0, 40);
       if (!LS.set(K.history, runs)) { runs = runs.slice(0, 10); LS.set(K.history, runs); }
@@ -658,23 +950,76 @@
       else {
         st.lastRun = run; st.lastDry = null;
         if (!run.savedTo && mode === "real") downloadRun(run, "csv"); // trace garantie sur disque
-        // la liste n'est plus a jour : on la relit pour enchainer proprement
-        try { progress("Relecture de la liste à jour…"); storeSnapshot(dim.key, await C.extract(cl, c, dim.key), "relus après application"); }
-        catch (e) { dropSnapshot(dim.key); }
         st.rows = []; saveDraft(id, dim.key);
-        toast("Application terminée. Les lignes traitées ont été retirées ; le détail reste ci-dessous et dans le journal.");
       }
     } catch (err) { toast(err.message); }
     st.busy = false; renderProcess(id);
+    if (run) showReport(run);
+  }
+
+  /** Apres application : chaque ligne modifiee ou creee est-elle bien dans OneStream ? */
+  function verify(run, snap) {
+    const issues = [];
+    let checked = 0;
+    run.entries.forEach((e) => {
+      if (e.status === "updated") {
+        checked++;
+        const m = snap.get(C.fold(e.member));
+        if (!m) issues.push({ member: e.member, expected: e.after, found: "membre introuvable" });
+        else if (m.description !== e.after) issues.push({ member: e.member, expected: e.after, found: m.description });
+      } else if (e.status === "created") {
+        checked++;
+        if (!snap.get(C.fold(e.member))) issues.push({ member: e.member, expected: "membre créé", found: "introuvable" });
+      }
+    });
+    return { checked, issues };
+  }
+
+  function runSummary(run) {
+    const p = C.PROCESSES[run.process];
+    const who = run.identity ? `${run.identity.user}${run.identity.fullName ? " (" + run.identity.fullName + ")" : ""}` : [...new Set(run.entries.map((e) => e.onestream_user).filter(Boolean))].join(", ") || "non vérifié";
+    return [
+      `Outil OneStream – ${run.mode === "apply" ? "application" : "dry run"} du ${fmtDate(run.ts)}`,
+      `Lot : ${run.runId}${run.durationMs ? ` (${Math.round(run.durationMs / 100) / 10} s)` : ""}`,
+      `Environnement : ${run.env}`,
+      `Utilisateur OneStream : ${who} · auteur : ${run.actor}`,
+      `Processus : ${p ? p.label : run.process} · dimension ${run.dimLabel ? run.dimLabel + " / " : ""}${run.dimension}`,
+      `Motif : ${run.reason}`,
+      `Résultats : ${Object.entries(run.counts).map(([s, n]) => `${(STATUS[s] || [0, s])[1]} ${n}`).join(", ")}`,
+      run.verification ? `Vérification après application : ${run.verification.issues.length ? run.verification.issues.length + " écart(s)" : "0 écart"} sur ${run.verification.checked} ligne(s)` : "",
+      run.savedTo ? `Journal : ${run.savedTo}` : "Journal : historique du navigateur (téléchargeable en CSV)",
+      `Empreinte : ${run.planHash}`,
+    ].filter(Boolean).join("\n");
+  }
+  /** Compte rendu d'audit, affiche apres chaque execution et depuis le journal. */
+  async function showReport(run) {
+    const bad = run.entries.filter((e) => !C.FINAL_OK.includes(e.status));
+    const good = run.entries.filter((e) => C.FINAL_OK.includes(e.status));
+    const table = (list) => `<div class="tablebox" style="max-height:240px"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant</th><th>Après</th><th>Résultat</th><th>Message</th></tr></thead><tbody>
+      ${list.map((e) => `<tr><td class="mono">${esc(e.line)}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td><td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</tbody></table></div>`;
+    const v = run.verification;
+    const html = `<pre class="summary" id="reportText">${esc(runSummary(run))}</pre>
+      <div class="kpis">${Object.entries(run.counts).map(([s, n]) => `<div class="kpi"><b>${esc(n)}</b><span>${pill(s)}</span></div>`).join("")}</div>
+      ${v ? `<div class="callout ${v.issues.length ? "err" : "ok"} small">Vérification après application : ${v.issues.length ? `<b>${v.issues.length} écart(s)</b> : ${esc(v.issues.map((x) => `${x.member} (attendu « ${x.expected} », trouvé « ${x.found} »)`).join(" ; "))}` : `<b>0 écart</b> sur ${v.checked} ligne(s) relue(s) dans OneStream.`}</div>` : ""}
+      ${bad.length ? `<h3>Anomalies (${bad.length})</h3>${table(bad)}` : '<div class="callout ok small">Aucune anomalie.</div>'}
+      <details><summary class="small">Lignes sans anomalie (${good.length})</summary>${table(good)}</details>
+      <div class="row" style="margin-top:12px"><button id="repCopy">Copier le résumé</button><button id="repPrint">Imprimer / PDF</button><button id="repCsv">Journal CSV</button></div>`;
+    await modal(`Compte rendu : ${run.mode === "apply" ? "application" : "dry run"}`, html, { okLabel: "Fermer", hideCancel: true, wide: true, onOpen: (box) => {
+      box.querySelector("#repCopy").onclick = async () => toast((await copyText(runSummary(run))) ? "Résumé copié : collez-le dans un ticket ou un e-mail." : "Copie impossible : sélectionnez le texte à la main.");
+      box.querySelector("#repPrint").onclick = printModal;
+      box.querySelector("#repCsv").onclick = () => downloadRun(run, "csv");
+    } });
   }
 
   async function persistRun(run) {
     const name = `${run.ts.slice(0, 7)}/${run.runId}`;
     const a = await writeLocalFile(`${name}.jsonl`, run.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
     await writeLocalFile(`${name}.csv`, C.entriesToCsv(run.entries));
-    const sumHeader = "date;environnement;mode;processus;dimension;run;auteur;motif;resultats;anomalies\r\n";
-    const sum = [run.ts, run.env, run.mode, run.process, run.dimension, run.runId, run.actor, run.reason,
-      Object.entries(run.counts).map(([k, v]) => `${k}=${v}`).join(" "), run.failed].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";") + "\r\n";
+    await writeLocalFile(`${name}-compte-rendu.txt`, runSummary(run) + "\n");
+    const sumHeader = "date;environnement;mode;processus;dimension;run;auteur;utilisateur_onestream;motif;resultats;anomalies;verification\r\n";
+    const sum = [run.ts, run.env, run.mode, run.process, run.dimension, run.runId, run.actor, run.identity ? run.identity.user : "", run.reason,
+      Object.entries(run.counts).map(([k, v]) => `${k}=${v}`).join(" "), run.failed,
+      run.verification ? `${run.verification.issues.length} ecart(s)` : ""].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";") + "\r\n";
     await writeLocalFile("historique.csv", sum, "\uFEFF" + sumHeader);
     return a ? `journaux/${name}.jsonl` : "";
   }
@@ -684,7 +1029,7 @@
   }
   async function prepareUndo(run) {
     const d = C.dimsFor("rename", cfg()).find((x) => x.key === run.dimKey || x.dimName === run.dimension);
-    if (!d) { toast("La dimension de ce journal n'est pas configurée dans ce profil."); return; }
+    if (!d) { toast("La dimension de ce journal n'est pas disponible dans ce profil."); return; }
     const rows = run.entries.filter((e) => e.status === "updated" && e.before_onestream != null)
       .map((e) => ({ member: e.member, new_description: e.before_onestream, comment: "Retour arrière de " + run.runId }));
     const st = W("rename", d.key);
@@ -698,12 +1043,12 @@
   // ------------------------------------------------------------------ journal
   function renderJournal(detailId) {
     $("journalRuns").innerHTML = runs.map((r) => `<tr>
-      <td class="small">${esc(new Date(r.ts).toLocaleString("fr-FR"))}</td><td class="small">${esc(r.env)}</td>
+      <td class="small">${esc(fmtDate(r.ts))}</td><td class="small">${esc(r.env)}</td>
       <td>${r.mode === "apply" ? '<span class="pill warn">application</span>' : '<span class="pill info">dry run</span>'}</td>
       <td class="small">${esc((C.PROCESSES[r.process] || {}).label || r.process)}<br><span class="muted">${esc(r.dimension)}</span></td>
-      <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}</span></td>
+      <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}${r.identity ? " · " + esc(r.identity.user) : ""}</span></td>
       <td>${Object.entries(r.counts || {}).map(([s, n]) => `${pill(s)} ${esc(n)}`).join(" ")}</td>
-      <td><button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}">CSV</button>
+      <td><button data-report="${esc(r.runId)}">Compte rendu</button> <button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}">CSV</button>
         ${r.mode === "apply" && r.process === "rename" && (r.counts || {}).updated ? `<button data-undo="${esc(r.runId)}">Retour arrière</button>` : ""}</td></tr>`).join("") ||
       `<tr><td colspan="7" class="muted">Aucune exécution pour l'instant.</td></tr>`;
     const run = detailId && runs.find((h) => h.runId === detailId);
@@ -714,9 +1059,10 @@
   $("journalRuns").addEventListener("click", (e) => {
     const t = e.target;
     if (t.dataset.show) renderJournal(t.dataset.show);
-    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo));
+    const r = runs.find((h) => h.runId === (t.dataset.dl || t.dataset.undo || t.dataset.report));
     if (r && t.dataset.dl) downloadRun(r, "csv");
     if (r && t.dataset.undo) prepareUndo(r);
+    if (r && t.dataset.report) showReport(r);
   });
   $("journalImport").onchange = async (e) => {
     for (const f of e.target.files) {
@@ -730,7 +1076,7 @@
       const counts = {}; entries.forEach((x) => (counts[x.status] = (counts[x.status] || 0) + 1));
       const e0 = entries[0];
       runs.push({ runId: e0.run_id, ts: e0.ts, mode: e0.mode, env: e0.env, actor: e0.actor, reason: e0.reason, process: e0.process,
-        dimension: e0.dimension, counts, failed: entries.filter((x) => !C.FINAL_OK.includes(x.status)).length, entries, imported: true });
+        dimension: e0.dimension, planHash: e0.plan_hash, counts, failed: entries.filter((x) => !C.FINAL_OK.includes(x.status)).length, entries, imported: true });
     }
     runs.sort((a, b) => String(b.ts).localeCompare(String(a.ts))); LS.set(K.history, runs); renderJournal(); e.target.value = "";
   };
@@ -740,10 +1086,36 @@
     runs = []; LS.set(K.history, runs); renderJournal();
   };
 
+  // ------------------------------------------------------------------ quitter la page
+  window.addEventListener("beforeunload", (e) => {
+    const reasons = Object.values(work).filter((w) => w.busy).map(() => "exécution en cours")
+      .concat(leaveGuards.map((f) => f()).filter(Boolean));
+    if (reasons.length) { e.preventDefault(); e.returnValue = reasons.join(", "); return reasons.join(", "); }
+  });
+
+  // ------------------------------------------------------------------ services pour les autres onglets
+  window.OSApp = {
+    C, $, esc, LS, toast, download, modal, copyText, printModal, pill, crumbs, treeModal, fmtDate, ago, readFileText,
+    cfg, baseCfg, client, saveConso, modeKey, envLabel, isProdReal, isDemo: () => mode === "demo", connect,
+    identity: () => identity, discovery: () => discovery, actor: () => actor, setActor,
+    setDiscovery: (d) => { discovery = d; LS.set(K.discovery(modeKey()), d); },
+    profilesList: () => profiles.map((p) => p.name), snapPrefix: (mk) => K.snap(mk + "|"), discoveryOf: (mk) => LS.get(K.discovery(mk), null),
+    getSnapshot, storeSnapshot, writeLocalFile, relayAvailable, showTab, renderHeader,
+    registerPanel: (name, fn) => (panels[name] = fn),
+    addLeaveGuard: (fn) => leaveGuards.push(fn),
+  };
+
   // ------------------------------------------------------------------ demarrage
-  $("startDemo").onclick = () => { mode = "demo"; LS.set(K.mode, mode); renderHeader(); showTab("rename"); };
-  $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); renderHeader(); showTab("connexion"); };
-  renderHeader();
-  const initial = location.hash.slice(1);
-  showTab(document.querySelector(`section[data-panel="${initial}"]`) ? initial : "start");
+  $("startDemo").onclick = async () => {
+    mode = "demo"; LS.set(K.mode, mode); logout(); renderHeader(); showTab("connexion");
+    if (await connect({ readMembers: true })) showTab("referentiel");
+  };
+  $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); logout(); renderHeader(); showTab("connexion"); };
+  loadDiscovery();
+  document.addEventListener("DOMContentLoaded", () => {
+    renderHeader();
+    loadRelayInfo();
+    const initial = location.hash.slice(1);
+    showTab(document.querySelector(`section[data-panel="${initial}"]`) ? initial : "start");
+  });
 })();

@@ -20,6 +20,7 @@ const CHECK = process.argv.includes("--check");
 const require = createRequire(import.meta.url);
 const core = require(join(ROOT, "src/tool/core.js"));
 const outputs = new Map(); // chemin -> Buffer
+const VERSION = readFileSync(join(ROOT, "VERSION"), "utf8").trim();
 const read = (p) => readFileSync(join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
 const put = (p, content) => outputs.set(p, Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"));
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -29,7 +30,10 @@ const js = (p) => read(p).replace(/<\/script/gi, "<\\/script");
 const tool = read("src/tool/tool.html")
   .replace("/*@CSS*/", () => read("src/tool/style.css"))
   .replace("/*@CORE*/", () => js("src/tool/core.js"))
-  .replace("/*@APP*/", () => js("src/tool/app.js"));
+  .replace("/*@APP*/", () => js("src/tool/app.js"))
+  .replace("/*@REFERENTIEL*/", () => js("src/tool/referentiel.js"))
+  .replace("/*@CONSO*/", () => js("src/tool/conso.js"))
+  .replace("__VERSION__", VERSION);
 put("outil/OneStream-Outil.html", tool);
 put("docs/outil.html", tool);
 
@@ -109,7 +113,7 @@ put("docs/processus/index.html", layout("Processus", index, 1));
   const all = AXES.flatMap((a) => a.items.map((it, i) => ({ ...it, id: `${a.id}-${String(i + 1).padStart(2, "0")}` })));
   const count = (f) => all.filter(f).length;
   const preview = `<h2>Aperçu : connexion, confirmation et compte rendu</h2>
-<p class="small muted">Maquette des trois éléments prioritaires (ID-01, EX-01, EX-06). Valeurs fictives.</p>
+<p class="small muted">Maquette des trois éléments ID-01, EX-01 et EX-06, livrés en version 0.6.0 : à essayer dans la démonstration. Valeurs fictives.</p>
 <div class="grid">
   <div class="card"><h3>Badge en haut à droite</h3>
     <p><span class="badge test">TEST</span> <span class="badge" style="background:var(--ok-soft);color:var(--ok)">● connecté</span></p>
@@ -128,9 +132,9 @@ put("docs/processus/index.html", layout("Processus", index, 1));
     <p class="small">Vérification après application : <b>0 écart</b>.<br>Journal : <code>journaux\\2026-12\\apply-…csv</code></p>
     <p class="row"><button>Copier le résumé</button><button>Imprimer</button></p></div>
 </div>`;
-  const row = (it) => `<tr data-type="${it.type}" data-prio="${it.prio}">
+  const row = (it) => `<tr data-type="${it.type}" data-prio="${it.prio}" data-done="${it.done ? 1 : 0}">
 <td class="mono small">${esc(it.id)}</td>
-<td><b>${esc(it.t)}</b>${it.ask ? ' <span class="pill warn">demandé</span>' : ""}<div class="small muted">${esc(it.d)}</div>${it.dep ? `<div class="small">Dépend de : ${esc(it.dep)}</div>` : ""}</td>
+<td><b>${esc(it.t)}</b>${it.done ? ` <span class="pill ok">livré v${esc(it.done)}</span>` : ""}${it.ask ? ' <span class="pill warn">demandé</span>' : ""}<div class="small muted">${esc(it.d)}</div>${it.dep ? `<div class="small">Dépend de : ${esc(it.dep)}</div>` : ""}</td>
 <td class="small">${esc(TYPES[it.type])}</td>
 <td><span class="pill ${it.prio === "P1" ? "err" : it.prio === "P2" ? "warn" : "info"}">${esc(it.prio)}</span></td>
 <td class="small" title="${esc(EFFORT[it.effort])}">${esc(it.effort)}</td></tr>`;
@@ -144,16 +148,18 @@ put("docs/processus/index.html", layout("Processus", index, 1));
 <tbody>${items.map(row).join("\n")}</tbody></table></div>`;
   }).join("\n");
   const body = `<h1>Feuille de route</h1>
-<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Rien n'est encore engagé : cette liste sert à choisir ensemble le prochain lot.
-La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l'identité de connexion et la confirmation avant exécution.</p>
+<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
+les autres servent à choisir ensemble le prochain lot.</p>
 <div class="kpis">
   <div class="kpi"><b>${all.length}</b><span>éléments</span></div>
+  <div class="kpi"><b>${count((i) => i.done)}</b><span>livrés</span></div>
   ${Object.entries(PRIO).map(([k, l]) => `<div class="kpi"><b>${count((i) => i.prio === k)}</b><span>${esc(k)} · ${esc(l)}</span></div>`).join("")}
   <div class="kpi"><b>${count((i) => i.ask)}</b><span>demandés</span></div>
   <div class="kpi"><b>${count((i) => i.dep)}</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
 <div class="card"><div class="row">
   <label>Priorité <select id="fPrio"><option value="">Toutes</option>${Object.entries(PRIO).map(([k, l]) => `<option value="${k}">${k} · ${esc(l)}</option>`).join("")}</select></label>
+  <label>État <select id="fDone"><option value="">Tous</option><option value="0">À faire</option><option value="1">Livrés</option></select></label>
   <label>Type <select id="fType"><option value="">Tous</option>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
   <span class="small muted">Effort : S = ${esc(EFFORT.S)}, M = ${esc(EFFORT.M)}, L = ${esc(EFFORT.L)}.</span>
 </div>
@@ -161,9 +167,9 @@ La priorité <b>P1</b> regroupe ce qui sécurise l'usage quotidien, en premier l
 ${preview}
 ${sections}
 <script>
-  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value;
-    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t); }); };
-  document.getElementById("fPrio").onchange = f; document.getElementById("fType").onchange = f;
+  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value, d = document.getElementById("fDone").value;
+    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t) || (d && r.dataset.done !== d); }); };
+  ["fPrio", "fType", "fDone"].forEach((id) => (document.getElementById(id).onchange = f));
 </script>`;
   put("docs/feuille-de-route.html", layout("Feuille de route", body, 0));
 
@@ -175,7 +181,7 @@ ${sections}
     md.push(`## ${a.title}`, ``, a.intro, ``);
     for (const it of a.items) {
       const id = all[n++].id;
-      md.push(`- [ ] **${id} · ${it.t}** (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
+      md.push(`- [${it.done ? "x" : " "}] **${id} · ${it.t}**${it.done ? ` (livré v${it.done})` : ""} (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
     }
     md.push(``);
   }
@@ -218,9 +224,11 @@ const zipFiles = [
   { name: Z + "Lancer-Outil.cmd", data: crlf(read("outil/Lancer-Outil.cmd")) },
   { name: Z + "relais.ps1", data: bom(read("outil/relais.ps1")) }, // BOM : PowerShell 5.1
   { name: Z + "LISEZ-MOI.txt", data: crlf(read("outil/LISEZ-MOI.txt")) },
+  { name: Z + "serveurs-autorises.txt", data: crlf(read("outil/serveurs-autorises.txt")) },
   ...Object.entries(csvModels).map(([n, c]) => ({ name: Z + "modeles/" + n, data: Buffer.from(c, "utf8") })),
   { name: Z + "pour-administrateur/README.md", data: crlf(read("onestream/README.md")) },
   { name: Z + "pour-administrateur/OS_MetadataSync.vb", data: crlf(read("onestream/business_rules/OS_MetadataSync.vb")) },
+  { name: Z + "pour-administrateur/OS_ConsoAuto.vb", data: crlf(read("onestream/business_rules/OS_ConsoAuto.vb")) },
   { name: Z + "pour-administrateur/XFC_MetadataSyncLog.sql", data: crlf(read("onestream/sql/XFC_MetadataSyncLog.sql")) },
 ];
 put("docs/telechargement/OneStream-Outil.zip", zip(zipFiles));

@@ -50,6 +50,12 @@ sequenceDiagram
     Le relais local contourne ce blocage proprement : la page s'adresse à <code>localhost</code>, qui transmet l'appel à OneStream comme le ferait n'importe quel programme.
     Si votre administrateur autorise l'appel direct côté serveur, l'outil propose aussi le mode « appel direct », sans relais.</p>
 
+  <h2>Le relais ne parle qu'aux serveurs autorisés</h2>
+  <p>Le fichier <code>serveurs-autorises.txt</code>, à côté de <code>Lancer-Outil.cmd</code>, liste les adresses vers lesquelles le relais accepte de transmettre (par défaut <code>*.onestreamcloud.com</code>). Toute autre adresse est refusée avec un message clair : même en cas d'erreur de saisie, la clé ne part pas vers un autre site. Le panneau « Où suis-je ? » affiche la liste en vigueur.</p>
+
+  <h2>Savoir qui est connecté</h2>
+  <p>À la connexion, OneStream dit lui-même quel utilisateur correspond à la clé et sur quelle application. L'outil l'affiche en permanence en haut à droite, signale toute incohérence (autre application que celle du profil, autre utilisateur que la session Windows) et <b>bloque l'application</b> si la clé appartient à un autre environnement. Changer de profil efface la clé et l'identité.</p>
+
   <h2>Bonnes pratiques</h2>
   <ul>
     <li>Une clé <b>personnelle</b> par utilisateur, jamais partagée et jamais envoyée par e-mail ou par messagerie.</li>

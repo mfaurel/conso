@@ -150,25 +150,31 @@ export const PROCESSES = [
     title: "Extraction des listes de membres et comparaison",
     status: "dispo",
     demo: "rename",
-    summary: "Télécharger la liste des membres d'une dimension (nom, description, parent) et la comparer d'une fois sur l'autre pour voir ce qui a été modifié dans OneStream.",
+    summary: "À la connexion, lire tout le paramétrage (cubes, dimensions par cube, scénarios) et tous les membres ; les consulter dans l'onglet Référentiel, les télécharger en CSV et les comparer à un export précédent ou à un autre environnement.",
     who: "Consolidateur, contrôle interne",
-    when: "Avant chaque changement, et à chaque clôture pour l'audit",
-    inputs: ["Aucune : choix de la dimension"],
-    steps: ["Bouton « Lire depuis OneStream » dans un processus", "Bouton « Télécharger la liste » : CSV daté", "Comparer deux listes dans Excel (ou automatiquement, piste à construire)"],
-    controls: ["Lecture seule"],
-    api: ["DataManagement/ExecuteSequence (Extract)", "DataProvider/GetAdoDataSetForSqlCommand"],
-    objects: ["Règle OS_MetadataSync"],
-    limits: ["La comparaison automatique entre deux listes n'est pas encore dans l'outil"],
+    when: "À chaque connexion (automatique), et à chaque clôture pour l'audit",
+    inputs: ["Aucune : tout est lu dans OneStream"],
+    steps: ["« Se connecter et tout récupérer » : identité, paramétrage, membres", "Onglet Référentiel : correspondance cube / type de dimension, arborescences", "« Télécharger tous les membres » : CSV daté", "« Comparer » à un CSV précédent ou à un autre profil : ajoutés, supprimés, descriptions et parents modifiés"],
+    controls: ["Lecture seule", "Rien n'est saisi en dur : une dimension ajoutée dans OneStream apparaît à la connexion suivante"],
+    api: ["DataProvider/GetAdoDataSetForSqlCommand (paramétrage)", "DataManagement/ExecuteSequence (Extract)"],
+    objects: ["Règle OS_MetadataSync", "Requêtes de lecture du paramétrage (modifiables)"],
+    limits: ["Requêtes SQL du paramétrage à valider sur votre version de OneStream"],
     diagram: `sequenceDiagram
   autonumber
   actor U as Utilisateur
   participant O as Outil
   participant OS as OneStream
-  U->>O: Lire la liste (dimension)
-  O->>OS: ExecuteSequence Mode=Extract
-  OS-->>O: nom, description, parent
-  U->>O: Télécharger la liste (CSV daté)
-  Note over U: comparer avec la liste du mois précédent`,
+  U->>O: Se connecter et tout récupérer
+  O->>OS: Ping (qui suis-je ?)
+  OS-->>O: utilisateur, application, droits
+  O->>OS: SQL : dimensions, cubes, scénarios
+  OS-->>O: UD1 = Fonctions, UD2 = Produits…
+  loop chaque dimension
+    O->>OS: ExecuteSequence Mode=Extract
+    OS-->>O: nom, description, parent
+  end
+  U->>O: Comparer à l'export du mois dernier
+  O-->>U: ajoutés, supprimés, modifiés (CSV)`,
   },
   {
     id: "controle-perimetre-100",
@@ -220,10 +226,41 @@ export const PROCESSES = [
   OS-->>O: liste (vide attendue)`,
   },
   {
+    id: "consolidation-planifiee",
+    title: "Consolidation planifiée",
+    status: "dispo",
+    demo: "conso",
+    summary: "Lancer la consolidation à la demande ou à heures fixes (7 h, 13 h, 18 h, 22 h…), savoir qu'elle est partie puis terminée, lire les contrôles et être prévenu dans le navigateur.",
+    who: "Consolidateur senior",
+    when: "Pendant la clôture, plusieurs fois par jour",
+    inputs: ["Cube, entité, scénario, période (M-1 par défaut)", "Créneaux et jours", "Contrôles : member script, valeur attendue, tolérance"],
+    steps: ["Réglages et créneaux dans l'onglet Consolidation", "Confirmation récapitulative", "À l'heure prévue : revérification de la clé, lancement de la séquence", "Notification « lancée » dès que OneStream a reçu la demande", "Lecture du rapport de contrôle, notification « terminée » ou « terminée avec écarts »", "Historique, CSV et fichiers dans journaux\\conso"],
+    controls: ["Un seul onglet lance un créneau", "Créneau manqué signalé, jamais rattrapé en silence", "Droit de lancer réservé à CONSO_USERS"],
+    api: ["DataManagement/ExecuteSequence (OS_ConsoAuto)", "DataProvider/GetAdoDataSetForSqlCommand (suivi)"],
+    objects: ["Règle OS_ConsoAuto", "Séquence OS_ConsoAuto en trois étapes"],
+    limits: ["Page et relais ouverts, poste allumé ; sinon Task Scheduler de OneStream", "Variables de substitution de l'étape Calculate à vérifier"],
+    diagram: `sequenceDiagram
+  autonumber
+  participant P as Planificateur (page)
+  participant O as Outil
+  participant OS as OneStream
+  P->>O: 13:00, créneau dû
+  O->>OS: Ping (clé toujours valide ?)
+  O->>OS: ExecuteSequence OS_ConsoAuto
+  OS->>OS: Step=Start : ligne « started »
+  O->>OS: suivi du journal
+  O-->>P: notification « consolidation lancée »
+  OS->>OS: Consolidate
+  OS->>OS: Step=Report : contrôles
+  O->>OS: suivi du journal
+  OS-->>O: rapport (2 conformes, 0 écart)
+  O-->>P: notification « terminée » + historique`,
+  },
+  {
     id: "orchestration-cloture",
     title: "Orchestration de la clôture",
     status: "faisable",
-    summary: "D'un seul bouton : vérifier que toutes les entités sont certifiées et que les taux sont chargés, lancer la consolidation, puis enchaîner les contrôles.",
+    summary: "D'un seul bouton : vérifier que toutes les entités sont certifiées et que les taux sont chargés, puis lancer la consolidation (onglet Consolidation) et enchaîner les contrôles.",
     who: "Consolidateur senior",
     when: "Chaque clôture",
     inputs: ["Scénario, période"],
