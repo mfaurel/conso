@@ -1,0 +1,4 @@
+﻿name;description;parent
+Root;Racine entites;
+GROUPE;Groupe consolide;Root
+FR_HOLDING;Holding SA;GROUPE

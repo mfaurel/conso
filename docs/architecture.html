@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conso · OneStream – Sécurité & API</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Sécurité, clés et API</h1>
+  <p class="lead">Ce qu'il faut mettre en place une fois pour que tout tourne seul, sans secret dans le code ni dans le site, et avec une trace de chaque action.</p>
+
+  <div class="callout warn"><b>Visibilité du dépôt.</b> Sur un dépôt <b>public</b>, les fichiers de changement, les snapshots et les journaux sont lisibles par tous.
+    Les artefacts des runs, eux, sont téléchargeables par tout utilisateur GitHub connecté.
+    Avant d'y mettre des données réelles, passez le dépôt en <b>privé</b> (Settings › General › Danger Zone).
+    Notez que GitHub Pages sur un dépôt privé demande un plan payant (Pro, Team ou Enterprise). À défaut, ouvrez simplement les fichiers <code>docs/*.html</code> en local.</div>
+
+  <h2>Pourquoi pas de cookies</h2>
+  <div class="card">
+    <p>Un cookie de session OneStream récupéré dans le navigateur permettrait techniquement d'appeler l'API, mais c'est à proscrire :</p>
+    <ul>
+      <li>il représente <b>votre</b> session personnelle : toute action automatique vous serait attribuée, avec tous vos droits ;</li>
+      <li>il expire sans prévenir (déconnexion, MFA, redémarrage) et casse l'automatisation ;</li>
+      <li>le copier hors du navigateur contourne la MFA et les politiques d'accès, ce qui pose un problème de sécurité et de conformité.</li>
+    </ul>
+    <p>La bonne pratique est un <b>utilisateur technique dédié</b> avec un <b>jeton d'API</b> à durée limitée, rangé dans un coffre à secrets.
+      Les seuls cookies de ce dispositif sont ceux de votre navigateur sur github.com, qui ne sont pas utilisés par les automatisations.
+      Les pages de ce site n'utilisent aucun cookie : le brouillon UD7 est gardé dans le <code>localStorage</code> de votre navigateur.</p>
+  </div>
+
+  <h2>Authentification à l'API OneStream</h2>
+  <div class="grid">
+    <div class="card"><h3>Option 1 : Personal Access Token</h3>
+      <p class="small">Généré par OneStream IdentityServer pour l'utilisateur technique, puis envoyé en en-tête <code>Authorization: Bearer …</code>.
+        C'est la voie documentée pour les instances OneStream Cloud et pour les utilisateurs d'un fournisseur d'identité externe.
+        Prévoir une expiration (90 jours) et une rotation planifiée.</p>
+      <p class="small">Secret : <code>OS_PAT</code></p></div>
+    <div class="card"><h3>Option 2 : OAuth2 client credentials</h3>
+      <p class="small">Si votre instance est fédérée (Entra ID), une application enregistrée obtient un jeton à chaque run. Rien n'expire côté GitHub, hormis le secret client.</p>
+      <p class="small">Secrets : <code>OS_TOKEN_URL</code>, <code>OS_CLIENT_ID</code>, <code>OS_CLIENT_SECRET</code>, <code>OS_SCOPE</code></p></div>
+  </div>
+
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant GH as GitHub Actions (runner)
+  participant V as Secrets environnement
+  participant IdP as OneStream IdentityServer / Entra ID
+  participant API as OneStream REST API
+  participant BR as Règle GH_MetadataSync
+  GH->>V: lecture OS_BASE_URL, OS_APP_NAME, OS_PAT (masqués dans les logs)
+  alt OAuth client credentials
+    GH->>IdP: POST /token (client_id, client_secret, scope)
+    IdP-->>GH: access_token (≈ 1 h)
+  end
+  GH->>API: POST DataManagement/ExecuteSequence<br/>Bearer jeton + RunId, Mode, Payload
+  API->>BR: exécute l'étape DM (utilisateur technique)
+  BR->>BR: lit l'état réel, compare, sauvegarde si Apply
+  BR-->>API: lignes dans XFC_GH_MetadataLog
+  API-->>GH: succès / échec de la séquence
+  GH->>API: POST DataProvider/GetAdoDataSetForSqlCommand<br/>SELECT … WHERE RunId = …
+  API-->>GH: résultat ligne à ligne → journal JSONL
+  </pre>
+
+  <h2>Secrets et variables GitHub</h2>
+  <p>Ils se rangent dans <i>Settings › Environments</i>, et non dans le code. Créez deux environnements :</p>
+  <table class="card" style="padding:0">
+    <thead><tr><th>Environnement</th><th>Rôle</th><th>Protection</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">onestream-dryrun</td><td>Dry runs et extractions de snapshot</td><td>Branche <code>main</code> uniquement</td></tr>
+      <tr><td class="mono">onestream-prod</td><td>Application des changements</td><td><b>Required reviewers</b> (un relecteur autre que le demandeur), avec « Prevent self-review » et la branche <code>main</code> uniquement</td></tr>
+    </tbody>
+  </table>
+  <table class="card" style="padding:0">
+    <thead><tr><th>Nom</th><th>Type</th><th>Contenu</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">OS_BASE_URL</td><td>secret</td><td>Ex. <code>https://instance.onestreamcloud.com</code></td></tr>
+      <tr><td class="mono">OS_APP_NAME</td><td>secret</td><td>Nom de l'application. Mettre l'application de test dans <code>onestream-dryrun</code> pendant la phase de mise au point.</td></tr>
+      <tr><td class="mono">OS_PAT</td><td>secret</td><td>Jeton de l'utilisateur technique (option 1)</td></tr>
+      <tr><td class="mono">OS_TOKEN_URL, OS_CLIENT_ID, OS_CLIENT_SECRET, OS_SCOPE</td><td>secrets</td><td>Option 2 (OAuth)</td></tr>
+      <tr><td class="mono">OS_API_VERSION</td><td>variable</td><td>Version d'API acceptée par votre release (essayer 7.2.0 puis 5.2.0)</td></tr>
+      <tr><td class="mono">ONESTREAM_RUNNER</td><td>variable</td><td>Libellé d'un runner auto-hébergé si OneStream n'est pas joignable depuis Internet</td></tr>
+      <tr><td class="mono">ONESTREAM_ENABLED</td><td>variable</td><td><code>true</code> pour activer l'extraction hebdomadaire des snapshots</td></tr>
+      <tr><td class="mono">COMMIT_LOGS</td><td>variable</td><td><code>true</code> pour committer les journaux dans <code>logs/</code> (recommandé sur un dépôt privé)</td></tr>
+      <tr><td class="mono">PUBLISH_LOGS</td><td>variable</td><td><code>true</code> pour publier les journaux avec le site (à éviter si le site est public)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Réseau</h2>
+  <p>Les runners hébergés par GitHub sortent sur Internet depuis des adresses changeantes. Deux cas :</p>
+  <ul>
+    <li><b>OneStream Cloud joignable depuis Internet</b> : <code>ubuntu-latest</code> suffit, sauf si un filtrage IP est en place.</li>
+    <li><b>OneStream sur réseau interne ou filtré</b> : installer un <b>runner auto-hébergé</b> sur une machine du réseau (Settings › Actions › Runners), lui donner un libellé (ex. <code>onestream</code>) et le mettre dans la variable <code>ONESTREAM_RUNNER</code>. Un certificat d'entreprise se déclare via <code>OS_CA_BUNDLE</code>.</li>
+  </ul>
+
+  <h2>Garde-fous intégrés</h2>
+  <div class="grid">
+    <div class="card"><h3>Contrôles stricts</h3><p class="small">Rien n'est « nettoyé » en silence : un espace parasite, un doublon ou un membre inconnu bloque le plan.</p></div>
+    <div class="card"><h3>Empreinte du plan</h3><p class="small">L'application refuse tout plan différent, même d'un caractère, de celui validé au dry run (SHA-256).</p></div>
+    <div class="card"><h3>Contrôle de concurrence</h3><p class="small">Si une description a été modifiée dans OneStream depuis le snapshot, la ligne passe en <code>conflict</code> et n'est pas écrasée.</p></div>
+    <div class="card"><h3>Relecture après écriture</h3><p class="small">Chaque modification est relue dans OneStream. Une valeur différente est signalée en erreur.</p></div>
+    <div class="card"><h3>Un seul run à la fois</h3><p class="small">Le groupe de concurrence <code>onestream-metadata</code> sérialise les changements et les extractions.</p></div>
+    <div class="card"><h3>Double journal</h3><p class="small">JSONL côté GitHub et table <code>XFC_GH_MetadataLog</code> côté OneStream, en plus de l'audit natif de OneStream.</p></div>
+  </div>
+
+  <h2>Mise en route</h2>
+  <ol class="steps">
+    <li>Passer le dépôt en privé (voir l'encadré plus haut) et activer Pages (Settings › Pages › Source : GitHub Actions) si votre plan le permet.</li>
+    <li>OneStream (application de test) : table, règle, étape et séquence DM, utilisateur technique et PAT (voir <a data-repo-href="/blob/main/onestream/README.md" href="#">onestream/README.md</a>).</li>
+    <li>GitHub : créer les environnements <code>onestream-dryrun</code> et <code>onestream-prod</code>, y saisir les secrets, puis activer les reviewers sur <code>onestream-prod</code>.</li>
+    <li>Tester le circuit GitHub sans OneStream : workflow en mode <code>apply</code> avec la case <i>simulation</i> cochée.</li>
+    <li>Premier dry run réel sur l'application de test, puis bascule des secrets vers la production.</li>
+  </ol>
+  <p class="small muted">Les noms d'endpoints et l'<code>api-version</code> suivent le <i>REST API Implementation Guide</i> de OneStream. Vérifiez-les dans le guide de votre release.</p>
+</main>
+<script src="assets/common.js"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

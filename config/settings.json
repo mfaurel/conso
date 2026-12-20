@@ -1,0 +1,49 @@
+{
+  "_comment": "Parametres NON secrets. Les secrets (URL, PAT, client secret) vont dans les secrets GitHub ou dans .env en local. Adapter les noms de dimensions a votre application OneStream.",
+  "api_version": "7.2.0",
+  "api_path": "/OneStreamApi",
+  "web_server_path": "/OneStreamWeb",
+  "sequence_name": "GH_MetadataSync",
+  "log_table": "XFC_GH_MetadataLog",
+  "chunk_size": 100,
+  "max_description_length": 500,
+  "dimensions": {
+    "UD7": {
+      "dim_type": "UD7",
+      "dim_name": "UD7_Principal",
+      "member_filter": "U7#Root.Descendants",
+      "snapshot": "data/snapshots/ud7.csv"
+    },
+    "Entity": {
+      "dim_type": "Entity",
+      "dim_name": "Entites",
+      "member_filter": "E#Root.Descendants",
+      "snapshot": "data/snapshots/entity.csv"
+    },
+    "Account": {
+      "dim_type": "Account",
+      "dim_name": "Comptes",
+      "member_filter": "A#Root.Descendants",
+      "snapshot": "data/snapshots/account.csv"
+    }
+  },
+  "change_types": {
+    "ud7_rename": {
+      "label": "Renommage des descriptions UD7",
+      "dimension": "UD7",
+      "file": "data/ud7/renames.csv"
+    },
+    "add_entity": {
+      "label": "Ajout d'entites",
+      "dimension": "Entity",
+      "file": "data/entities/add_entities.csv"
+    },
+    "add_account": {
+      "label": "Ajout de comptes",
+      "dimension": "Account",
+      "file": "data/accounts/add_accounts.csv"
+    }
+  },
+  "allowed_consolidation_methods": ["FullConsolidation", "Holding", "Equity", "Proportional", "Custom"],
+  "allowed_account_types": ["Asset", "Liability", "Equity", "Revenue", "Expense", "Flow", "Balance", "BalanceRecurring", "NonFinancial", "DynamicCalc", "Group"]
+}

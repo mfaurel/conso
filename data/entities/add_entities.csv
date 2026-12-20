@@ -1,0 +1,2 @@
+﻿name;description;parent;currency;ownership_pct;consolidation_pct;method;is_ic;comment
+FR_NEWCO;NewCo SAS;FR_HOLDING;EUR;100;100;FullConsolidation;oui;Creation filiale 100 %

@@ -1,0 +1,47 @@
+name: "Controle des fichiers de changement"
+
+# A chaque pull request (ou push sur main) touchant les donnees ou l'outillage :
+# tests + dry run hors ligne de chaque fichier de changement non vide.
+# Le plan apparait dans le resume du job : c'est la revue "avant / apres" de la PR.
+
+on:
+  pull_request:
+    paths: ["data/**", "osctl/**", "config/**", "tests/**", "requirements.txt"]
+  push:
+    branches: [main]
+    paths: ["data/**", "osctl/**", "config/**", "tests/**", "requirements.txt"]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Tests
+        run: python -m pytest -q
+      - name: Dry run hors ligne de chaque fichier
+        run: |
+          status=0
+          for t in ud7_rename add_entity add_account; do
+            f=$(python -c "import json;print(json.load(open('config/settings.json'))['change_types']['$t']['file'])")
+            if [ ! -f "$f" ] || [ "$(grep -cve '^\s*$' "$f")" -lt 2 ]; then
+              echo "- \`$t\` : aucun changement en attente" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            python -m osctl plan --type "$t" --out "out/$t.json" || status=1
+          done
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plans
+          path: out/
+          if-no-files-found: ignore

@@ -1,0 +1,12 @@
+# secrets locaux : ne jamais committer
+.env
+*.pat
+*.pfx
+*.pem
+# sorties de travail
+out/
+extracts/
+__pycache__/
+.pytest_cache/
+*.pyc
+_site/

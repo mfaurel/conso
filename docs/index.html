@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conso · OneStream – Accueil</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Changements de métadonnées OneStream, tracés de bout en bout</h1>
+  <p class="lead">Chaque changement (description UD7, nouvelle entité, nouveau compte) part d'un fichier versionné dans GitHub.
+    Il est contrôlé hors ligne, vérifié dans OneStream par un <b>dry run</b>, appliqué après approbation, puis journalisé ligne à ligne (valeur avant, valeur après, statut, auteur).</p>
+
+  <div class="grid">
+    <div class="card"><h3>Renommer des descriptions UD7</h3>
+      <p class="small">Vous saisissez ou collez vos lignes, la page les contrôle dans le navigateur, montre l'avant/après et produit le CSV à déposer dans le dépôt.</p>
+      <a class="btn primary" href="ud7.html">Ouvrir l'outil</a></div>
+    <div class="card"><h3>Consulter le journal</h3>
+      <p class="small">L'historique des dry runs et applications : qui, quand, pourquoi, et ce qui a changé ligne à ligne.</p>
+      <a class="btn" href="journal.html">Voir le journal</a></div>
+    <div class="card"><h3>Que peut-on automatiser ?</h3>
+      <p class="small">Le catalogue d'automatisations pour un périmètre d'entités détenues à 100 %, avec les diagrammes de séquence.</p>
+      <a class="btn" href="automatisations.html">Catalogue</a></div>
+    <div class="card"><h3>Sécurité, clés, API</h3>
+      <p class="small">Jetons (PAT ou OAuth), secrets GitHub, environnements avec approbation, et pourquoi on n'utilise pas les cookies.</p>
+      <a class="btn" href="architecture.html">Architecture</a></div>
+  </div>
+
+  <h2>Le circuit d'un changement</h2>
+  <ol class="steps">
+    <li><b>Préparer.</b> Saisir les lignes dans l'<a href="ud7.html">outil UD7</a>, ou éditer directement <code>data/ud7/renames.csv</code>.</li>
+    <li><b>Proposer.</b> Committer le fichier sur une branche et ouvrir une pull request. Le workflow <i>Contrôle des fichiers</i> fait un dry run hors ligne et affiche le plan avant/après dans la PR.</li>
+    <li><b>Vérifier dans OneStream.</b> Après la fusion, lancer <i>Actions › OneStream – changement de métadonnées</i> en mode <code>dry-run</code>. OneStream lit les valeurs réelles et dit ce qu'il ferait, sans rien sauvegarder.</li>
+    <li><b>Appliquer.</b> Relancer en mode <code>apply</code>. Le dry run est rejoué, puis l'application attend l'approbation d'un relecteur (environnement <code>onestream-prod</code>). Seul le plan identique, à l'empreinte SHA-256 près, peut être appliqué.</li>
+    <li><b>Tracer.</b> Les journaux JSONL sont publiés en artefacts du run, et commités dans <code>logs/</code> si l'option est activée. OneStream garde sa propre trace dans <code>XFC_GH_MetadataLog</code> et dans son audit.</li>
+  </ol>
+
+  <pre class="mermaid">
+flowchart LR
+  A[CSV versionné] --> B{Contrôle hors ligne<br/>+ plan}
+  B -- erreurs --> A
+  B -- OK --> C[Dry run OneStream<br/>lecture seule]
+  C -- conflit / introuvable --> A
+  C -- OK --> D{Approbation<br/>onestream-prod}
+  D -- refus --> A
+  D -- approuvé --> E[Apply<br/>+ relecture]
+  E --> F[(Journaux<br/>GitHub + OneStream)]
+  C --> F
+  </pre>
+
+  <h2>Travailler en local</h2>
+  <p>Tout le dépôt se clone et fonctionne hors GitHub (Python 3.11 ou plus) :</p>
+<pre><code>git clone <span data-repo>https://github.com/mfaurel/conso</span>.git
+cd conso
+pip install -r requirements.txt
+copy .env.example .env          # puis renseigner l'URL OneStream et le jeton (jamais commité)
+
+python -m osctl plan --type ud7_rename                  # dry run hors ligne + plan out/plan.json
+python -m osctl run  --mode dry-run --simulate          # tester le circuit sans OneStream
+python -m osctl run  --mode dry-run --reason "TICKET-12" # dry run réel dans OneStream
+python -m osctl run  --mode apply   --reason "TICKET-12" # application
+python -m osctl extract --dimension UD7                 # rafraîchir le snapshot
+
+# Voie manuelle sans API : patcher un extract XML OneStream puis le recharger
+python -m osctl patch-xml --xml extract_ud7.xml --out ud7_a_charger.xml</code></pre>
+  <p class="small muted">Les journaux d'un run GitHub se téléchargent depuis la page du run (artefacts <code>plan</code>, <code>logs-dry-run</code>, <code>logs-apply</code>).
+    Ils s'ouvrent dans la page <a href="journal.html">Journal</a>.</p>
+</main>
+<footer>Dépôt : <a data-repo-href="" href="#">GitHub</a> · aucun secret n'est stocké dans ce site</footer>
+<script src="assets/common.js"></script>
+<script>document.querySelectorAll("[data-repo]").forEach(e => e.textContent = window.REPO);</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conso · OneStream – Journal</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Journal des modifications</h1>
+  <p class="lead">Chaque run produit un fichier JSONL, une ligne par changement. On y trouve le run, le mode, le demandeur et le motif,
+    la valeur prévue et celle lue dans OneStream, la valeur demandée, le statut, le message, l'utilisateur OneStream et l'empreinte du plan.</p>
+
+  <div class="card">
+    <div class="row">
+      <label class="btn primary">Ouvrir un journal (.jsonl) <input type="file" id="file" accept=".jsonl,.json" multiple hidden></label>
+      <span class="small muted">Fichiers récupérés depuis l'artefact <code>logs-dry-run</code> ou <code>logs-apply</code> d'un run, ou depuis le dossier <code>logs/runs/</code> du dépôt.</span>
+    </div>
+    <p id="published" class="small"></p>
+  </div>
+
+  <h2>Runs</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>Date (UTC)</th><th>Run</th><th>Mode</th><th>Type</th><th>Demandeur</th><th>Motif</th><th>Résultats</th><th></th></tr></thead>
+    <tbody id="runs"><tr><td colspan="8" class="muted">Aucun journal chargé.</td></tr></tbody>
+  </table></div>
+
+  <h2 id="detailTitle" hidden>Détail</h2>
+  <div class="row" id="filterBox" hidden>
+    <input type="text" id="filter" placeholder="Filtrer (membre, statut, texte…)" style="max-width:360px">
+    <span class="small muted" id="detailCount"></span>
+  </div>
+  <div class="tablebox" id="detailBox" hidden><table>
+    <thead><tr><th>Ligne</th><th>Membre</th><th>Avant (OneStream)</th><th>Après</th><th>Statut</th><th>Message</th><th>Utilisateur OS</th></tr></thead>
+    <tbody id="detail"></tbody>
+  </table></div>
+</main>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const OK = new Set(["would_update", "would_create", "updated", "created", "unchanged"]);
+  const runs = new Map(); // key -> {summary, entries|null, url|null}
+
+  function cls(status) {
+    if (status === "updated" || status === "created" || status === "would_update" || status === "would_create") return "ok";
+    if (status === "unchanged") return "info";
+    if (status === "conflict" || status === "missing_result") return "warn";
+    return "err";
+  }
+  function countsHtml(counts) {
+    return Object.entries(counts).map(([k, v]) => `<span class="pill ${cls(k)}">${esc(k)} ${v}</span>`).join(" ");
+  }
+  function summarize(entries) {
+    const e0 = entries[0];
+    const counts = {};
+    entries.forEach((e) => (counts[e.status] = (counts[e.status] || 0) + 1));
+    return { run_id: e0.run_id, mode: e0.mode, ts: e0.ts, actor: e0.actor, reason: e0.reason, change_type: e0.change_type, counts };
+  }
+
+  function renderRuns() {
+    const list = [...runs.values()].sort((a, b) => (b.summary.ts || "").localeCompare(a.summary.ts || ""));
+    $("runs").innerHTML = list.map((r, i) => `<tr>
+      <td class="mono small">${esc((r.summary.ts || "").replace("T", " ").slice(0, 19))}</td>
+      <td class="mono small">${esc(r.summary.run_id)}</td>
+      <td><span class="pill ${r.summary.mode === "apply" ? "warn" : "info"}">${esc(r.summary.mode)}</span></td>
+      <td class="small">${esc(r.summary.change_type)}</td>
+      <td class="small">${esc(r.summary.actor)}</td>
+      <td class="small">${esc(r.summary.reason)}</td>
+      <td>${countsHtml(r.summary.counts)}</td>
+      <td><button data-k="${esc(r.key)}">Détail</button></td></tr>`).join("") ||
+      `<tr><td colspan="8" class="muted">Aucun journal chargé.</td></tr>`;
+  }
+
+  let current = [];
+  function renderDetail() {
+    const q = $("filter").value.trim().toLowerCase();
+    const rows = current.filter((e) => !q || JSON.stringify(e).toLowerCase().includes(q));
+    $("detailCount").textContent = `${rows.length} / ${current.length} lignes`;
+    $("detail").innerHTML = rows.map((e) => {
+      const before = e.before_onestream ?? e.before_planned;
+      return `<tr><td class="mono">${e.line}</td><td class="mono">${esc(e.member)}</td>
+        <td class="small">${before == null ? "—" : esc(before)}</td><td class="small">${esc(e.after)}</td>
+        <td><span class="pill ${cls(e.status)}">${esc(e.status)}</span></td><td class="small">${esc(e.message)}</td>
+        <td class="small">${esc(e.onestream_user || "")}</td></tr>`;
+    }).join("");
+  }
+
+  async function show(key) {
+    const r = runs.get(key);
+    if (!r.entries && r.url) {
+      const txt = await (await fetch(r.url)).text();
+      r.entries = txt.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    }
+    current = r.entries || [];
+    ["detailTitle", "filterBox", "detailBox"].forEach((id) => ($(id).hidden = false));
+    $("detailTitle").textContent = `Détail : ${r.summary.run_id} (${r.summary.mode})`;
+    renderDetail();
+    $("detailTitle").scrollIntoView({ behavior: "smooth" });
+  }
+
+  $("runs").addEventListener("click", (e) => { if (e.target.dataset.k) show(e.target.dataset.k); });
+  $("filter").addEventListener("input", renderDetail);
+
+  $("file").onchange = async (e) => {
+    for (const f of e.target.files) {
+      const txt = await f.text();
+      if (f.name.endsWith("index.json")) continue;
+      const entries = txt.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      if (!entries.length) continue;
+      const s = summarize(entries);
+      const key = s.run_id + "|" + s.mode;
+      runs.set(key, { key, summary: s, entries });
+    }
+    renderRuns();
+  };
+
+  // Journaux publies avec le site (variable PUBLISH_LOGS=true dans le depot)
+  fetch("logs/index.json").then((r) => (r.ok ? r.json() : null)).then((index) => {
+    if (!index) { $("published").textContent = "Les journaux ne sont pas publiés sur ce site (par défaut) : ouvrez un fichier ci-dessus."; return; }
+    index.forEach((s) => {
+      const key = s.run_id + "|" + s.mode;
+      runs.set(key, { key, summary: s, entries: null, url: "logs/" + s.log_file });
+    });
+    $("published").textContent = `${index.length} run(s) publiés avec le site.`;
+    renderRuns();
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
