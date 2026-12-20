@@ -137,8 +137,9 @@
     <div class="card">
       <div class="row">
         <button id="saveCfg">Enregistrer le profil</button>
-        <button id="exportCfg">Exporter la configuration</button>
-        <label class="btn">Importer une configuration <input type="file" id="importCfg" accept=".json" hidden></label>
+        <button id="exportCfg">Exporter ce profil</button>
+        <button id="exportAllCfg" title="Un seul fichier avec tous les profils, sans aucune clé">Exporter tous les profils</button>
+        <label class="btn">Importer un ou plusieurs profils <input type="file" id="importCfg" accept=".json" hidden></label>
         <button id="resetDemo">Réinitialiser la démonstration</button>
       </div>
     </div>
@@ -179,7 +180,17 @@
           <dt>Badge en haut à droite</dt><dd>Qui est connecté (selon OneStream), sur quelle application et quand cela a été vérifié. Un clic affiche tout le contexte.</dd>
           <dt>Référentiel</dt><dd>Les dimensions, cubes et scénarios lus dans OneStream à la connexion, et tous les membres : à consulter, comparer et télécharger.</dd>
           <dt>Journal</dt><dd>La trace de chaque exécution : qui, quand, pourquoi, et pour chaque ligne la valeur avant, la valeur après et le résultat.</dd>
+          <dt>Membre</dt><dd>Un élément d'une dimension OneStream : une entité, un compte, une fonction… Il a un code (son nom) et une description.</dd>
+          <dt>Parent</dt><dd>Le membre sous lequel un autre est rattaché dans l'arborescence. Le chemin complet se lit sous la forme Root › Groupe › Sous-groupe.</dd>
+          <dt>UD1 à UD8</dt><dd>Les huit dimensions « définies par l'utilisateur » d'un cube. Leur nom métier (Fonctions, Projets…) varie selon l'application : l'outil le lit à la connexion.</dd>
+          <dt>Cube</dt><dd>L'ensemble de dimensions dans lequel OneStream stocke les données financières. Chaque cube utilise certaines dimensions.</dd>
+          <dt>Séquence</dt><dd>Un enchaînement de tâches OneStream (Data Management) que l'outil déclenche : par exemple la vérification, l'application ou la consolidation.</dd>
+          <dt>Règle (Business Rule)</dt><dd>Le programme installé par l'administrateur dans OneStream, qui fait le travail réel et écrit son résultat dans la table de journal.</dd>
+          <dt>PAT (Personal Access Token)</dt><dd>Votre clé d'accès personnelle, créée dans OneStream. Elle remplace le mot de passe pour l'outil et peut être révoquée à tout moment.</dd>
+          <dt>Relais local</dt><dd>Le petit programme lancé par <code>Lancer-Outil.cmd</code> : il transmet les appels de la page à OneStream et écrit les journaux sur le poste.</dd>
+          <dt>Empreinte du lot</dt><dd>Un code calculé à partir de vos lignes : si elles changent après le dry run, l'empreinte change et l'application est refusée.</dd>
         </dl></div>
+      <div class="card"><h3>Raccourcis clavier</h3><div id="shortcutList"></div></div>
       <div class="card"><h3>En cas de problème</h3>
         <dl class="small">
           <dt>« Clé refusée (401) »</dt><dd>La clé est expirée ou mal copiée, ou le type de clé ne correspond pas. Régénérez-la dans OneStream.</dd>
@@ -208,6 +219,7 @@
   <input id="pickerSearch" type="search" placeholder="Rechercher un code ou une description…" autocomplete="off">
   <div id="pickerInfo" class="small muted"></div>
   <div id="pickerList" class="picker-list" role="listbox"></div>
+  <div id="pickerPath" class="picker-path small muted"></div>
   <div id="pickerFoot" class="row"></div>
 </div>
 <script>/*@CORE*/</script>

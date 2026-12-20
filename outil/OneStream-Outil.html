@@ -269,11 +269,23 @@ table.matrix td { min-width: 140px; }
   body.print-modal .modal-box button, body.print-modal .modal-box .row { display: none !important; }
   body.print-modal .tablebox { max-height: none !important; overflow: visible; }
 }
+
+/* Filigrane PRODUCTION : discret, ne bloque aucun clic, absent de l'impression des comptes rendus */
+body.is-prod::before { content: "PRODUCTION"; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17vw; font-weight: 800; letter-spacing: .08em; color: var(--err); opacity: .045; transform: rotate(-24deg); pointer-events: none; z-index: 0; user-select: none; }
+body.print-modal::before { display: none; }
+/* Glisser-deposer d'un CSV */
+.card.dropping { outline: 2px dashed var(--accent, #2a6ef5); outline-offset: -4px; background: rgba(42, 110, 245, .06); }
+/* Brouillon et detail technique */
+.saved-hint { font-size: 12px; color: var(--muted, #667); }
+.tech { font-size: 12px; margin-top: 8px; }
+.tech code { word-break: break-all; }
+.kbd { display: inline-block; border: 1px solid #aab; border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font: 12px/1.6 monospace; background: #f6f7fa; }
+.picker-path { padding: 4px 10px; border-top: 1px solid #dde; min-height: 1.6em; }
 </style>
 </head>
 <body>
 <header class="bar">
-  <div class="brand">Outil OneStream <span class="muted">· v0.7.0</span></div>
+  <div class="brand">Outil OneStream <span class="muted">· v0.8.0</span></div>
   <div class="bar-right">
     <span id="modeBadge" class="badge"></span>
     <span id="envBadge" class="badge"></span>
@@ -400,8 +412,9 @@ table.matrix td { min-width: 140px; }
     <div class="card">
       <div class="row">
         <button id="saveCfg">Enregistrer le profil</button>
-        <button id="exportCfg">Exporter la configuration</button>
-        <label class="btn">Importer une configuration <input type="file" id="importCfg" accept=".json" hidden></label>
+        <button id="exportCfg">Exporter ce profil</button>
+        <button id="exportAllCfg" title="Un seul fichier avec tous les profils, sans aucune clé">Exporter tous les profils</button>
+        <label class="btn">Importer un ou plusieurs profils <input type="file" id="importCfg" accept=".json" hidden></label>
         <button id="resetDemo">Réinitialiser la démonstration</button>
       </div>
     </div>
@@ -442,7 +455,17 @@ table.matrix td { min-width: 140px; }
           <dt>Badge en haut à droite</dt><dd>Qui est connecté (selon OneStream), sur quelle application et quand cela a été vérifié. Un clic affiche tout le contexte.</dd>
           <dt>Référentiel</dt><dd>Les dimensions, cubes et scénarios lus dans OneStream à la connexion, et tous les membres : à consulter, comparer et télécharger.</dd>
           <dt>Journal</dt><dd>La trace de chaque exécution : qui, quand, pourquoi, et pour chaque ligne la valeur avant, la valeur après et le résultat.</dd>
+          <dt>Membre</dt><dd>Un élément d'une dimension OneStream : une entité, un compte, une fonction… Il a un code (son nom) et une description.</dd>
+          <dt>Parent</dt><dd>Le membre sous lequel un autre est rattaché dans l'arborescence. Le chemin complet se lit sous la forme Root › Groupe › Sous-groupe.</dd>
+          <dt>UD1 à UD8</dt><dd>Les huit dimensions « définies par l'utilisateur » d'un cube. Leur nom métier (Fonctions, Projets…) varie selon l'application : l'outil le lit à la connexion.</dd>
+          <dt>Cube</dt><dd>L'ensemble de dimensions dans lequel OneStream stocke les données financières. Chaque cube utilise certaines dimensions.</dd>
+          <dt>Séquence</dt><dd>Un enchaînement de tâches OneStream (Data Management) que l'outil déclenche : par exemple la vérification, l'application ou la consolidation.</dd>
+          <dt>Règle (Business Rule)</dt><dd>Le programme installé par l'administrateur dans OneStream, qui fait le travail réel et écrit son résultat dans la table de journal.</dd>
+          <dt>PAT (Personal Access Token)</dt><dd>Votre clé d'accès personnelle, créée dans OneStream. Elle remplace le mot de passe pour l'outil et peut être révoquée à tout moment.</dd>
+          <dt>Relais local</dt><dd>Le petit programme lancé par <code>Lancer-Outil.cmd</code> : il transmet les appels de la page à OneStream et écrit les journaux sur le poste.</dd>
+          <dt>Empreinte du lot</dt><dd>Un code calculé à partir de vos lignes : si elles changent après le dry run, l'empreinte change et l'application est refusée.</dd>
         </dl></div>
+      <div class="card"><h3>Raccourcis clavier</h3><div id="shortcutList"></div></div>
       <div class="card"><h3>En cas de problème</h3>
         <dl class="small">
           <dt>« Clé refusée (401) »</dt><dd>La clé est expirée ou mal copiée, ou le type de clé ne correspond pas. Régénérez-la dans OneStream.</dd>
@@ -471,6 +494,7 @@ table.matrix td { min-width: 140px; }
   <input id="pickerSearch" type="search" placeholder="Rechercher un code ou une description…" autocomplete="off">
   <div id="pickerInfo" class="small muted"></div>
   <div id="pickerList" class="picker-list" role="listbox"></div>
+  <div id="pickerPath" class="picker-path small muted"></div>
   <div id="pickerFoot" class="row"></div>
 </div>
 <script>/* =====================================================================================
@@ -1667,7 +1691,9 @@ table.matrix td { min-width: 140px; }
         ? `<button id="pickAll">Tout cocher (filtre)</button><button id="pickNone">Tout décocher</button><span style="flex:1"></span><button id="pickCancel">Annuler</button><button id="pickOk" class="primary" ${selected.size ? "" : "disabled"}>Ajouter ${selected.size} ligne(s)</button>`
         : `<span class="small muted">Entrée pour choisir · Échap pour fermer</span><span style="flex:1"></span>${opts.allowClear ? '<button id="pickClear">Vider</button>' : ""}<button id="pickCancel">Fermer</button>`;
       const el = $("pickerList").querySelector(".focus"); if (el) el.scrollIntoView({ block: "nearest" });
+      showPath(visible[focusIdx]);
     }
+    function showPath(it) { $("pickerPath").textContent = it && it.path && it.path.length ? "Chemin : " + it.path.join(" › ") : ""; }
     function choose(it) {
       if (!it || it.disabled) return;
       if (opts.multi) { selected.has(it.value) ? selected.delete(it.value) : selected.add(it.value); render(); return; }
@@ -1682,6 +1708,7 @@ table.matrix td { min-width: 140px; }
       else if (e.key === "Enter") { choose(shown[focusIdx]); e.preventDefault(); }
       else if (e.key === "Escape") close();
     });
+    $("pickerList").addEventListener("mouseover", (e) => { const row = e.target.closest(".picker-item"); if (row && row.dataset.i) showPath(shown[+row.dataset.i]); });
     $("pickerList").addEventListener("click", (e) => { const row = e.target.closest(".picker-item"); if (row && row.dataset.i) choose(shown[+row.dataset.i]); });
     $("pickerFoot").addEventListener("click", (e) => {
       const id = e.target.id;
@@ -1795,6 +1822,27 @@ table.matrix td { min-width: 140px; }
   }
   $("idBadge").onclick = whereAmI;
 
+  /** Reverification silencieuse de l'identite : avant chaque execution et toutes les 10 minutes. Renvoie false si la cle est refusee. */
+  let rechecking = false;
+  async function recheckIdentity() {
+    if (mode === "demo" || !identity || identity.error || !secret || rechecking) return true;
+    rechecking = true;
+    try {
+      const c = cfg(), p = await C.ping(client(), c);
+      if (!p.ok) throw new C.OneStreamError("La règle OneStream ne répond plus : vérifier avec l'administrateur.");
+      const prev = identity;
+      identity = Object.assign(p.identity, { checkedAt: new Date().toISOString() });
+      if (prev.user && identity.user && prev.user !== identity.user) toast(`Attention : l'utilisateur OneStream est passé de ${prev.user} à ${identity.user}.`);
+      return true;
+    } catch (e) {
+      const refused = /^Clé refusée/.test(e.message);
+      identity = { error: refused ? "Clé expirée ou refusée : recollez-la dans l'onglet Connexion." : e.message };
+      toast(identity.error);
+      return false;
+    } finally { rechecking = false; renderHeader(); }
+  }
+  setInterval(() => { if (!document.hidden && !Object.values(work).some((w) => w.busy)) recheckIdentity(); }, 10 * 60000);
+
   // ------------------------------------------------------------------ connexion
   const FIELDS = ["name", "baseUrl", "appName", "apiPath", "webServerUrl", "apiVersion", "sequenceName", "logTable", "chunkSize", "maxDescriptionLength", "authType", "transport"];
   const SQL_FIELDS = ["dims", "cubes", "cubeDims", "scenarios"];
@@ -1902,13 +1950,27 @@ table.matrix td { min-width: 140px; }
   }
   $("saveCfg").onclick = () => saveProfile(false);
   $("exportCfg").onclick = () => download(`config-${(baseCfg().name || "onestream").replace(/[^\w-]+/g, "_")}.json`, JSON.stringify(baseCfg(), null, 2), "application/json");
+  /** Tous les profils dans un seul fichier, sans cle, ni jeton, ni cookie : pour transmettre la configuration a un collegue. */
+  $("exportAllCfg").onclick = () => {
+    if (!profiles.length) { toast("Aucun profil enregistré à exporter."); return; }
+    const clean = profiles.map((p) => { const q = JSON.parse(JSON.stringify(p)); delete q.secret; delete q.conso?.lastRuns; return q; });
+    download(`profils-onestream-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ format: "osoutil-profils", version: 1, profiles: clean }, null, 2), "application/json");
+    toast(`${clean.length} profil(s) exporté(s), sans aucune clé.`);
+  };
   $("importCfg").onchange = async (e) => {
     try {
-      const c = C.normalizeConfig(JSON.parse(await e.target.files[0].text()));
-      delete c.secret;
-      profiles = profiles.filter((p) => p.name !== c.name).concat([c]); currentProfile = c.name; mode = "real";
+      const data = JSON.parse(await e.target.files[0].text());
+      const list = (data && data.format === "osoutil-profils" ? data.profiles : [data]).map((x) => { const c = C.normalizeConfig(x); delete c.secret; return c; }).filter((c) => c.name);
+      if (!list.length) throw new Error("vide");
+      const existing = list.filter((c) => profiles.some((p) => p.name === c.name)).map((c) => c.name);
+      if (list.length > 1 || existing.length) {
+        const ok = await modal("Importer des profils", `<p>${list.length} profil(s) à importer : <b>${esc(list.map((c) => c.name).join(", "))}</b>.</p>
+          ${existing.length ? `<p class="issue-warning">Ces profils existent déjà et seront remplacés : ${esc(existing.join(", "))}.</p>` : ""}<p class="small muted">Aucune clé n'est importée : chacun devra saisir la sienne.</p>`, { okLabel: "Importer" });
+        if (!ok) { e.target.value = ""; return; }
+      }
+      profiles = profiles.filter((p) => !list.some((c) => c.name === p.name)).concat(list); currentProfile = list[0].name; mode = "real";
       LS.set(K.profiles, profiles); LS.set(K.current, currentProfile); LS.set(K.mode, mode);
-      logout(); fillConfigForm(); renderHeader(); toast(`Profil « ${c.name} » importé.`);
+      logout(); fillConfigForm(); renderHeader(); toast(list.length > 1 ? `${list.length} profils importés.` : `Profil « ${list[0].name} » importé.`);
     } catch (err) { toast("Fichier de configuration illisible."); }
     e.target.value = "";
   };
@@ -2026,18 +2088,32 @@ table.matrix td { min-width: 140px; }
     if (!work[k]) work[k] = { rows: LS.get(K.draft(id, dimKey), []), lastDry: null, lastRun: null, reason: "", busy: false, plan: null, filter: "", q: "" };
     return work[k];
   }
-  const saveDraft = (id, dimKey) => LS.set(K.draft(id, dimKey), W(id, dimKey).rows);
+  const draftAt = (id, dimKey) => LS.get(`osoutil.draftAt.${id}.${dimKey}`, null);
+  const draftHint = (id, dimKey) => { const t = draftAt(id, dimKey), n = W(id, dimKey).rows.length; return n && t ? `Brouillon enregistré à ${new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} (${n} ligne${n > 1 ? "s" : ""})` : n ? "" : "Brouillon vide"; };
+  const saveDraft = (id, dimKey) => {
+    const ok = LS.set(K.draft(id, dimKey), W(id, dimKey).rows);
+    if (ok) LS.set(`osoutil.draftAt.${id}.${dimKey}`, new Date().toISOString());
+    const el = $(`${id}_saved`); if (el) el.textContent = ok ? draftHint(id, dimKey) : "⚠ Brouillon non enregistré (stockage du navigateur plein)";
+  };
   const emptyRow = (def) => Object.fromEntries(def.columns.map((c) => [c.key, c.default || ""]));
   const dimTitle = (d) => `<b>${esc(d.label)}</b> <code>${esc(d.dimName)}</code> (${esc(d.dimType)})`;
 
+  /** Chemin complet d'un membre : Root › Groupe › Sous-groupe (sans le membre lui-meme). */
+  function pathOf(snap, name) {
+    const out = [], seen = new Set();
+    let m = snap.map.get(C.fold(name));
+    while (m && m.parent && !seen.has(C.fold(m.parent))) { seen.add(C.fold(m.parent)); out.unshift(m.parent); m = snap.map.get(C.fold(m.parent)); }
+    return out;
+  }
   function cellHtml(def, col, rows, i, it, snap, c) {
     const v = rows[i][col.key] ?? "";
     if ((col.kind === "member" || col.kind === "parent") && snap) {
       const m = v ? snap.map.get(C.fold(v)) : null;
       const createdAbove = col.kind === "parent" && v && rows.slice(0, i).some((r) => C.fold(r.name) === C.fold(v));
       const bad = v && !m && !createdAbove;
-      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button">
-        <span class="v">${v ? esc(v) : "— choisir —"}</span>${m ? `<span class="d">${esc(m.description)}</span>` : createdAbove ? '<span class="d">créé plus haut</span>' : bad ? '<span class="d">inconnu dans la liste</span>' : ""}</button>`;
+      const path = m ? pathOf(snap, v) : [];
+      return `<button class="pick ${v ? "" : "empty"} ${bad ? "bad" : ""}" data-pick="${col.kind}" data-i="${i}" data-k="${col.key}" type="button" ${path.length ? `title="${esc(path.join(" › ") + " › " + v)}"` : ""}>
+        <span class="v">${v ? esc(v) : "— choisir —"}</span>${m ? `<span class="d">${esc(m.description)}</span>${path.length ? `<span class="d path">${esc(path.slice(-3).join(" › "))}</span>` : ""}` : createdAbove ? '<span class="d">créé plus haut</span>' : bad ? '<span class="d">inconnu dans la liste</span>' : ""}</button>`;
     }
     if (col.kind === "select") {
       const opts = col.options(c);
@@ -2138,7 +2214,8 @@ table.matrix td { min-width: 140px; }
             <td><button data-del="${i}" title="Supprimer la ligne">✕</button></td></tr>`).join("") ||
             `<tr><td colspan="${def.columns.length + 5}" class="muted">Aucune ligne pour l'instant. ${isRename && snap ? "Cliquez sur « Ajouter des membres depuis la liste »." : snap ? "Cliquez sur « Ajouter une ligne »." : "Commencez par lire la liste actuelle."}</td></tr>`}</tbody>
         </table></div>
-        <div class="row"><button id="${id}_exportRows">Télécharger mes lignes (CSV)</button><button id="${id}_exportPlan">Télécharger le contrôle avant/après (CSV)</button></div>
+        <div class="row"><button id="${id}_exportRows">Télécharger mes lignes (CSV)</button><button id="${id}_exportPlan">Télécharger le contrôle avant/après (CSV)</button>
+          <span class="saved-hint" id="${id}_saved" aria-live="polite">${esc(draftHint(id, dim.key))}</span></div>
       </div>
 
       <div class="step"><span class="num">3</span><h2>Dry run : OneStream vérifie sans rien modifier</h2></div>
@@ -2279,14 +2356,30 @@ table.matrix td { min-width: 140px; }
       };
     }
 
-    g("file").onchange = async (e) => {
-      const p = C.CSV.parse(await readFileText(e.target.files[0]));
+    const importRows = async (file) => {
+      const p = C.CSV.parse(await readFileText(file));
       const missing = def.columns.filter((c) => c.required && !p.header.includes(c.key)).map((c) => c.key);
       if (missing.length) { toast("Colonnes manquantes dans le fichier : " + missing.join(", ") + ". Partez du modèle."); return; }
       if (p.records.some((r) => r._extra)) toast("Attention : des lignes ont plus de colonnes que l'en-tête (point-virgule dans une valeur ?).");
       st.rows = p.records.map((r) => Object.fromEntries(def.columns.map((c) => [c.key, r[c.key] ?? ""])));
       save(); rerender(); toast(`${st.rows.length} ligne(s) importée(s).`);
     };
+    g("file").onchange = (e) => importRows(e.target.files[0]);
+    // glisser-deposer : un CSV sur la zone « Vos lignes » (ou sur la liste actuelle pour la liste des membres)
+    const dropZone = (card, handler, label) => {
+      if (!card) return;
+      const isFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+      card.addEventListener("dragover", (e) => { if (isFile(e)) { e.preventDefault(); card.classList.add("dropping"); } });
+      card.addEventListener("dragleave", (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove("dropping"); });
+      card.addEventListener("drop", async (e) => {
+        if (!isFile(e)) return;
+        e.preventDefault(); card.classList.remove("dropping");
+        const f = e.dataTransfer.files[0];
+        if (!f || !/\.(csv|txt)$/i.test(f.name)) { toast("Déposez un fichier .csv ou .txt (export Excel en CSV)."); return; }
+        try { await handler(f); } catch (err) { toast(`${label} : fichier illisible.`); }
+      });
+    };
+    dropZone(g("add").closest(".card"), importRows, "Vos lignes");
     g("pasteAdd").onclick = () => {
       const text = g("paste").value; if (!text.trim()) return;
       const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
@@ -2298,13 +2391,14 @@ table.matrix td { min-width: 140px; }
       st.rows = g("pasteReplace").checked ? add : st.rows.concat(add);
       save(); rerender(); toast(`${add.length} ligne(s) ajoutée(s).`);
     };
-    g("snapFile").onchange = async (e) => {
-      const f = e.target.files[0];
+    const importSnapshot = async (f) => {
       const p = C.CSV.parse(await readFileText(f));
       if (!p.header.includes("name")) { toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
       storeSnapshot(dim.key, p.records.map((r) => ({ name: r.name.trim(), description: r.description ?? "", parent: r.parent ?? "" })).filter((r) => r.name), `importés depuis ${f.name}`);
       rerender();
     };
+    g("snapFile").onchange = (e) => importSnapshot(e.target.files[0]);
+    dropZone(g("snapFile").closest(".card"), importSnapshot, "Liste actuelle");
     g("extract").onclick = async () => {
       const btn = g("extract"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Lecture…';
       try {
@@ -2328,6 +2422,23 @@ table.matrix td { min-width: 140px; }
     }));
   }
 
+  /** Ce qui part reellement vers OneStream : adresse, sequence, parametres (jamais la cle), paquets, taille. */
+  function techDetail(id, dim, plan, runMode, c) {
+    const items = plan.items.filter((i) => C.ACTIONABLE.includes(i.status));
+    const size = c.chunkSize || 100, chunks = Math.ceil(items.length / size);
+    const bytes = JSON.stringify(items.map((it) => ({ Line: it.line, Op: it.op, Member: it.member, Before: it.before, After: it.after, Parent: it.parent, Props: it.props }))).length;
+    const row = (k, v) => `<div><span>${esc(k)}</span><b>${v}</b></div>`;
+    const auth = { pat: "jeton d'accès personnel", bearer: "jeton OAuth", cookie: "cookie de session" }[c.authType];
+    return `<div class="recap">
+      ${row("Appel", mode === "demo" ? "OneStream fictif, aucun appel réseau" : `<code>${esc(c.baseUrl + c.apiPath)}</code> (API ${esc(c.apiVersion)}), via ${c.transport === "relay" ? "le relais local" : "un appel direct"}`)}
+      ${row("Séquence", `<code>${esc(c.sequenceName)}</code>, mode <code>${runMode === "apply" ? "Apply" : "DryRun"}</code>`)}
+      ${row("Paramètres", `ChangeType <code>${esc(plan.process)}</code> · DimType <code>${esc(plan.dimType)}</code> · DimName <code>${esc(plan.dimName)}</code>`)}
+      ${row("Données", `${items.length} ligne(s), ${chunks} paquet(s) de ${size} au plus, environ ${(bytes / 1024).toFixed(1)} Ko avant encodage`)}
+      ${row("Authentification", `${esc(auth)} (la clé n'est jamais affichée ni journalisée)`)}
+      ${row("Lecture du résultat", `table <code>${esc(c.logTable)}</code>`)}
+    </div>`;
+  }
+
   /** Recapitulatif avant execution : cible, action, resultat prevu, exclusions, reversibilite. */
   function confirmRun(id, dim, runMode, plan, st) {
     const def = C.PROCESSES[id], c = cfg(), apply = runMode === "apply", prod = isProdReal();
@@ -2349,6 +2460,7 @@ table.matrix td { min-width: 140px; }
         ${row("Empreinte du lot", `<code>${esc(plan.hash.slice(0, 16))}</code> (${items.length} ligne(s) envoyée(s))`)}
       </div>
       ${warns.filter((w) => w[0] !== "info").map(([l, m]) => `<div class="callout ${l === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
+      <details class="tech"><summary>Détail technique</summary>${techDetail(id, dim, plan, runMode, c)}</details>
       <h3>Résultat prévu</h3>
       <p class="small">${apply
         ? `Le dry run du ${esc(fmtDate(dry.ts))} a confirmé : <b>${esc((dc.would_update || 0) + (dc.would_create || 0))} ${create ? "création(s)" : "modification(s)"}</b>, ${esc(dc.unchanged || 0)} ligne(s) inchangée(s) ignorée(s), 0 erreur.`
@@ -2374,6 +2486,7 @@ table.matrix td { min-width: 140px; }
     const st = W(id, dim.key), c = cfg(), plan = st.plan;
     if (!actor) { toast("Indiquez votre nom : il est inscrit au journal."); $(`${id}_actor`).focus(); return; }
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
+    if (!(await recheckIdentity())) { renderProcess(id); return; }
     if (!(await confirmRun(id, dim, runMode, plan, st))) return;
     st.busy = true; renderProcess(id);
     const progress = (m) => { const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
@@ -2538,6 +2651,25 @@ table.matrix td { min-width: 140px; }
     runs = []; LS.set(K.history, runs); renderJournal();
   };
 
+  // ------------------------------------------------------------------ raccourcis clavier
+  const SHORTCUTS = [["Alt + N", "Ajouter une ligne"], ["Alt + L", "Lire la liste des membres de la dimension"], ["Alt + M", "Ouvrir le sélecteur de membres (ajout en série)"],
+    ["Alt + D", "Lancer le dry run"], ["Alt + I", "Qui suis-je ? (badge)"], ["Alt + 1 … 9", "Aller à l'onglet numéro 1 … 9"], ["?", "Afficher cette liste (hors saisie)"]];
+  const shortcutsHtml = () => `<dl class="small">${SHORTCUTS.map(([k, d]) => `<dt><span class="kbd">${esc(k)}</span></dt><dd>${esc(d)}</dd>`).join("")}</dl>`;
+  document.addEventListener("keydown", (e) => {
+    if (!$("modal").hidden || !$("picker").hidden) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName);
+    if (e.key === "?" && !typing && !e.ctrlKey && !e.altKey) { e.preventDefault(); modal("Raccourcis clavier", shortcutsHtml(), { okLabel: "Fermer", hideCancel: true }); return; }
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    const tab = currentTab(), click = (sfx) => { const b = tab && $(`${tab}_${sfx}`); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
+    const k = e.key.toLowerCase();
+    if (k === "n") click("add");
+    else if (k === "l") click("extract");
+    else if (k === "m") click("bulk");
+    else if (k === "d") click("dry");
+    else if (k === "i") { e.preventDefault(); whereAmI(); }
+    else if (/^[1-9]$/.test(k)) { const b = document.querySelectorAll("#tabs button")[+k - 1]; if (b) { e.preventDefault(); showTab(b.dataset.tab); } }
+  });
+
   // ------------------------------------------------------------------ quitter la page
   window.addEventListener("beforeunload", (e) => {
     const reasons = Object.values(work).filter((w) => w.busy).map(() => "exécution en cours")
@@ -2565,6 +2697,7 @@ table.matrix td { min-width: 140px; }
   $("startReal").onclick = () => { if (isPublicDemo) { toast("En ligne, seule la démonstration est disponible."); return; } mode = "real"; LS.set(K.mode, mode); logout(); renderHeader(); showTab("connexion"); };
   loadDiscovery();
   document.addEventListener("DOMContentLoaded", () => {
+    $("shortcutList").innerHTML = shortcutsHtml();
     renderHeader();
     loadRelayInfo();
     const initial = location.hash.slice(1);

@@ -95,6 +95,7 @@ try {
   check("confirmation du dry run", await waitFor(`document.getElementById("modalTitle").textContent === "Lancer le dry run ?"`));
   const recap = await text("#modalBody");
   check("récapitulatif : cible complète", recap.includes("UD1_Fonctions") && recap.includes("j.martin") && recap.includes("rien n'est modifié"));
+  check("confirmation : détail technique sans clé", recap.includes("Détail technique") && recap.includes("DryRun") && !/secret|Bearer/i.test(recap));
   await shot("3-confirmation-dry-run");
   await click("#modalOk");
   check("compte rendu du dry run", await waitFor(`document.getElementById("modalTitle").textContent === "Compte rendu : dry run"`, 15000));
@@ -115,10 +116,15 @@ try {
   await click("#modalOk");
   check("retour arrière proposé", await ev(`!!document.querySelector('[data-panel=rename] [data-undo]')`));
 
+  // 3 bis. confort : raccourcis, chemin du membre, brouillon, tout-profils
+  await ev(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }))`);
+  check("raccourcis : ? ouvre la liste", await waitFor(`document.getElementById("modalTitle").textContent === "Raccourcis clavier"`) && (await text("#modalBody")).includes("Alt + D"));
+  await click("#modalOk");
   // 4. entites : parent choisi dans l'arbre, listes deroulantes
   await click('#tabs [data-tab="add_entity"]');
   await click("#add_entity_add");
   await setVal('#add_entity_rows input[data-k="name"]', "IT_SUB5");
+  check("brouillon enregistré affiché", (await text("#add_entity_saved")).includes("Brouillon enregistré"), await text("#add_entity_saved"));
   await setVal('#add_entity_rows input[data-k="description"]', "Filiale Italia Srl");
   await ev(`document.querySelector('#add_entity_rows input[data-k="description"]').dispatchEvent(new Event("change", { bubbles: true }))`);
   await click("#add_entity_rows .pick");

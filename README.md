@@ -9,6 +9,8 @@ renommage de descriptions UD7, ajout d'entités, ajout de comptes.
 GitHub sert uniquement à héberger le site et le fichier à télécharger. **Aucune clé, aucune configuration et aucune donnée OneStream** ne passe par GitHub.
 Tout s'exécute sur le poste de l'utilisateur. La clé d'accès est saisie dans la page et n'est jamais écrite sur disque.
 
+L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md) ; ce qui reste à faire est dans [`FEUILLE-DE-ROUTE.md`](FEUILLE-DE-ROUTE.md) (les éléments livrés en sont retirés).
+
 ## Contenu du dépôt
 
 | Dossier | Rôle |

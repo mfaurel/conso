@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { deflateRawSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { PROCESSES, STATUS } from "../src/site/processes.mjs";
 import { AXES, TYPES } from "../src/site/roadmap.mjs";
 
@@ -110,7 +111,7 @@ put("docs/processus/index.html", layout("Processus", index, 1));
 {
   const PRIO = { P1: "Prochain lot", P2: "Ensuite", P3: "Si utile" };
   const EFFORT = { S: "moins d'une journée", M: "quelques jours", L: "une semaine ou plus" };
-  const all = AXES.flatMap((a) => a.items.map((it, i) => ({ ...it, id: `${a.id}-${String(i + 1).padStart(2, "0")}` })));
+  const all = AXES.flatMap((a) => a.items.map((it) => ({ ...it })));
   const count = (f) => all.filter(f).length;
   const preview = `<h2>Aperçu : connexion, confirmation et compte rendu</h2>
 <p class="small muted">Maquette des trois éléments ID-01, EX-01 et EX-06, livrés en version 0.6.0 : à essayer dans la démonstration. Valeurs fictives.</p>
@@ -138,9 +139,9 @@ put("docs/processus/index.html", layout("Processus", index, 1));
 <td class="small">${esc(TYPES[it.type])}</td>
 <td><span class="pill ${it.prio === "P1" ? "err" : it.prio === "P2" ? "warn" : "info"}">${esc(it.prio)}</span></td>
 <td class="small" title="${esc(EFFORT[it.effort])}">${esc(it.effort)}</td></tr>`;
-  let n = 0;
+
   const sections = AXES.map((a) => {
-    const items = a.items.map((it) => ({ ...it, id: all[n++].id }));
+    const items = a.items.map((it) => ({ ...it }));
     return `<h2 id="${a.id}">${esc(a.title)}</h2>
 <p class="small muted">${esc(a.intro)}</p>
 <div class="tablebox" style="max-height:none"><table>
@@ -174,13 +175,13 @@ ${sections}
   put("docs/feuille-de-route.html", layout("Feuille de route", body, 0));
 
   const md = [`# Feuille de route`, ``,
-    `Généré depuis \`src/site/roadmap.mjs\` (ne pas modifier à la main). Version en ligne : page « Feuille de route » du site.`, ``,
+    `Généré depuis \`src/site/roadmap.mjs\` (ne pas modifier à la main). Version en ligne : page « Feuille de route » du site. Les éléments livrés sont retirés de cette liste et décrits dans \`CHANGELOG.md\` ; les références (ID-06, QOL-03…) ne changent jamais.`, ``,
     `Priorité : P1 = ${PRIO.P1}, P2 = ${PRIO.P2}, P3 = ${PRIO.P3}. Effort : S = ${EFFORT.S}, M = ${EFFORT.M}, L = ${EFFORT.L}.`, ``];
-  n = 0;
+
   for (const a of AXES) {
     md.push(`## ${a.title}`, ``, a.intro, ``);
     for (const it of a.items) {
-      const id = all[n++].id;
+      const id = it.id;
       md.push(`- [${it.done ? "x" : " "}] **${id} · ${it.t}**${it.done ? ` (livré v${it.done})` : ""} (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
     }
     md.push(``);
@@ -231,7 +232,10 @@ const zipFiles = [
   { name: Z + "pour-administrateur/OS_ConsoAuto.vb", data: crlf(read("onestream/business_rules/OS_ConsoAuto.vb")) },
   { name: Z + "pour-administrateur/XFC_MetadataSyncLog.sql", data: crlf(read("onestream/sql/XFC_MetadataSyncLog.sql")) },
 ];
-put("docs/telechargement/OneStream-Outil.zip", zip(zipFiles));
+const zipBuf = zip(zipFiles);
+put("docs/telechargement/OneStream-Outil.zip", zipBuf);
+// empreinte publiee a cote du zip (format sha256sum) : permet de verifier que le fichier n'a pas ete modifie
+put("docs/telechargement/OneStream-Outil.zip.sha256", `${createHash("sha256").update(zipBuf).digest("hex")}  OneStream-Outil.zip\n`);
 
 // ------------------------------------------------------------------ ecriture / verification
 let stale = [];
@@ -240,7 +244,7 @@ for (const [p, buf] of outputs) {
   const same = existsSync(full) && Buffer.compare(readFileSync(full), buf) === 0;
   // le zip depend de la version de zlib : il est regenere a la publication, on ne le compare pas
   if (CHECK) {
-    if (!same && !p.endsWith(".zip")) {
+    if (!same && !p.endsWith(".zip") && !p.endsWith(".sha256")) {
       stale.push(p);
       if (process.env.GITHUB_ACTIONS && existsSync(full)) {
         const old = readFileSync(full); let i = 0;

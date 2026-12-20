@@ -261,3 +261,15 @@ table.matrix td { min-width: 140px; }
   body.print-modal .modal-box button, body.print-modal .modal-box .row { display: none !important; }
   body.print-modal .tablebox { max-height: none !important; overflow: visible; }
 }
+
+/* Filigrane PRODUCTION : discret, ne bloque aucun clic, absent de l'impression des comptes rendus */
+body.is-prod::before { content: "PRODUCTION"; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17vw; font-weight: 800; letter-spacing: .08em; color: var(--err); opacity: .045; transform: rotate(-24deg); pointer-events: none; z-index: 0; user-select: none; }
+body.print-modal::before { display: none; }
+/* Glisser-deposer d'un CSV */
+.card.dropping { outline: 2px dashed var(--accent, #2a6ef5); outline-offset: -4px; background: rgba(42, 110, 245, .06); }
+/* Brouillon et detail technique */
+.saved-hint { font-size: 12px; color: var(--muted, #667); }
+.tech { font-size: 12px; margin-top: 8px; }
+.tech code { word-break: break-all; }
+.kbd { display: inline-block; border: 1px solid #aab; border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font: 12px/1.6 monospace; background: #f6f7fa; }
+.picker-path { padding: 4px 10px; border-top: 1px solid #dde; min-height: 1.6em; }

@@ -1,5 +1,21 @@
 # Journal des changements
 
+Les éléments de la feuille de route (`FEUILLE-DE-ROUTE.md`) sont retirés dès qu'ils sont livrés : ils sont décrits ici, version par version.
+
+## 0.8.0 – 20/12/2026
+
+- **ID-06 Revérification automatique** : ping silencieux avant chaque dry run ou application, et toutes les 10 minutes quand la page est ouverte. Une clé refusée passe le badge au rouge (« clé expirée, recollez-la »).
+- **ID-09 Filigrane PRODUCTION** en fond de page quand le profil est marqué production.
+- **EX-08 Détail technique** dépliable dans la fenêtre de confirmation : adresse, séquence, paramètres, nombre de paquets, taille (jamais la clé).
+- **EX-10 Lecture sans fenêtre** : le bouton rappelle la cible (« Lire UD1_Fonctions sur Test »), la lecture ne modifie rien.
+- **NAV-03 Chemin complet du membre** : dans le sélecteur (ligne du bas et survol) et dans le tableau (info-bulle et fil des parents).
+- **QOL-03 Glisser-déposer** d'un CSV sur « Vos lignes » ou sur « Liste actuelle ».
+- **QOL-07 Indicateur « brouillon enregistré »** avec l'heure et le nombre de lignes.
+- **QOL-08 Raccourcis clavier** : Alt+N, Alt+L, Alt+M, Alt+D, Alt+I, Alt+1 à 9, et `?` pour la liste (aussi dans l'onglet Aide).
+- **DOC-05 Glossaire** étendu dans l'onglet Aide (membre, parent, UD, cube, séquence, règle, PAT, relais, empreinte).
+- **DOC-06 Export et import de tous les profils** en un fichier, sans aucune clé.
+- **SEC-04 Empreinte SHA-256 du zip** publiée à côté du zip (`OneStream-Outil.zip.sha256`), avec la commande de vérification dans le guide.
+
 ## 0.7.0 – 20/12/2026
 
 - Page « Automatisation » du site : comparaison des solutions, planification des consolidations dans le Task Scheduler de OneStream pas à pas, message prêt à transmettre à l'administrateur, essai et dépannage.
