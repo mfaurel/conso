@@ -10,3 +10,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 _site/
+
+# rapports de diagnostic du poste et journaux locaux
+diagnostic-poste.txt
+outil/journaux/

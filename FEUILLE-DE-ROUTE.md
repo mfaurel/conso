@@ -4,24 +4,12 @@ Généré depuis `src/site/roadmap.mjs` (ne pas modifier à la main). Version en
 
 Priorité : P1 = Prochain lot, P2 = Ensuite, P3 = Si utile. Effort : S = moins d'une journée, M = quelques jours, L = une semaine ou plus.
 
-## Savoir qui est connecté, et où
-
-Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.
-
-
-## Exécuter en sachant exactement ce qui va se passer
-
-Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.
-
-
 ## Voir la structure : arborescence et contexte
 
 Savoir sur quel membre, quel parent et quelle branche on agit.
 
 - [ ] **NAV-05 · Lecture des propriétés des membres** (P2, M, OneStream / admin, dépend de : Règle OS_MetadataSync)  
   Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.
-- [ ] **NAV-06 · Parents multiples** (P3, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
-  Gérer les membres présents sous plusieurs parents (hiérarchies alternatives) dans l'arbre et les contrôles.
 
 ## Nouvelles fonctionnalités métier
 
@@ -33,8 +21,6 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
   Depuis la règle OS_ConsoAuto (envoi par le serveur OneStream), pour être prévenu sans l'outil ouvert.
 - [ ] **FN-06 · Activer la création de membres** (P1, M, OneStream / admin, dépend de : Administrateur OneStream)  
   Valider CreateMember en environnement de test, puis activer l'application réelle pour les entités, comptes et membres.
-- [ ] **FN-07 · Lot multi-dimensions** (P2, M, Fonctionnalité)  
-  Un seul fichier avec une colonne « dimension » : l'outil le découpe en lots, un par dimension, avec un dry run et une confirmation communs.
 - [ ] **FN-08 · Descriptions par langue** (P2, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
   Renommer les descriptions fr-FR, en-US… en plus de la description par défaut.
 - [ ] **FN-09 · Déplacer un membre (changer de parent)** (P2, M, Fonctionnalité, dépend de : Règle OS_MetadataSync)  
@@ -46,26 +32,17 @@ Savoir sur quel membre, quel parent et quelle branche on agit.
 - [ ] **FN-16 · Désactivation / suppression de membres** (P3, L, Fonctionnalité, dépend de : Administrateur OneStream)  
   À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.
 
-## Confort d'usage
-
-Rendre la saisie plus rapide et moins sujette aux erreurs.
-
-
 ## Tests et qualité
 
 Prouver que chaque version fonctionne avant de la publier.
 
 - [ ] **TST-03 · Recette de la règle en environnement de test** (P1, M, Test, dépend de : Administrateur OneStream)  
   Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.
-- [ ] **TST-08 · Poste verrouillé** (P1, S, Test, dépend de : Support informatique)  
-  Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.
 
 ## Sécurité
 
 Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.
 
-- [ ] **SEC-03 · Bibliothèque de diagrammes intégrée au site** (P2, S, Sécurité)  
-  Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.
 - [ ] **SEC-05 · Droits d'application par groupe OneStream** (P2, S, OneStream / admin, dépend de : Règle OS_MetadataSync)  
   Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.
 
@@ -97,9 +74,27 @@ Faire tourner les tâches répétitives sans y penser. Principe retenu : le lanc
 - [ ] **AUTO-10 · Alerte Teams ou webhook** (P3, M, Sécurité, dépend de : Sécurité informatique)  
   Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.
 
-## Documentation et mises à jour
+## Prérequis des éléments restants, du plus simple au plus complexe
 
-Garder l'utilisateur non technique autonome.
+Niveaux : 1 = Vérification ou paramétrage, quelques heures avec l'administrateur ; 2 = Petite modification côté OneStream, quelques jours ; 3 = Développement dans la règle OneStream, avec recette en test ; 4 = Fonction à concevoir avec le métier ou la sécurité informatique ; 5 = Chantier de bout en bout, plusieurs acteurs.
 
-- [ ] **DOC-03 · Démonstration animée** (P2, S, Documentation)  
-  Courte animation du circuit complet sur l'accueil.
+1. **OPS-01 · Confirmer la version d'API et l'appel SQL** (niveau 1) : Un environnement de test OneStream, une clé d'accès (PAT) et l'administrateur disponible une demi-heure. Essayer les versions d'API 7.2.0 puis 5.2.0 et confirmer la requête SQL de lecture. À faire en tout premier : tout le reste en dépend.
+2. **TST-03 · Recette de la règle en environnement de test** (niveau 1) : OPS-01 terminé. Droits d'administration de l'application pour créer la table `XFC_MetadataSyncLog`, la règle `OS_MetadataSync` et la séquence ; compilation de la règle (ajustements de signature BRApi possibles), puis la checklist Ping / Extract / DryRun / Apply / conflit / droits du README administrateur.
+3. **FN-04 · Consolidation planifiée côté serveur** (niveau 1) : TST-03 terminé pour `OS_ConsoAuto` (règle, séquence en trois étapes, `CONSO_USERS` renseigné avec le compte qui exécute la tâche). Ensuite l'administrateur crée les tâches dans le Task Scheduler en suivant la page Automatisation (essai « une seule fois » d'abord).
+4. **AUTO-06 · E-mail de synthèse en fin de consolidation** (niveau 2) : Messagerie configurée sur le serveur OneStream (SMTP / notifications de tâche), liste de diffusion, FN-04 en place. Choisir entre notifications natives de tâche (aucun code) et envoi depuis la règle (petit code, un destinataire à gérer).
+5. **SEC-05 · Droits d'application par groupe OneStream** (niveau 2) : Un groupe de sécurité OneStream dédié (par exemple « Outil métadonnées – appliquer »), créé et alimenté par l'administrateur ; modification de la règle pour tester l'appartenance au groupe à la place de `APPLY_USERS` (appel BRApi à confirmer sur votre version) ; recette en test.
+6. **OPS-03 · Archivage de la table de journal** (niveau 2) : Durée de conservation décidée (audit, conformité), droits de maintenance sur la base Application, et un administrateur qui planifie la purge ou l'archivage ; index sur la table de journal.
+7. **FN-06 · Activer la création de membres** (niveau 3) : TST-03 terminé. Valider `CreateMember` en test (constructeurs Member / Relationship selon la version), compléter l'application des propriétés (devise, type de compte, IC, pourcentages) puis décision de gouvernance pour passer `ENABLE_CREATE` à True ; sauvegarde des métadonnées avant le premier essai en production.
+8. **NAV-05 · Lecture des propriétés des membres** (niveau 3) : TST-03 terminé. Étendre `Extract` pour lire les propriétés (devise, type de compte, IC, textes 1 à 8) avec les API de la version, et prévoir où les écrire dans la table de journal (colonnes ou JSON : modification du script SQL par l'administrateur).
+9. **OPS-02 · Tableau de bord du journal dans OneStream** (niveau 3) : TST-03 terminé. Un administrateur OneStream sachant créer un tableau de bord (adaptateur de données SQL sur la table de journal, filtres par utilisateur, date, processus) et le droit de le publier aux bons groupes.
+10. **OPS-04 · Paquet d'installation** (niveau 3) : Règle et séquences stabilisées (TST-03 terminé, au moins FN-06 ou NAV-05 décidés). Export de l'application depuis un environnement de développement (extraction XML des règles, séquences, tables), versionné, puis essai d'import dans un environnement vierge ; droits d'administration de l'application.
+11. **FN-08 · Descriptions par langue** (niveau 3) : NAV-05 (le même chantier de lecture étendue). Liste des cultures activées dans OneStream, API des descriptions par langue de votre version, colonne de langue dans la table de journal ; recette en test avec des membres traduits.
+12. **FN-14 · Contrôle du périmètre détenu à 100 %** (niveau 3) : NAV-05 pour lire les relations d'entité (pourcentages de détention et de consolidation, méthode). Règle métier à valider avec la DAF : seuil, méthodes admises, entités exclues. Données de test représentatives du périmètre.
+13. **FN-09 · Déplacer un membre (changer de parent)** (niveau 3) : TST-03 terminé. Écriture d'une relation (déplacement) dans la règle, contrôle de cycle, test en développement sur une copie (effet sur les données et règles de calcul liées au parent), droit de modifier les hiérarchies, décision sur les hiérarchies alternatives (NAV-06 est livré).
+14. **FN-10 · Modifier des propriétés** (niveau 4) : NAV-05 et FN-06 (écriture de propriétés). Les propriétés varient selon le scénario et la période : décider lesquelles et pour quels scénarios, avec la DAF. Retour arrière à concevoir (valeurs variables), recette approfondie en test.
+15. **AUTO-03 · Lecture quotidienne du référentiel et alerte de dérive** (niveau 4) : TST-03 et FN-04 terminés. Un lieu de stockage des relevés nocturnes (table dédiée côté OneStream ou fichiers serveur), une séquence planifiée de lecture, la règle de comparaison (côté OneStream ou à la réouverture de l'outil) et un destinataire du rapport. NAV-05 améliore la détection.
+16. **AUTO-10 · Alerte Teams ou webhook** (niveau 4) : Accord de la sécurité informatique : le serveur OneStream peut-il appeler une adresse externe (Teams, webhook) ? Ouverture du flux sortant, canal dédié, stockage de l'adresse du webhook comme un secret dans OneStream (jamais dans GitHub ni dans la règle en clair), propriétaire désigné.
+17. **FN-05 · Alerte par e-mail ou Teams en fin de consolidation** (niveau 4) : Recoupe AUTO-06 (e-mail) et AUTO-10 (Teams) : à fusionner avec eux. Mêmes prérequis (messagerie ou webhook validés par la sécurité) ; envoi depuis la règle `OS_ConsoAuto`.
+18. **FN-16 · Désactivation / suppression de membres** (niveau 4) : Décision de gouvernance d'abord (désactiver plutôt que supprimer ?), validation par la DAF et l'audit. Contrôle « membre utilisé » à concevoir (données, relations, règles, journaux), droits d'administration forts, sauvegarde et essai sur une copie. Risque élevé : à aborder en dernier parmi les fonctions de modification.
+19. **AUTO-04 · Contrôles de clôture planifiés** (niveau 5) : Liste des contrôles de clôture arrêtée avec la DAF (périmètre à 100 %, écarts intercompagnie, taux chargés), seuils et caractère bloquant ou non. FN-14 pour le périmètre, accès en lecture aux données intercompagnie et aux taux, séquences planifiées (FN-04), notification (AUTO-06).
+20. **AUTO-05 · Chaîne de clôture en une séquence** (niveau 5) : Tout le reste en place : FN-04, AUTO-04, AUTO-06, appel de l'étape de certification et de chargement des taux dans la séquence, règle d'arrêt au premier écart bloquant. Gouvernance de la clôture (qui valide, qui reprend après un arrêt), droits de plusieurs profils, répétition sur une clôture blanche complète.

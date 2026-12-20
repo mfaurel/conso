@@ -17,8 +17,9 @@ Exécuter `sql/XFC_MetadataSyncLog.sql` sur la base **Application**, via un Data
 
 1. *Application › Tools › Business Rules › Extensibility Rules* : créer `OS_MetadataSync`.
 2. Coller le contenu de `business_rules/OS_MetadataSync.vb`, compiler et ajuster les éventuels écarts de signature BRApi propres à votre version (le code a été écrit pour les versions 8.x / 9.x et n'a pas encore été compilé).
-3. Le mode `Ping` écrit l'identité de l'utilisateur (identifiant, nom complet, application, droit d'appliquer, version de la règle ; volontairement ni e-mail ni groupes, la table étant lisible par tous les utilisateurs de l'outil) : l'outil l'affiche en haut à droite et refuse d'appliquer si l'application ne correspond pas au profil. Les appels `BRApi.Security.Admin.GetUser` et `si.AppToken.AppName` sont protégés par des `Try` : s'ils diffèrent dans votre version, seule l'information correspondante manque.
-4. Options en tête de règle :
+3. La **version de la règle** (`RULE_VERSION`) est lue par l'outil : **3** depuis l'écriture d'une ligne par parent dans `Extract` (hiérarchies alternatives, NAV-06). Avec une règle en version 2, tout fonctionne ; un membre à parents multiples n'y apparaît que sous son premier parent.
+4. Le mode `Ping` écrit l'identité de l'utilisateur (identifiant, nom complet, application, droit d'appliquer, version de la règle ; volontairement ni e-mail ni groupes, la table étant lisible par tous les utilisateurs de l'outil) : l'outil l'affiche en haut à droite et refuse d'appliquer si l'application ne correspond pas au profil. Les appels `BRApi.Security.Admin.GetUser` et `si.AppToken.AppName` sont protégés par des `Try` : s'ils diffèrent dans votre version, seule l'information correspondante manque.
+5. Options en tête de règle :
    - `ENABLE_CREATE = False` : l'ajout d'entités et de comptes reste en **dry run seulement**. Passer à `True` après validation de `CreateMember` en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode de consolidation).
    - `APPLY_USERS` : liste des utilisateurs autorisés à **appliquer**. Elle est **vide par défaut, donc personne ne peut appliquer** : la règle refuse plutôt qu'elle n'autorise. Les autres utilisateurs peuvent tester, lire et faire des dry runs. Renseigner les noms exacts des utilisateurs OneStream (ex. `{"jdupont", "mmartin"}`).
 

@@ -6,6 +6,7 @@ Ce dossier contient tout ce qu'il faut. Aucune installation n'est necessaire.
   OneStream-Outil.html   la page de l'outil (tout est dedans)
   Lancer-Outil.cmd       a double-cliquer pour demarrer l'outil
   relais.ps1             le petit programme lance par Lancer-Outil.cmd
+  Diagnostic-Poste.cmd        (recommande sur un poste d'entreprise) verifie le poste
   Demarrage-Automatique.cmd   (facultatif) lance le relais a l'ouverture de session Windows
   archiver-journaux.ps1       (facultatif) copie les journaux vers un partage reseau
   modeles\               les modeles Excel (CSV) a remplir
@@ -67,10 +68,25 @@ Onglet Referentiel : tous les cubes, dimensions et membres en lecture,
 telechargement en CSV, comparaison avec un export precedent ou un autre
 profil (TEST / PRODUCTION).
 
+Comparaisons : le bouton "Preparer ces lignes dans les onglets" transforme
+les ecarts (avec un autre profil ou un fichier Excel) en lignes a controler.
+
+Onglet "Lot multi-dimensions" : un fichier avec une colonne "dimension",
+un dry run commun puis une application commune, un journal par dimension.
+
 Onglet Consolidation : lancement a la demande ou a heures fixes
 (ex. 7h, 13h, 18h, 22h). La page et la fenetre noire doivent rester
 ouvertes, ordinateur allume. Autoriser les notifications pour etre
 prevenu au lancement et a la fin. Rapports dans journaux\conso\.
+
+
+VERIFIER LE POSTE (recommande en entreprise)
+
+Diagnostic-Poste.cmd : verifie PowerShell (version, mode de langage,
+strategie d'execution), le dossier, le port local du relais, le navigateur,
+le proxy et, si vous saisissez l'adresse de OneStream, l'acces reseau
+(DNS, HTTPS, proxy). Rien n'est modifie, aucune cle n'est utilisee. Le
+rapport diagnostic-poste.txt peut etre transmis au support informatique.
 
 
 AUTOMATISER LE POSTE (facultatif)

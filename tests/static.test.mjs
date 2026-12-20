@@ -14,7 +14,7 @@ const walk = (dir, ext) => readdirSync(dir).flatMap((n) => {
 });
 
 test("syntaxe : tous les fichiers .js et .mjs (node --check)", () => {
-  const files = [...walk(join(ROOT, "src"), [".js", ".mjs"]), ...walk(join(ROOT, "tests"), [".mjs"]), ...walk(join(ROOT, "build"), [".mjs"])];
+  const files = [...walk(join(ROOT, "src"), [".js", ".mjs"]), ...walk(join(ROOT, "docs", "assets"), [".js"]).filter((f) => !f.includes("vendor")), ...walk(join(ROOT, "tests"), [".mjs"]), ...walk(join(ROOT, "build"), [".mjs"])];
   assert.ok(files.length >= 8);
   for (const f of files) {
     const r = spawnSync(process.execPath, ["--check", f], { encoding: "utf8" });
@@ -68,4 +68,19 @@ test("zip : contient tous les fichiers livres du dossier outil/ et la somme SHA-
   const { createHash } = await import("node:crypto");
   const sum = readFileSync(join(ROOT, "docs/telechargement/OneStream-Outil.zip.sha256"), "utf8").trim().split(/\s+/)[0];
   assert.equal(sum, createHash("sha256").update(zip).digest("hex"));
+});
+
+test("site : aucune ressource externe, bibliothèque de diagrammes locale et verrouillée par SHA-384", async () => {
+  const { createHash } = await import("node:crypto");
+  const pages = walk(join(ROOT, "docs"), [".html", ".js"]).filter((f) => !f.includes("vendor"));
+  const external = [];
+  for (const p of pages) {
+    const t = readFileSync(p, "utf8");
+    for (const m of t.matchAll(/(?:<script[^>]+src|<link[^>]+href|import\s[^;]*from)\s*=?\s*["'](https?:\/\/[^"']+)["']/g)) external.push(`${relative(ROOT, p)} : ${m[1]}`);
+  }
+  assert.deepEqual(external, []);
+  const lib = readFileSync(join(ROOT, "docs/assets/vendor/mermaid.min.js"));
+  const sri = "sha384-" + createHash("sha384").update(lib).digest("base64");
+  assert.ok(readFileSync(join(ROOT, "docs/assets/diagrammes.js"), "utf8").includes(sri), "somme SRI de diagrammes.js différente du fichier vendor");
+  assert.ok(readFileSync(join(ROOT, "docs/assets/vendor/LISEZ-MOI.md"), "utf8").includes(sri));
 });

@@ -46,7 +46,7 @@ flowchart LR
     <thead><tr><th>Mode</th><th>Effet</th><th>Modifie ?</th></tr></thead>
     <tbody>
       <tr><td class="mono">Ping</td><td>Écrit « pong » et l'identité de l'utilisateur (identifiant, nom, application, droits)</td><td>Non</td></tr>
-      <tr><td class="mono">Extract</td><td>Écrit la liste des membres (nom, description, parent) selon le filtre</td><td>Non</td></tr>
+      <tr><td class="mono">Extract</td><td>Écrit la liste des membres (nom, description, parent) selon le filtre ; <b>une ligne par parent</b> pour un membre à parents multiples (règle version 3)</td><td>Non</td></tr>
       <tr><td class="mono">DryRun</td><td>Lit la valeur actuelle, détecte les conflits, dit ce qui serait fait</td><td>Non</td></tr>
       <tr><td class="mono">Apply</td><td>Vérifie qu'il n'y a pas de conflit, sauvegarde, relit et journalise</td><td>Oui</td></tr>
       <tr><td class="mono">Conso</td><td>Règle <code>OS_ConsoAuto</code> : « started », consolidation, puis rapport de contrôles</td><td>Recalcule les montants consolidés</td></tr>
@@ -55,9 +55,6 @@ flowchart LR
   <p class="small muted">Le détail complet est dans <code>pour-administrateur/README.md</code>, dans le zip.</p>
 </main>
 <script src="assets/common.js"></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif", primaryColor: "#faf8f5", primaryBorderColor: "#8a5a3b", primaryTextColor: "#141414", lineColor: "#6f675f", secondaryColor: "#f4ede6", tertiaryColor: "#ffffff", actorBkg: "#ffffff", actorBorder: "#141414", actorTextColor: "#141414", signalColor: "#141414", signalTextColor: "#141414", noteBkgColor: "#f4ede6", noteBorderColor: "#8a5a3b", labelBoxBkgColor: "#faf8f5", sequenceNumberColor: "#ffffff" }, securityLevel: "strict" });
-</script>
+<script src="assets/diagrammes.js" data-base=""></script>
 </body>
 </html>

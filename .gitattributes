@@ -2,3 +2,4 @@
 *.cmd text eol=crlf
 *.csv -text
 *.zip binary
+docs/assets/vendor/*.js -text

@@ -194,3 +194,27 @@ header.top nav a { padding: 10px 2px; }
   @page { margin: 18mm 16mm; }
 }
 .print-btn { float: right; }
+
+/* Demonstration animee (accueil) */
+.demo-anim { border: 1px solid var(--line, #dfe3ea); border-radius: 12px; padding: 14px 18px; background: #fff; max-width: 760px; }
+.da-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.da-ctl button, .da-dots button { cursor: pointer; }
+.da-stage { min-height: 190px; background: var(--bg, #f5f6f8); border-radius: 8px; padding: 14px; overflow: hidden; }
+.da-in { opacity: 0; transform: translateY(6px); animation: da-in .5s ease forwards; animation-delay: var(--d, 0s); }
+.da-static .da-in { opacity: 1; transform: none; animation: none; }
+@keyframes da-in { to { opacity: 1; transform: none; } }
+.da-badge { display: inline-flex; flex-direction: column; border: 1px solid var(--ok); border-radius: 8px; padding: 6px 12px; background: var(--ok-soft); margin-bottom: 8px; }
+.da-badge small { color: var(--muted, #5d6778); }
+.da-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+.da-list, .da-tree { list-style: none; padding: 0; margin: 0; } .da-list li, .da-tree li { padding: 3px 0; }
+.da-search { border: 1px solid #b9c2d0; background: #fff; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+.da-pick { background: var(--accent-soft, #e8eef8); }
+.da-table { border-collapse: collapse; width: 100%; background: #fff; } .da-table th, .da-table td { border-bottom: 1px solid var(--line, #dfe3ea); padding: 6px 8px; text-align: left; font-size: 14px; }
+.da-modal { background: #fff; border: 1px solid #b9c2d0; border-radius: 10px; padding: 12px 16px; display: grid; gap: 8px; max-width: 520px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.da-bar { height: 8px; background: #e3e7ee; border-radius: 4px; overflow: hidden; } .da-bar i { display: block; height: 100%; width: 0; background: var(--accent, #1f4e8c); animation: da-bar 2s ease forwards; }
+.da-static .da-bar i { animation: none; width: 100%; }
+@keyframes da-bar { to { width: 100%; } }
+.da-btn { display: inline-block; background: var(--accent, #1f4e8c); color: #fff; padding: 4px 12px; border-radius: 6px; font-size: 14px; }
+.da-dots { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.da-dots button { width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 1px solid var(--muted, #5d6778); background: #fff; }
+.da-dots button.on { background: var(--accent, #1f4e8c); }

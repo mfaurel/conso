@@ -2,6 +2,15 @@
 
 Les éléments de la feuille de route (`FEUILLE-DE-ROUTE.md`) sont retirés dès qu'ils sont livrés : ils sont décrits ici, version par version.
 
+## 0.11.0 – 20/12/2026
+
+- **FN-07 Lot multi-dimensions** : nouvel onglet. Un fichier avec une colonne `dimension` est réparti en un lot par dimension (brouillons des onglets habituels), avec un dry run commun, une confirmation commune et une application commune, dimension après dimension (arrêt au premier échec). Un journal et un compte rendu par dimension.
+- **NAV-06 Parents multiples** : un membre présent sous plusieurs parents (hiérarchies alternatives) apparaît dans l'arborescence sous chacun, les parents secondaires comme liens ; fiche membre, CSV (`autres_parents`) et comparaisons en tiennent compte (les parents sont comparés comme un ensemble). `OS_MetadataSync` passe en **version 3** : `Extract` écrit une ligne par parent. Une règle en version 2 reste compatible.
+- **SEC-03 Bibliothèque de diagrammes intégrée au site** : Mermaid 11.4.1 est servi par le site, verrouillé par une somme SHA-384, plus aucun CDN externe. Un test vérifie l'absence de ressource externe et la somme.
+- **DOC-03 Démonstration animée** : six scènes (connexion, choix des membres, contrôle, dry run, application, compte rendu) sur l'accueil du site, avec pause et navigation, sans animation si le système demande de réduire les mouvements.
+- **TST-08 Poste verrouillé** : `Diagnostic-Poste.cmd` vérifie PowerShell (version, mode de langage, stratégie de groupe), le dossier (blocage « téléchargé d'Internet », écriture), le port du relais, le navigateur, le proxy et, avec l'adresse de OneStream, DNS, HTTPS et proxy ; rapport `diagnostic-poste.txt` sans secret, à transmettre au support. La **recette sur un vrai poste d'entreprise** reste à faire : le script en est l'outil.
+- Documentation mise à jour : guide, page Sécurité, installation, README administrateur, LISEZ-MOI, README.
+
 ## 0.10.0 – 20/12/2026
 
 **Comparer, aligner, rejouer**

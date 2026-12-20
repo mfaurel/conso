@@ -361,3 +361,26 @@ test("volume : différences entre deux listes de 20 000 membres", () => {
   assert.ok(d.filter((x) => x.change === "removed").length === 10);
   assert.ok(Date.now() - t < 5000, `${Date.now() - t} ms`);
 });
+
+// ---- NAV-06 : parents multiples (hiérarchies alternatives)
+test("parents multiples : extraction regroupée, arbre avec liens, écarts d'ensemble", async () => {
+  const demo = C.createDemoBackend();
+  const dcfg = C.normalizeConfig({ baseUrl: "https://demo", dimSource: "manual", dims: [{ dimType: "UD2", dimName: "UD2_Produits" }] });
+  const client = C.makeClient(dcfg, "secret", demo.transport);
+  const rows = await C.extract(client, dcfg, dcfg.dims[0].key);
+  const collab = rows.find((r) => r.name === "PRD_COLLAB");
+  assert.equal(rows.filter((r) => r.name === "PRD_COLLAB").length, 1);
+  assert.equal(collab.parent, "PRD_PAP");
+  assert.deepEqual(collab.others, ["PRD_ACC"]);
+  const tree = C.buildTree(rows);
+  assert.equal(tree.filter((t) => t.name === "PRD_COLLAB").length, 2);
+  assert.equal(tree.filter((t) => t.name === "PRD_COLLAB" && t.alt).length, 1);
+  assert.equal(tree.find((t) => t.name === "PRD_COLLAB" && t.alt).path.at(-2), "PRD_ACC");
+  assert.equal(tree.filter((t) => !t.alt).length, rows.length);
+  // même ensemble de parents dans un autre ordre = pas d'écart ; parent retiré = écart
+  const a = [{ dimension: "X", name: "M", description: "d", parent: "A", others: ["B"] }];
+  assert.equal(C.diffMembers(a, [{ dimension: "X", name: "M", description: "d", parent: "B", others: ["A"] }]).length, 0);
+  const d = C.diffMembers(a, [{ dimension: "X", name: "M", description: "d", parent: "A", others: [] }]);
+  assert.equal(d.length, 1); assert.equal(d[0].change, "parent"); assert.equal(d[0].before, "A | B");
+  assert.deepEqual(C.mergeParents([{ name: "M", parent: "A" }, { name: "m", parent: "B" }, { name: "M", parent: "a" }]), [{ name: "M", parent: "A", others: ["B"] }]);
+});

@@ -184,7 +184,7 @@
     const close = (to) => { while (depth > to) { html += "</ul></details></li>"; depth--; } };
     t.forEach((r, i) => {
       close(r.depth - 1);
-      const label = `<span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span>`;
+      const label = `<span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span>${r.alt ? ' <span class="pill info" title="Ce membre a plusieurs parents : il apparaît ici comme lien">lien · parent alternatif</span>' : ""}${!r.alt && r.others && r.others.length ? ` <span class="muted small" title="Autres parents">+${r.others.length} parent(s)</span>` : ""}`;
       const hasKids = t[i + 1] && t[i + 1].depth > r.depth;
       if (hasKids) { html += `<li><details ${r.depth < open ? "open" : ""}><summary>${label} <span class="muted small">(${r.childCount})</span></summary><ul>`; depth = r.depth; }
       else html += `<li class="leaf">${label}</li>`;
@@ -198,7 +198,7 @@
       const all = C.buildTree(rows);
       box.querySelector("#treeSearch").oninput = (e) => {
         const q = C.fold(e.target.value);
-        box.querySelector("#treeBox").innerHTML = !q ? treeHtml(rows) : `<ul class="tree flat">${all.filter((r) => C.fold(r.name).includes(q) || C.fold(r.description).includes(q))
+        box.querySelector("#treeBox").innerHTML = !q ? treeHtml(rows) : `<ul class="tree flat">${all.filter((r) => !r.alt).filter((r) => C.fold(r.name).includes(q) || C.fold(r.description).includes(q))
           .slice(0, 300).map((r) => `<li class="leaf"><span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span><div class="small muted">${esc(r.path.join(" › "))}</div></li>`).join("") || "<li>Aucun résultat.</li>"}</ul>`;
       };
     } });
@@ -216,7 +216,7 @@
     if (!el) { el = document.createElement("div"); el.id = "memberCard"; el.className = "member-card"; el.setAttribute("role", "tooltip"); document.body.appendChild(el); }
     const path = pathOf(snap, m.name);
     el.innerHTML = `<b>${esc(m.name)}</b><div>${esc(m.description || "(sans description)")}</div>
-      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
+      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")}${m.others && m.others.length ? ` · <b>autres parents :</b> ${esc(m.others.join(", "))}` : ""} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
     el.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 320)) + "px";
@@ -656,7 +656,7 @@
     };
   })();
   function memberItems(snap, used, extra) {
-    const list = C.buildTree(snap.rows).map((m) => {
+    const list = C.buildTree(snap.rows).filter((m) => !m.alt).map((m) => {
       const isUsed = !!(used && used.has(C.fold(m.name)));
       return { value: m.name, label: m.description, parent: m.parent, depth: m.depth, path: m.path, disabled: isUsed, note: isUsed ? "déjà dans le tableau" : "" };
     });
@@ -1042,7 +1042,7 @@
     const importSnapshot = async (f) => {
       const p = C.CSV.parse(await readFileText(f));
       if (!p.header.includes("name")) { toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
-      storeSnapshot(dim.key, p.records.map((r) => ({ name: r.name.trim(), description: r.description ?? "", parent: r.parent ?? "" })).filter((r) => r.name), `importés depuis ${f.name}`);
+      storeSnapshot(dim.key, C.mergeParents(p.records.map((r) => ({ name: r.name.trim(), description: r.description ?? "", parent: r.parent ?? "", others: (r.autres_parents || "").split("|").map((x) => x.trim()).filter(Boolean) }))).filter((r) => r.name), `importés depuis ${f.name}`);
       rerender();
     };
     g("snapFile").onchange = (e) => importSnapshot(e.target.files[0]);
@@ -1059,7 +1059,7 @@
     };
     if (g("tree")) g("tree").onclick = () => treeModal(`Arborescence : ${dim.label} (${dim.dimName})`, snap.rows);
     if (g("snapDl")) g("snapDl").onclick = () => download(`liste-${dim.key}-${new Date().toISOString().slice(0, 10)}.csv`,
-      C.CSV.stringify(["name", "description", "parent"], snap.rows.map((m) => [m.name, m.description, m.parent])));
+      C.CSV.stringify(["name", "description", "parent", "autres_parents"], snap.rows.map((m) => [m.name, m.description, m.parent, (m.others || []).join("|")])));
     if (g("stop")) g("stop").onclick = () => { st.stopRequested = true; g("stop").disabled = true; g("stop").textContent = "Arrêt demandé…"; };
     g("dry").onclick = () => execute(id, dim, "dry-run");
     g("apply").onclick = () => execute(id, dim, "apply");
@@ -1137,8 +1137,17 @@
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
     if (!(await recheckIdentity())) { renderProcess(id); return; }
     if (!(await confirmRun(id, dim, runMode, plan, st))) return;
-    st.busy = true; st.stopRequested = false; st.pct = 0; renderProcess(id);
+    const run = await runOne(id, dim, runMode);
+    if (run) showReport(run);
+  }
+  /** Execution d'un plan pour une dimension, sans confirmation (deja donnee) : renvoie le compte rendu ou null. */
+  async function runOne(id, dim, runMode, opts = {}) {
+    const st = W(id, dim.key), c = cfg();
+    if (opts.replan) { const snap = getSnapshot(dim.key); st.plan = C.buildPlan(id, st.rows, snap ? snap.map : null, c, dim.key); }
+    const plan = st.plan;
+    st.busy = true; st.stopRequested = false; st.pct = 0; if (!opts.quiet) renderProcess(id);
     const progress = (m, done, total) => {
+      if (opts.onProgress) opts.onProgress(m, done, total);
       const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m);
       if (total) { st.pct = Math.round((done / total) * 100); const bar = $(`${id}_bar`); if (bar) bar.value = st.pct; }
     };
@@ -1171,8 +1180,8 @@
         st.rows = []; saveDraft(id, dim.key);
       }
     } catch (err) { toast(err.message); }
-    st.busy = false; st.stopRequested = false; renderProcess(id);
-    if (run) showReport(run);
+    st.busy = false; st.stopRequested = false; if (!opts.quiet) renderProcess(id);
+    return run;
   }
 
   /** Apres application : chaque ligne modifiee ou creee est-elle bien dans OneStream ? */
@@ -1409,7 +1418,7 @@
     identity: () => identity, discovery: () => discovery, actor: () => actor, setActor,
     setDiscovery: (d) => { discovery = d; LS.set(K.discovery(modeKey()), d); },
     profilesList: () => profiles.map((p) => p.name), snapPrefix: (mk) => K.snap(mk + "|"), discoveryOf: (mk) => LS.get(K.discovery(mk), null),
-    getSnapshot, storeSnapshot, addDraftRows, writeLocalFile, relayAvailable, showTab, renderHeader,
+    getSnapshot, storeSnapshot, addDraftRows, W, saveDraft, runOne, recheckIdentity, warnCtx, STATUS, REASONS, setActor, dimsFor: (id) => C.dimsFor(id, cfg()), writeLocalFile, relayAvailable, showTab, renderHeader,
     registerPanel: (name, fn) => (panels[name] = fn),
     addLeaveGuard: (fn) => leaveGuards.push(fn),
   };

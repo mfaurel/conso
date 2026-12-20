@@ -25,6 +25,7 @@
       <tr><td class="mono">Lancer-Outil.cmd</td><td>À double-cliquer pour démarrer.</td></tr>
       <tr><td class="mono">OneStream-Outil.html</td><td>L'outil lui-même : une seule page qui contient tout.</td></tr>
       <tr><td class="mono">relais.ps1</td><td>Le petit programme qui fait le lien avec OneStream. N'y touchez pas.</td></tr>
+      <tr><td class="mono">Diagnostic-Poste.cmd</td><td>Facultatif, <b>recommandé sur un poste d'entreprise</b> : vérifie PowerShell, le proxy, les ports et l'accès à OneStream, sans rien modifier.</td></tr>
       <tr><td class="mono">Demarrage-Automatique.cmd</td><td>Facultatif : démarre le relais à l'ouverture de session Windows.</td></tr>
       <tr><td class="mono">archiver-journaux.ps1</td><td>Facultatif : copie les journaux vers un partage réseau. <a href="automatisation.html">Voir Automatisation</a>.</td></tr>
       <tr><td class="mono">modeles\</td><td>Les modèles Excel (CSV) à remplir.</td></tr>
@@ -73,6 +74,17 @@
   <h2>5. Référentiel : tout voir, télécharger, comparer</h2>
   <p>L'onglet <b>Référentiel</b> montre ce que contient OneStream : quelle dimension est derrière chaque UD dans chaque cube, les scénarios, et tous les membres (en arborescence). Boutons pour tout <b>télécharger en CSV</b> et pour <b>comparer</b> à un export précédent ou à un autre profil (par exemple TEST contre PRODUCTION) : membres ajoutés, supprimés, descriptions et parents modifiés.</p>
 
+  <h3>Aligner sur une référence, sur un autre environnement ou sur un fichier Excel</h3>
+  <p>Après une comparaison (avec TEST ou PRODUCTION, ou avec le référentiel de la DAF importé en CSV), le bouton <b>Préparer ces lignes dans les onglets</b> génère les renommages de descriptions et les créations de membres manquants. Rien n'est envoyé : ces lignes passent par le contrôle, le dry run et l'application habituels. Un membre présent d'un seul côté n'est jamais supprimé.</p>
+  <p>Les membres rattachés à <b>plusieurs parents</b> (hiérarchies alternatives) apparaissent dans l'arborescence sous chacun de leurs parents, les parents secondaires comme simples liens. Le CSV du référentiel les liste dans la colonne <code>autres_parents</code>. Cela suppose la règle <code>OS_MetadataSync</code> en version 3.</p>
+
+  <h2>5 bis. Un fichier pour plusieurs dimensions</h2>
+  <ol class="steps">
+    <li>Onglet <b>Lot multi-dimensions</b> : choisissez le processus (renommage, ajout d'entités, de comptes ou de membres) et téléchargez le <b>modèle de fichier</b> : c'est le modèle habituel avec une colonne <code>dimension</code> en plus.</li>
+    <li>Importez le fichier : l'outil le découpe en un lot par dimension et signale les dimensions inconnues. Chaque dimension reste consultable et modifiable dans son onglet habituel.</li>
+    <li>Un seul <b>dry run commun</b> (une confirmation, un motif), puis, s'il est réussi pour toutes les dimensions, une seule <b>application commune</b>. Les dimensions sont appliquées l'une après l'autre ; si l'une échoue, l'outil s'arrête et le dit. Chaque dimension garde son journal et son compte rendu.</li>
+  </ol>
+
   <h2>6. Consolidation automatique</h2>
   <ol class="steps">
     <li>Onglet <b>Consolidation</b> : choisissez le cube, l'entité sommet, le scénario et la période (« mois précédent » par défaut, recalculé à chaque lancement).</li>
@@ -81,6 +93,8 @@
     <li><b>Lancer maintenant</b> déclenche une consolidation tout de suite, avec la même confirmation.</li>
   </ol>
   <div class="callout warn small">La planification tourne dans la page : gardez l'outil et la fenêtre noire ouverts, ordinateur allumé. Un créneau manqué est signalé dans l'historique. Pour ne dépendre d'aucun poste, planifiez la séquence dans OneStream : voir <a href="automatisation.html">Automatiser les consolidations</a>, pas à pas. L'outil affiche alors leurs rapports dans la section « Lancées par OneStream ».</div>
+
+  <p>Le bouton <b>Écran de surveillance</b> ouvre un plein écran (créneaux du jour, exécutions de l'outil et du planificateur OneStream, état global vert / orange / rouge), pratique sur un écran dédié pendant la clôture.</p>
 
   <h2>7. Retrouver ce qui a été fait</h2>
   <ul>

@@ -115,6 +115,19 @@ try {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'archiver-journaux.ps1') -Destination $bad -Source $ro -ConserverJours 30 | Out-Null
     Check 'archivage : destination impossible = code 1 et rien n''est purge' (($LASTEXITCODE -eq 1) -and (Test-Path (Join-Path $ro 'x.csv'))) $LASTEXITCODE
 
+    # --- diagnostic du poste (TST-08), sans reseau : le rapport est ecrit, rien n'est modifie, aucun secret
+    Copy-Item (Join-Path $root 'outil\diagnostic-poste.ps1') $tmp
+    $rap = Join-Path $tmp 'rapport.txt'
+    $out2 = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'diagnostic-poste.ps1') -SansReseau -Rapport $rap | Out-String
+    $rt = if (Test-Path $rap) { Get-Content $rap -Raw } else { '' }
+    Check 'diagnostic : rapport ecrit avec version, mode de langage, strategie, port, proxy' (($rt -match 'Version de PowerShell') -and ($rt -match 'Mode de langage') -and ($rt -match 'Strategie d.execution') -and ($rt -match 'Serveur local du relais') -and ($rt -match 'Proxy du poste')) $rt
+    Check 'diagnostic : fichiers manquants detectes (relais.ps1 present, Lancer-Outil.cmd absent du dossier de test)' (($rt -match 'Fichier relais.ps1 : present') -and ($rt -match 'ECHEC.*Fichier Lancer-Outil.cmd')) $rt
+    Check 'diagnostic : resume final et aucun appel reseau' (($rt -match 'Resultat : \d+ conforme') -and ($rt -match 'Tests reseau ignores')) $rt
+    Check 'diagnostic : un echec donne un code de sortie 1' ($LASTEXITCODE -eq 1) $LASTEXITCODE
+    Check 'diagnostic : aucune cle ni cookie dans le rapport' (($rt -notmatch $key) -and ($rt -notmatch 'Bearer')) ''
+    $bad = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'diagnostic-poste.ps1') -Url 'http://pas-https.example' -Rapport $rap | Out-String
+    Check 'diagnostic : adresse non https refusee sans appel reseau' ($bad -match 'Adresse https attendue') $bad
+
     # --- tous les scripts PowerShell livres s'analysent sans erreur de syntaxe
     foreach ($f in Get-ChildItem (Join-Path $root 'outil') -Filter '*.ps1') {
         $errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)

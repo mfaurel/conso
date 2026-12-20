@@ -47,7 +47,7 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
 
         Private Const LOG_TABLE As String = "XFC_MetadataSyncLog"
         Private Const ENABLE_CREATE As Boolean = False   ' passer a True apres validation en dev
-        Private Const RULE_VERSION As String = "2"      ' lu par l'outil (panneau "Ou suis-je ?")
+        Private Const RULE_VERSION As String = "3"      ' 3 : Extract ecrit une ligne par parent (hierarchies alternatives) ; lu par l'outil (panneau "Ou suis-je ?")
         ' Utilisateurs autorises a APPLIQUER (mode Apply). Ferme par defaut : liste vide = aucune
         ' application possible. Ex. {"jdupont", "mmartin"}. Tous les autres peuvent seulement faire
         ' Ping, Extract et DryRun (lecture seule).
@@ -214,10 +214,16 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
             Dim dimPk As DimPk = BRApi.Finance.Dim.GetDimPk(si, ctx.DimName)
             Dim members As List(Of MemberInfo) = BRApi.Finance.Members.GetMembersUsingFilter(si, dimPk, memberFilter, True)
             For Each mi As MemberInfo In members
-                Dim parentName As String = ""
+                ' Une ligne par couple membre / parent : un membre present sous plusieurs parents (hierarchie alternative)
+                ' produit plusieurs lignes, que l'outil regroupe. Sans parent : une seule ligne, parent vide.
                 Dim parents As List(Of Member) = BRApi.Finance.Members.GetParents(si, dimPk, mi.Member.MemberId, False)
-                If parents IsNot Nothing AndAlso parents.Count > 0 Then parentName = parents(0).Name
-                InsertLog(si, ctx, 0, mi.Member.Name, mi.Member.Description, parentName, "snapshot", Nothing)
+                If parents Is Nothing OrElse parents.Count = 0 Then
+                    InsertLog(si, ctx, 0, mi.Member.Name, mi.Member.Description, "", "snapshot", Nothing)
+                Else
+                    For Each p As Member In parents
+                        InsertLog(si, ctx, 0, mi.Member.Name, mi.Member.Description, p.Name, "snapshot", Nothing)
+                    Next
+                End If
             Next
             BRApi.ErrorLog.LogMessage(si, String.Format("OS_MetadataSync extract run={0} dim={1} : {2} membre(s)", ctx.RunId, ctx.DimName, members.Count))
         End Sub

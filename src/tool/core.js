@@ -429,7 +429,7 @@
     const m = new Map();
     rows.forEach((r) => {
       const name = String(r.name || r.member || r.membername || "").trim();
-      if (name) m.set(fold(name), { name, description: r.description ?? r.beforevalue ?? "", parent: r.parent ?? r.aftervalue ?? "" });
+      if (name) m.set(fold(name), { name, description: r.description ?? r.beforevalue ?? "", parent: r.parent ?? r.aftervalue ?? "", others: Array.isArray(r.others) ? r.others : [] });
     });
     return m;
   }
@@ -618,8 +618,9 @@
   // ------------------------------------------------------------------ arbre et comparaison
   /** Ordre hierarchique (parents puis enfants, ordre d'origine conserve) avec profondeur et chemin. */
   function buildTree(rows) {
-    const byName = new Map(), kids = new Map(), roots = [], out = [], seen = new Set();
+    const byName = new Map(), kids = new Map(), alias = new Map(), roots = [], out = [], seen = new Set();
     (rows || []).forEach((r) => byName.set(fold(r.name), r));
+    (rows || []).forEach((r) => (r.others || []).forEach((o) => { const k = fold(o); if (byName.has(k) && k !== fold(r.name)) { if (!alias.has(k)) alias.set(k, []); alias.get(k).push(r); } }));
     (rows || []).forEach((r) => {
       const p = fold(r.parent || "");
       if (p && byName.has(p) && p !== fold(r.name)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(r); } else roots.push(r);
@@ -631,6 +632,8 @@
       const p = path.concat(r.name);
       out.push(Object.assign({}, r, { depth, path: p, childCount: (kids.get(k) || []).length }));
       (kids.get(k) || []).forEach((c) => walk(c, depth + 1, p));
+      // hierarchie alternative : le membre apparait aussi sous ses autres parents, comme simple lien (sans ses enfants)
+      (alias.get(k) || []).forEach((a) => out.push(Object.assign({}, a, { depth: depth + 1, path: p.concat(a.name), childCount: 0, alt: true })));
     };
     roots.forEach((r) => walk(r, 0, []));
     (rows || []).forEach((r) => walk(r, 0, [])); // membres pris dans un cycle
@@ -646,7 +649,8 @@
       const o = A.get(k);
       if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "", parent: r.parent || "" }); return; }
       if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "", parent: r.parent || "" });
-      if (fold(o.parent || "") !== fold(r.parent || "")) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: o.parent || "", after: r.parent || "" });
+      const po = parentsOf(o).map(fold).sort().join("|"), pr = parentsOf(r).map(fold).sort().join("|");
+      if (po !== pr) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: parentsOf(o).join(" | "), after: parentsOf(r).join(" | ") });
     });
     A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "", parent: o.parent || "" }); });
     const order = { removed: 0, added: 1, parent: 2, description: 3 };
@@ -761,8 +765,21 @@
     await client.executeSequence({ RunId: runId, Mode: "Extract", ChangeType: "extract", DimType: dim.dimType,
       DimName: dim.dimName, Chunk: 0, MemberFilter: dim.filter, Payload: "" });
     const rows = await readLog(client, cfg, runId, "Extract");
-    return rows.map((r) => ({ name: r.MemberName, description: r.BeforeValue ?? "", parent: r.AfterValue ?? "" }));
+    return mergeParents(rows.map((r) => ({ name: r.MemberName, description: r.BeforeValue ?? "", parent: r.AfterValue ?? "" })));
   }
+  /** Parents multiples (hierarchies alternatives) : la regle ecrit une ligne par couple membre / parent ; on garde un membre par ligne,
+   *  `parent` = premier parent, `others` = les autres. Sans parent multiple, les lignes sont inchangees. */
+  function mergeParents(rows) {
+    const byName = new Map(), out = [];
+    for (const r of rows) {
+      const k = fold(r.name), seen = byName.get(k);
+      if (!seen) { byName.set(k, r); out.push(r); continue; }
+      const known = [seen.parent, ...(seen.others || [])].map(fold);
+      if (r.parent && !known.includes(fold(r.parent))) seen.others = (seen.others || []).concat(r.parent);
+    }
+    return out;
+  }
+  const parentsOf = (r) => [r.parent, ...(r.others || [])].filter(Boolean);
 
   /** mode : "dry-run" | "apply". meta : {actor, reason, envName, onProgress} */
   async function runPlan(plan, client, cfg, mode, meta) {
@@ -851,7 +868,7 @@
         }
         if (!dim) return { status: 500, text: `Dimension inconnue dans la démonstration : ${vars.DimName}` };
         if (vars.Mode === "Extract") {
-          Object.values(dim).forEach((m) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: m.parent, Status: "snapshot" }));
+          Object.values(dim).forEach((m) => String(m.parent || "").split("|").forEach((p) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: p, Status: "snapshot" })));
           return ok({ Success: true });
         }
         const items = JSON.parse(b64urlDecode(vars.Payload || ""));
@@ -961,7 +978,7 @@
         ]),
         UD2_Produits: mk([
           ["Root", "Racine produits", ""], ["PRD_TOTAL", "Total produits", "Root"], ["PRD_MAROQ", "Maroquinerie", "PRD_TOTAL"],
-          ["PRD_PAP", "Prêt-à-porter", "PRD_TOTAL"], ["PRD_ACC", "Accessoires", "PRD_TOTAL"], ["PRD_NONE", "Non affecté", "Root"],
+          ["PRD_PAP", "Prêt-à-porter", "PRD_TOTAL"], ["PRD_ACC", "Accessoires", "PRD_TOTAL"], ["PRD_COLLAB", "Collaborations (hors collection)", "PRD_PAP|PRD_ACC"], ["PRD_NONE", "Non affecté", "Root"],
         ]),
         Flux: mk([
           ["Root", "Racine flux", ""], ["F_TOP", "Variation totale", "Root"], ["F_OUV", "Ouverture", "F_TOP"],
@@ -998,5 +1015,5 @@
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,
-    parseSlots, dueSlot, nextSlot, missedSlots, resolvePeriod, consoLaunch, consoStatus, consoReport, dateKey };
+    mergeParents, parentsOf, parseSlots, dueSlot, nextSlot, missedSlots, resolvePeriod, consoLaunch, consoStatus, consoReport, dateKey };
 });

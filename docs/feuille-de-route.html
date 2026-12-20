@@ -9,158 +9,98 @@
 <body>
 <main class="wrap">
 <h1>Feuille de route</h1>
-<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
-les autres servent à choisir ensemble le prochain lot.</p>
+<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments livrés sont retirés de cette page : ils sont décrits dans le journal des changements (<code>CHANGELOG.md</code>).
+Ce qui reste sert à choisir ensemble le prochain lot ; les prérequis, du plus simple au plus complexe, sont en bas de page.</p>
 <div class="kpis">
-  <div class="kpi"><b>25</b><span>éléments</span></div>
-  <div class="kpi"><b>0</b><span>livrés</span></div>
-  <div class="kpi"><b>4</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>16</b><span>P2 · Ensuite</span></div><div class="kpi"><b>5</b><span>P3 · Si utile</span></div>
+  <div class="kpi"><b>20</b><span>éléments</span></div>
+  <div class="kpi"><b>20</b><span>éléments restants</span></div>
+  <div class="kpi"><b>3</b><span>P1 · Prochain lot</span></div><div class="kpi"><b>13</b><span>P2 · Ensuite</span></div><div class="kpi"><b>4</b><span>P3 · Si utile</span></div>
   <div class="kpi"><b>0</b><span>demandés</span></div>
-  <div class="kpi"><b>22</b><span>dépendent de OneStream ou de l'admin</span></div>
+  <div class="kpi"><b>20</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
 <div class="card"><div class="row">
   <label>Priorité <select id="fPrio"><option value="">Toutes</option><option value="P1">P1 · Prochain lot</option><option value="P2">P2 · Ensuite</option><option value="P3">P3 · Si utile</option></select></label>
-  <label>État <select id="fDone"><option value="">Tous</option><option value="0">À faire</option><option value="1">Livrés</option></select></label>
   <label>Type <select id="fType"><option value="">Tous</option><option value="feat">Fonctionnalité</option><option value="qol">Confort d'usage</option><option value="test">Test</option><option value="secu">Sécurité</option><option value="admin">OneStream / admin</option><option value="doc">Documentation</option><option value="maint">Mise à jour</option></select></label>
   <span class="small muted">Effort : S = moins d'une journée, M = quelques jours, L = une semaine ou plus.</span>
 </div>
-<p class="small" style="margin:10px 0 0">Thèmes : <a href="#ID">Savoir qui est connecté, et où</a> · <a href="#EX">Exécuter en sachant exactement ce qui va se passer</a> · <a href="#NAV">Voir la structure : arborescence et contexte</a> · <a href="#FN">Nouvelles fonctionnalités métier</a> · <a href="#QOL">Confort d'usage</a> · <a href="#TST">Tests et qualité</a> · <a href="#SEC">Sécurité</a> · <a href="#OPS">OneStream et administration</a> · <a href="#AUTO">Automatisations</a> · <a href="#DOC">Documentation et mises à jour</a></p></div>
-<h2>Aperçu : connexion, confirmation et compte rendu</h2>
-<p class="small muted">Maquette des trois éléments ID-01, EX-01 et EX-06, livrés en version 0.6.0 : à essayer dans la démonstration. Valeurs fictives.</p>
-<div class="grid">
-  <div class="card"><h3>Badge en haut à droite</h3>
-    <p><span class="badge test">TEST</span> <span class="badge" style="background:var(--ok-soft);color:var(--ok)">● connecté</span></p>
-    <p class="small"><b>j.martin</b> · Jeanne Martin<br>Application <code>CONSO_TEST</code><br><span class="muted">vérifié il y a 2 min · peut appliquer</span></p>
-    <p class="small muted">Un clic ouvre le panneau « Où suis-je ? » : serveur, profil, dimension, filtre, liste lue le…</p></div>
-  <div class="card"><h3>Confirmation avant exécution</h3>
-    <p class="small"><b>Vous allez appliquer 42 modifications</b><br>
-    TEST · CONSO_TEST · utilisateur j.martin<br>Renommage · <code>UD7_Principal</code> (UD7#Root.Descendants)</p>
-    <p class="small">Résultat prévu (dry run de 10:42) : 42 modifiées, 3 inchangées ignorées, 0 erreur.<br>
-    <span class="old">Capex</span> → <span class="new">Investissements (CAPEX)</span> · …</p>
-    <p class="small muted">Réversible : retour arrière en un clic depuis le journal.</p>
-    <p class="row"><button>Annuler</button><button class="primary">Exécuter</button></p></div>
-  <div class="card"><h3>Compte rendu d'audit</h3>
-    <p class="small">Lot <code>apply-20261220-104512</code> · 6 s · j.martin<br>
-    <span class="pill ok">modifié</span> 42 &nbsp; <span class="pill info">inchangé</span> 3 &nbsp; <span class="pill err">erreur</span> 0</p>
-    <p class="small">Vérification après application : <b>0 écart</b>.<br>Journal : <code>journaux\2026-12\apply-…csv</code></p>
-    <p class="row"><button>Copier le résumé</button><button>Imprimer</button></p></div>
-</div>
-<h2 id="ID">Savoir qui est connecté, et où</h2>
-<p class="small muted">Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte OneStream il travaille, sur quelle application et quel environnement, et que la clé ou le cookie fourni correspond bien à lui.</p>
-<div class="tablebox" style="max-height:none"><table>
-<thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody></tbody></table></div>
-<h2 id="EX">Exécuter en sachant exactement ce qui va se passer</h2>
-<p class="small muted">Chaque bouton qui appelle OneStream passe par une fenêtre de confirmation qui récapitule la cible, l'action et le résultat prévu. Après l'exécution, un compte rendu d'audit s'affiche.</p>
-<div class="tablebox" style="max-height:none"><table>
-<thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody></tbody></table></div>
+<p class="small" style="margin:10px 0 0">Thèmes : <a href="#NAV">Voir la structure : arborescence et contexte</a> · <a href="#FN">Nouvelles fonctionnalités métier</a> · <a href="#TST">Tests et qualité</a> · <a href="#SEC">Sécurité</a> · <a href="#OPS">OneStream et administration</a> · <a href="#AUTO">Automatisations</a></p></div>
 <h2 id="NAV">Voir la structure : arborescence et contexte</h2>
 <p class="small muted">Savoir sur quel membre, quel parent et quelle branche on agit.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="admin" data-prio="P2" data-done="0">
+<tbody><tr data-type="admin" data-prio="P2" >
 <td class="mono small">NAV-05</td>
 <td><b>Lecture des propriétés des membres</b><div class="small muted">Étendre le mode Extract : devise des entités, type de compte, IC, texte 1 à 8. Permet de contrôler les ajouts contre l'existant.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P3" data-done="0">
-<td class="mono small">NAV-06</td>
-<td><b>Parents multiples</b><div class="small muted">Gérer les membres présents sous plusieurs parents (hiérarchies alternatives) dans l'arbre et les contrôles.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
-<td class="small">Fonctionnalité</td>
-<td><span class="pill info">P3</span></td>
 <td class="small" title="quelques jours">M</td></tr></tbody></table></div>
 <h2 id="FN">Nouvelles fonctionnalités métier</h2>
 <p class="small muted">Étendre ce que l'outil sait faire, toujours avec liste, contrôle, dry run, application et journal.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="admin" data-prio="P2" data-done="0">
+<tbody><tr data-type="admin" data-prio="P2" >
 <td class="mono small">FN-04</td>
 <td><b>Consolidation planifiée côté serveur</b><div class="small muted">Alternative sans poste allumé : planifier la séquence OS_ConsoAuto dans le Task Scheduler de OneStream ; l'outil ne sert plus qu'à lire les rapports et alerter.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="feat" data-prio="P3" data-done="0">
+<tr data-type="feat" data-prio="P3" >
 <td class="mono small">FN-05</td>
 <td><b>Alerte par e-mail ou Teams en fin de consolidation</b><div class="small muted">Depuis la règle OS_ConsoAuto (envoi par le serveur OneStream), pour être prévenu sans l'outil ouvert.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="admin" data-prio="P1" data-done="0">
+<tr data-type="admin" data-prio="P1" >
 <td class="mono small">FN-06</td>
 <td><b>Activer la création de membres</b><div class="small muted">Valider CreateMember en environnement de test, puis activer l'application réelle pour les entités, comptes et membres.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
-<td class="mono small">FN-07</td>
-<td><b>Lot multi-dimensions</b><div class="small muted">Un seul fichier avec une colonne « dimension » : l'outil le découpe en lots, un par dimension, avec un dry run et une confirmation communs.</div></td>
-<td class="small">Fonctionnalité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
+<tr data-type="feat" data-prio="P2" >
 <td class="mono small">FN-08</td>
 <td><b>Descriptions par langue</b><div class="small muted">Renommer les descriptions fr-FR, en-US… en plus de la description par défaut.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
+<tr data-type="feat" data-prio="P2" >
 <td class="mono small">FN-09</td>
 <td><b>Déplacer un membre (changer de parent)</b><div class="small muted">Avec contrôle de cycle et aperçu de l'arbre avant / après.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
+<tr data-type="feat" data-prio="P2" >
 <td class="mono small">FN-10</td>
 <td><b>Modifier des propriétés</b><div class="small muted">Devise d'entité, type de compte, caractère IC, textes. Même circuit que le renommage, avec retour arrière.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
+<tr data-type="feat" data-prio="P2" >
 <td class="mono small">FN-14</td>
 <td><b>Contrôle du périmètre détenu à 100 %</b><div class="small muted">Lister les entités et leurs pourcentages, signaler tout écart avec 100 % et toute méthode autre que l'intégration globale.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P3" data-done="0">
+<tr data-type="feat" data-prio="P3" >
 <td class="mono small">FN-16</td>
 <td><b>Désactivation / suppression de membres</b><div class="small muted">À discuter : risque élevé (données attachées). Au minimum, un contrôle « membre utilisé » avant toute suppression.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr></tbody></table></div>
-<h2 id="QOL">Confort d'usage</h2>
-<p class="small muted">Rendre la saisie plus rapide et moins sujette aux erreurs.</p>
-<div class="tablebox" style="max-height:none"><table>
-<thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody></tbody></table></div>
 <h2 id="TST">Tests et qualité</h2>
 <p class="small muted">Prouver que chaque version fonctionne avant de la publier.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="test" data-prio="P1" data-done="0">
+<tbody><tr data-type="test" data-prio="P1" >
 <td class="mono small">TST-03</td>
 <td><b>Recette de la règle en environnement de test</b><div class="small muted">Compiler la règle, dérouler une checklist Ping / Extract / DryRun / Apply / conflit / droits, et consigner les résultats.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Test</td>
 <td><span class="pill err">P1</span></td>
-<td class="small" title="quelques jours">M</td></tr>
-<tr data-type="test" data-prio="P1" data-done="0">
-<td class="mono small">TST-08</td>
-<td><b>Poste verrouillé</b><div class="small muted">Tester sur un poste d'entreprise : stratégie d'exécution PowerShell, proxy, antivirus.</div><div class="small">Dépend de : Support informatique</div></td>
-<td class="small">Test</td>
-<td><span class="pill err">P1</span></td>
-<td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
+<td class="small" title="quelques jours">M</td></tr></tbody></table></div>
 <h2 id="SEC">Sécurité</h2>
 <p class="small muted">Renforcer ce qui existe déjà : aucune clé dans GitHub, clé en mémoire, application refusée par défaut.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="secu" data-prio="P2" data-done="0">
-<td class="mono small">SEC-03</td>
-<td><b>Bibliothèque de diagrammes intégrée au site</b><div class="small muted">Ne plus charger la bibliothèque de diagrammes depuis un CDN, ou la charger avec contrôle d'intégrité.</div></td>
-<td class="small">Sécurité</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tbody><tr data-type="admin" data-prio="P2" >
 <td class="mono small">SEC-05</td>
 <td><b>Droits d'application par groupe OneStream</b><div class="small muted">Remplacer la liste de noms de la règle par un groupe de sécurité OneStream.</div><div class="small">Dépend de : Règle OS_MetadataSync</div></td>
 <td class="small">OneStream / admin</td>
@@ -170,25 +110,25 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Ce que l'administrateur installe et maintient.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="admin" data-prio="P1" data-done="0">
+<tbody><tr data-type="admin" data-prio="P1" >
 <td class="mono small">OPS-01</td>
 <td><b>Confirmer la version d'API et l'appel SQL</b><div class="small muted">Valider api-version et le point d'accès de lecture SQL sur la version OneStream de l'entreprise.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill err">P1</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tr data-type="admin" data-prio="P2" >
 <td class="mono small">OPS-02</td>
 <td><b>Tableau de bord du journal dans OneStream</b><div class="small muted">Un tableau de bord qui affiche la table de journal (qui, quand, quoi), filtrable.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="admin" data-prio="P3" data-done="0">
+<tr data-type="admin" data-prio="P3" >
 <td class="mono small">OPS-03</td>
 <td><b>Archivage de la table de journal</b><div class="small muted">Purge ou archivage au-delà d'une durée de conservation, et index pour les lectures.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tr data-type="admin" data-prio="P2" >
 <td class="mono small">OPS-04</td>
 <td><b>Paquet d'installation</b><div class="small muted">Export OneStream (règle, séquence, table) prêt à importer, plutôt qu'une installation manuelle.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
@@ -198,56 +138,67 @@ les autres servent à choisir ensemble le prochain lot.</p>
 <p class="small muted">Faire tourner les tâches répétitives sans y penser. Principe retenu : le lancement se fait de préférence côté OneStream (Task Scheduler), l'outil suit, compare et prévient ; aucune clé n'est jamais déposée dans un service en ligne.</p>
 <div class="tablebox" style="max-height:none"><table>
 <thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="feat" data-prio="P2" data-done="0">
+<tbody><tr data-type="feat" data-prio="P2" >
 <td class="mono small">AUTO-03</td>
 <td><b>Lecture quotidienne du référentiel et alerte de dérive</b><div class="small muted">Tâche planifiée qui relit chaque nuit les dimensions et compare à la veille : membre ajouté, supprimé ou renommé hors de l'outil, avec rapport au matin.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="quelques jours">M</td></tr>
-<tr data-type="feat" data-prio="P2" data-done="0">
+<tr data-type="feat" data-prio="P2" >
 <td class="mono small">AUTO-04</td>
 <td><b>Contrôles de clôture planifiés</b><div class="small muted">Périmètre à 100 %, écarts intercompagnie, taux de change chargés : exécutés avant chaque consolidation du jour, avec blocage ou avertissement.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">Fonctionnalité</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tr data-type="admin" data-prio="P2" >
 <td class="mono small">AUTO-05</td>
 <td><b>Chaîne de clôture en une séquence</b><div class="small muted">Entités certifiées, taux, consolidation, contrôles, rapport : une seule séquence planifiée, qui s'arrête proprement au premier écart bloquant.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="une semaine ou plus">L</td></tr>
-<tr data-type="admin" data-prio="P2" data-done="0">
+<tr data-type="admin" data-prio="P2" >
 <td class="mono small">AUTO-06</td>
 <td><b>E-mail de synthèse en fin de consolidation</b><div class="small muted">Envoi depuis OneStream (notifications de tâche ou règle) : statut, contrôles en écart, lien vers l'outil. Utile quand personne n'a l'outil ouvert.</div><div class="small">Dépend de : Administrateur OneStream</div></td>
 <td class="small">OneStream / admin</td>
 <td><span class="pill warn">P2</span></td>
 <td class="small" title="moins d'une journée">S</td></tr>
-<tr data-type="secu" data-prio="P3" data-done="0">
+<tr data-type="secu" data-prio="P3" >
 <td class="mono small">AUTO-10</td>
 <td><b>Alerte Teams ou webhook</b><div class="small muted">Notification de fin de consolidation dans un canal. À étudier avec la sécurité : l'adresse du webhook est un secret à ne jamais publier.</div><div class="small">Dépend de : Sécurité informatique</div></td>
 <td class="small">Sécurité</td>
 <td><span class="pill info">P3</span></td>
 <td class="small" title="quelques jours">M</td></tr></tbody></table></div>
-<h2 id="DOC">Documentation et mises à jour</h2>
-<p class="small muted">Garder l'utilisateur non technique autonome.</p>
+<h2 id="PREREQ">Prérequis des éléments restants, du plus simple au plus complexe</h2>
+<p class="small muted">Rang 1 = à faire en premier. Les niveaux : <b>1</b> Vérification ou paramétrage, quelques heures avec l'administrateur · <b>2</b> Petite modification côté OneStream, quelques jours · <b>3</b> Développement dans la règle OneStream, avec recette en test · <b>4</b> Fonction à concevoir avec le métier ou la sécurité informatique · <b>5</b> Chantier de bout en bout, plusieurs acteurs.</p>
 <div class="tablebox" style="max-height:none"><table>
-<thead><tr><th style="width:70px">Réf.</th><th>Élément</th><th style="width:140px">Type</th><th style="width:60px">Priorité</th><th style="width:60px">Effort</th></tr></thead>
-<tbody><tr data-type="doc" data-prio="P2" data-done="0">
-<td class="mono small">DOC-03</td>
-<td><b>Démonstration animée</b><div class="small muted">Courte animation du circuit complet sur l'accueil.</div></td>
-<td class="small">Documentation</td>
-<td><span class="pill warn">P2</span></td>
-<td class="small" title="moins d'une journée">S</td></tr></tbody></table></div>
+<thead><tr><th style="width:44px">Rang</th><th style="width:70px">Réf.</th><th style="width:200px">Élément</th><th style="width:50px">Niveau</th><th>Prérequis</th></tr></thead>
+<tbody><tr><td>1</td><td class="mono small">OPS-01</td><td>Confirmer la version d'API et l'appel SQL</td><td>1</td><td class="small">Un environnement de test OneStream, une clé d'accès (PAT) et l'administrateur disponible une demi-heure. Essayer les versions d'API 7.2.0 puis 5.2.0 et confirmer la requête SQL de lecture. À faire en tout premier : tout le reste en dépend.</td></tr>
+<tr><td>2</td><td class="mono small">TST-03</td><td>Recette de la règle en environnement de test</td><td>1</td><td class="small">OPS-01 terminé. Droits d'administration de l'application pour créer la table <code>XFC_MetadataSyncLog</code>, la règle <code>OS_MetadataSync</code> et la séquence ; compilation de la règle (ajustements de signature BRApi possibles), puis la checklist Ping / Extract / DryRun / Apply / conflit / droits du README administrateur.</td></tr>
+<tr><td>3</td><td class="mono small">FN-04</td><td>Consolidation planifiée côté serveur</td><td>1</td><td class="small">TST-03 terminé pour <code>OS_ConsoAuto</code> (règle, séquence en trois étapes, <code>CONSO_USERS</code> renseigné avec le compte qui exécute la tâche). Ensuite l'administrateur crée les tâches dans le Task Scheduler en suivant la page Automatisation (essai « une seule fois » d'abord).</td></tr>
+<tr><td>4</td><td class="mono small">AUTO-06</td><td>E-mail de synthèse en fin de consolidation</td><td>2</td><td class="small">Messagerie configurée sur le serveur OneStream (SMTP / notifications de tâche), liste de diffusion, FN-04 en place. Choisir entre notifications natives de tâche (aucun code) et envoi depuis la règle (petit code, un destinataire à gérer).</td></tr>
+<tr><td>5</td><td class="mono small">SEC-05</td><td>Droits d'application par groupe OneStream</td><td>2</td><td class="small">Un groupe de sécurité OneStream dédié (par exemple « Outil métadonnées – appliquer »), créé et alimenté par l'administrateur ; modification de la règle pour tester l'appartenance au groupe à la place de <code>APPLY_USERS</code> (appel BRApi à confirmer sur votre version) ; recette en test.</td></tr>
+<tr><td>6</td><td class="mono small">OPS-03</td><td>Archivage de la table de journal</td><td>2</td><td class="small">Durée de conservation décidée (audit, conformité), droits de maintenance sur la base Application, et un administrateur qui planifie la purge ou l'archivage ; index sur la table de journal.</td></tr>
+<tr><td>7</td><td class="mono small">FN-06</td><td>Activer la création de membres</td><td>3</td><td class="small">TST-03 terminé. Valider <code>CreateMember</code> en test (constructeurs Member / Relationship selon la version), compléter l'application des propriétés (devise, type de compte, IC, pourcentages) puis décision de gouvernance pour passer <code>ENABLE_CREATE</code> à True ; sauvegarde des métadonnées avant le premier essai en production.</td></tr>
+<tr><td>8</td><td class="mono small">NAV-05</td><td>Lecture des propriétés des membres</td><td>3</td><td class="small">TST-03 terminé. Étendre <code>Extract</code> pour lire les propriétés (devise, type de compte, IC, textes 1 à 8) avec les API de la version, et prévoir où les écrire dans la table de journal (colonnes ou JSON : modification du script SQL par l'administrateur).</td></tr>
+<tr><td>9</td><td class="mono small">OPS-02</td><td>Tableau de bord du journal dans OneStream</td><td>3</td><td class="small">TST-03 terminé. Un administrateur OneStream sachant créer un tableau de bord (adaptateur de données SQL sur la table de journal, filtres par utilisateur, date, processus) et le droit de le publier aux bons groupes.</td></tr>
+<tr><td>10</td><td class="mono small">OPS-04</td><td>Paquet d'installation</td><td>3</td><td class="small">Règle et séquences stabilisées (TST-03 terminé, au moins FN-06 ou NAV-05 décidés). Export de l'application depuis un environnement de développement (extraction XML des règles, séquences, tables), versionné, puis essai d'import dans un environnement vierge ; droits d'administration de l'application.</td></tr>
+<tr><td>11</td><td class="mono small">FN-08</td><td>Descriptions par langue</td><td>3</td><td class="small">NAV-05 (le même chantier de lecture étendue). Liste des cultures activées dans OneStream, API des descriptions par langue de votre version, colonne de langue dans la table de journal ; recette en test avec des membres traduits.</td></tr>
+<tr><td>12</td><td class="mono small">FN-14</td><td>Contrôle du périmètre détenu à 100 %</td><td>3</td><td class="small">NAV-05 pour lire les relations d'entité (pourcentages de détention et de consolidation, méthode). Règle métier à valider avec la DAF : seuil, méthodes admises, entités exclues. Données de test représentatives du périmètre.</td></tr>
+<tr><td>13</td><td class="mono small">FN-09</td><td>Déplacer un membre (changer de parent)</td><td>3</td><td class="small">TST-03 terminé. Écriture d'une relation (déplacement) dans la règle, contrôle de cycle, test en développement sur une copie (effet sur les données et règles de calcul liées au parent), droit de modifier les hiérarchies, décision sur les hiérarchies alternatives (NAV-06 est livré).</td></tr>
+<tr><td>14</td><td class="mono small">FN-10</td><td>Modifier des propriétés</td><td>4</td><td class="small">NAV-05 et FN-06 (écriture de propriétés). Les propriétés varient selon le scénario et la période : décider lesquelles et pour quels scénarios, avec la DAF. Retour arrière à concevoir (valeurs variables), recette approfondie en test.</td></tr>
+<tr><td>15</td><td class="mono small">AUTO-03</td><td>Lecture quotidienne du référentiel et alerte de dérive</td><td>4</td><td class="small">TST-03 et FN-04 terminés. Un lieu de stockage des relevés nocturnes (table dédiée côté OneStream ou fichiers serveur), une séquence planifiée de lecture, la règle de comparaison (côté OneStream ou à la réouverture de l'outil) et un destinataire du rapport. NAV-05 améliore la détection.</td></tr>
+<tr><td>16</td><td class="mono small">AUTO-10</td><td>Alerte Teams ou webhook</td><td>4</td><td class="small">Accord de la sécurité informatique : le serveur OneStream peut-il appeler une adresse externe (Teams, webhook) ? Ouverture du flux sortant, canal dédié, stockage de l'adresse du webhook comme un secret dans OneStream (jamais dans GitHub ni dans la règle en clair), propriétaire désigné.</td></tr>
+<tr><td>17</td><td class="mono small">FN-05</td><td>Alerte par e-mail ou Teams en fin de consolidation</td><td>4</td><td class="small">Recoupe AUTO-06 (e-mail) et AUTO-10 (Teams) : à fusionner avec eux. Mêmes prérequis (messagerie ou webhook validés par la sécurité) ; envoi depuis la règle <code>OS_ConsoAuto</code>.</td></tr>
+<tr><td>18</td><td class="mono small">FN-16</td><td>Désactivation / suppression de membres</td><td>4</td><td class="small">Décision de gouvernance d'abord (désactiver plutôt que supprimer ?), validation par la DAF et l'audit. Contrôle « membre utilisé » à concevoir (données, relations, règles, journaux), droits d'administration forts, sauvegarde et essai sur une copie. Risque élevé : à aborder en dernier parmi les fonctions de modification.</td></tr>
+<tr><td>19</td><td class="mono small">AUTO-04</td><td>Contrôles de clôture planifiés</td><td>5</td><td class="small">Liste des contrôles de clôture arrêtée avec la DAF (périmètre à 100 %, écarts intercompagnie, taux chargés), seuils et caractère bloquant ou non. FN-14 pour le périmètre, accès en lecture aux données intercompagnie et aux taux, séquences planifiées (FN-04), notification (AUTO-06).</td></tr>
+<tr><td>20</td><td class="mono small">AUTO-05</td><td>Chaîne de clôture en une séquence</td><td>5</td><td class="small">Tout le reste en place : FN-04, AUTO-04, AUTO-06, appel de l'étape de certification et de chargement des taux dans la séquence, règle d'arrêt au premier écart bloquant. Gouvernance de la clôture (qui valide, qui reprend après un arrêt), droits de plusieurs profils, répétition sur une clôture blanche complète.</td></tr></tbody></table></div>
 <script>
-  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value, d = document.getElementById("fDone").value;
-    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t) || (d && r.dataset.done !== d); }); };
-  ["fPrio", "fType", "fDone"].forEach((id) => (document.getElementById(id).onchange = f));
+  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value;
+    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t); }); };
+  ["fPrio", "fType"].forEach((id) => (document.getElementById(id).onchange = f));
 </script>
 </main>
 <script src="assets/common.js" data-base=""></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif", primaryColor: "#faf8f5", primaryBorderColor: "#8a5a3b", primaryTextColor: "#141414", lineColor: "#6f675f", secondaryColor: "#f4ede6", tertiaryColor: "#ffffff", actorBkg: "#ffffff", actorBorder: "#141414", actorTextColor: "#141414", signalColor: "#141414", signalTextColor: "#141414", noteBkgColor: "#f4ede6", noteBorderColor: "#8a5a3b", labelBoxBkgColor: "#faf8f5", sequenceNumberColor: "#ffffff" }, securityLevel: "strict" });
-</script>
+<script src="assets/diagrammes.js" data-base=""></script>
 </body>
 </html>

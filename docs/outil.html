@@ -318,7 +318,7 @@ a.skip:focus { top: 8px; }
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="bar">
-  <div class="brand">Outil OneStream <span class="muted">· v0.10.0</span></div>
+  <div class="brand">Outil OneStream <span class="muted">· v0.11.0</span></div>
   <div class="bar-right">
     <span id="modeBadge" class="badge"></span>
     <span id="envBadge" class="badge"></span>
@@ -334,6 +334,7 @@ a.skip:focus { top: 8px; }
   <button data-tab="add_entity">Ajout d'entités</button>
   <button data-tab="add_account">Ajout de comptes</button>
   <button data-tab="add_member">Ajout de membres</button>
+  <button data-tab="multi">Lot multi-dimensions</button>
   <button data-tab="conso">Consolidation</button>
   <button data-tab="journal">Journal</button>
   <button data-tab="aide">Aide</button>
@@ -458,6 +459,7 @@ a.skip:focus { top: 8px; }
   <section data-panel="add_account"></section>
   <section data-panel="add_member"></section>
   <section data-panel="referentiel"></section>
+  <section data-panel="multi"></section>
   <section data-panel="conso"></section>
 
   <section data-panel="journal">
@@ -961,7 +963,7 @@ a.skip:focus { top: 8px; }
     const m = new Map();
     rows.forEach((r) => {
       const name = String(r.name || r.member || r.membername || "").trim();
-      if (name) m.set(fold(name), { name, description: r.description ?? r.beforevalue ?? "", parent: r.parent ?? r.aftervalue ?? "" });
+      if (name) m.set(fold(name), { name, description: r.description ?? r.beforevalue ?? "", parent: r.parent ?? r.aftervalue ?? "", others: Array.isArray(r.others) ? r.others : [] });
     });
     return m;
   }
@@ -1150,8 +1152,9 @@ a.skip:focus { top: 8px; }
   // ------------------------------------------------------------------ arbre et comparaison
   /** Ordre hierarchique (parents puis enfants, ordre d'origine conserve) avec profondeur et chemin. */
   function buildTree(rows) {
-    const byName = new Map(), kids = new Map(), roots = [], out = [], seen = new Set();
+    const byName = new Map(), kids = new Map(), alias = new Map(), roots = [], out = [], seen = new Set();
     (rows || []).forEach((r) => byName.set(fold(r.name), r));
+    (rows || []).forEach((r) => (r.others || []).forEach((o) => { const k = fold(o); if (byName.has(k) && k !== fold(r.name)) { if (!alias.has(k)) alias.set(k, []); alias.get(k).push(r); } }));
     (rows || []).forEach((r) => {
       const p = fold(r.parent || "");
       if (p && byName.has(p) && p !== fold(r.name)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(r); } else roots.push(r);
@@ -1163,6 +1166,8 @@ a.skip:focus { top: 8px; }
       const p = path.concat(r.name);
       out.push(Object.assign({}, r, { depth, path: p, childCount: (kids.get(k) || []).length }));
       (kids.get(k) || []).forEach((c) => walk(c, depth + 1, p));
+      // hierarchie alternative : le membre apparait aussi sous ses autres parents, comme simple lien (sans ses enfants)
+      (alias.get(k) || []).forEach((a) => out.push(Object.assign({}, a, { depth: depth + 1, path: p.concat(a.name), childCount: 0, alt: true })));
     };
     roots.forEach((r) => walk(r, 0, []));
     (rows || []).forEach((r) => walk(r, 0, [])); // membres pris dans un cycle
@@ -1178,7 +1183,8 @@ a.skip:focus { top: 8px; }
       const o = A.get(k);
       if (!o) { out.push({ dimension: r.dimension, name: r.name, change: "added", before: "", after: r.description || "", parent: r.parent || "" }); return; }
       if ((o.description || "") !== (r.description || "")) out.push({ dimension: r.dimension, name: r.name, change: "description", before: o.description || "", after: r.description || "", parent: r.parent || "" });
-      if (fold(o.parent || "") !== fold(r.parent || "")) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: o.parent || "", after: r.parent || "" });
+      const po = parentsOf(o).map(fold).sort().join("|"), pr = parentsOf(r).map(fold).sort().join("|");
+      if (po !== pr) out.push({ dimension: r.dimension, name: r.name, change: "parent", before: parentsOf(o).join(" | "), after: parentsOf(r).join(" | ") });
     });
     A.forEach((o, k) => { if (!B.has(k)) out.push({ dimension: o.dimension, name: o.name, change: "removed", before: o.description || "", after: "", parent: o.parent || "" }); });
     const order = { removed: 0, added: 1, parent: 2, description: 3 };
@@ -1293,8 +1299,21 @@ a.skip:focus { top: 8px; }
     await client.executeSequence({ RunId: runId, Mode: "Extract", ChangeType: "extract", DimType: dim.dimType,
       DimName: dim.dimName, Chunk: 0, MemberFilter: dim.filter, Payload: "" });
     const rows = await readLog(client, cfg, runId, "Extract");
-    return rows.map((r) => ({ name: r.MemberName, description: r.BeforeValue ?? "", parent: r.AfterValue ?? "" }));
+    return mergeParents(rows.map((r) => ({ name: r.MemberName, description: r.BeforeValue ?? "", parent: r.AfterValue ?? "" })));
   }
+  /** Parents multiples (hierarchies alternatives) : la regle ecrit une ligne par couple membre / parent ; on garde un membre par ligne,
+   *  `parent` = premier parent, `others` = les autres. Sans parent multiple, les lignes sont inchangees. */
+  function mergeParents(rows) {
+    const byName = new Map(), out = [];
+    for (const r of rows) {
+      const k = fold(r.name), seen = byName.get(k);
+      if (!seen) { byName.set(k, r); out.push(r); continue; }
+      const known = [seen.parent, ...(seen.others || [])].map(fold);
+      if (r.parent && !known.includes(fold(r.parent))) seen.others = (seen.others || []).concat(r.parent);
+    }
+    return out;
+  }
+  const parentsOf = (r) => [r.parent, ...(r.others || [])].filter(Boolean);
 
   /** mode : "dry-run" | "apply". meta : {actor, reason, envName, onProgress} */
   async function runPlan(plan, client, cfg, mode, meta) {
@@ -1383,7 +1402,7 @@ a.skip:focus { top: 8px; }
         }
         if (!dim) return { status: 500, text: `Dimension inconnue dans la démonstration : ${vars.DimName}` };
         if (vars.Mode === "Extract") {
-          Object.values(dim).forEach((m) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: m.parent, Status: "snapshot" }));
+          Object.values(dim).forEach((m) => String(m.parent || "").split("|").forEach((p) => add({ LineNo: 0, MemberName: m.name, BeforeValue: m.description, AfterValue: p, Status: "snapshot" })));
           return ok({ Success: true });
         }
         const items = JSON.parse(b64urlDecode(vars.Payload || ""));
@@ -1493,7 +1512,7 @@ a.skip:focus { top: 8px; }
         ]),
         UD2_Produits: mk([
           ["Root", "Racine produits", ""], ["PRD_TOTAL", "Total produits", "Root"], ["PRD_MAROQ", "Maroquinerie", "PRD_TOTAL"],
-          ["PRD_PAP", "Prêt-à-porter", "PRD_TOTAL"], ["PRD_ACC", "Accessoires", "PRD_TOTAL"], ["PRD_NONE", "Non affecté", "Root"],
+          ["PRD_PAP", "Prêt-à-porter", "PRD_TOTAL"], ["PRD_ACC", "Accessoires", "PRD_TOTAL"], ["PRD_COLLAB", "Collaborations (hors collection)", "PRD_PAP|PRD_ACC"], ["PRD_NONE", "Non affecté", "Root"],
         ]),
         Flux: mk([
           ["Root", "Racine flux", ""], ["F_TOP", "Variation totale", "Root"], ["F_OUV", "Ouverture", "F_TOP"],
@@ -1530,7 +1549,7 @@ a.skip:focus { top: 8px; }
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,
-    parseSlots, dueSlot, nextSlot, missedSlots, resolvePeriod, consoLaunch, consoStatus, consoReport, dateKey };
+    mergeParents, parentsOf, parseSlots, dueSlot, nextSlot, missedSlots, resolvePeriod, consoLaunch, consoStatus, consoReport, dateKey };
 });
 </script>
 <script>/* Interface de l'outil OneStream : socle commun (connexion, identite, formulaires, journal).
@@ -1719,7 +1738,7 @@ a.skip:focus { top: 8px; }
     const close = (to) => { while (depth > to) { html += "</ul></details></li>"; depth--; } };
     t.forEach((r, i) => {
       close(r.depth - 1);
-      const label = `<span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span>`;
+      const label = `<span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span>${r.alt ? ' <span class="pill info" title="Ce membre a plusieurs parents : il apparaît ici comme lien">lien · parent alternatif</span>' : ""}${!r.alt && r.others && r.others.length ? ` <span class="muted small" title="Autres parents">+${r.others.length} parent(s)</span>` : ""}`;
       const hasKids = t[i + 1] && t[i + 1].depth > r.depth;
       if (hasKids) { html += `<li><details ${r.depth < open ? "open" : ""}><summary>${label} <span class="muted small">(${r.childCount})</span></summary><ul>`; depth = r.depth; }
       else html += `<li class="leaf">${label}</li>`;
@@ -1733,7 +1752,7 @@ a.skip:focus { top: 8px; }
       const all = C.buildTree(rows);
       box.querySelector("#treeSearch").oninput = (e) => {
         const q = C.fold(e.target.value);
-        box.querySelector("#treeBox").innerHTML = !q ? treeHtml(rows) : `<ul class="tree flat">${all.filter((r) => C.fold(r.name).includes(q) || C.fold(r.description).includes(q))
+        box.querySelector("#treeBox").innerHTML = !q ? treeHtml(rows) : `<ul class="tree flat">${all.filter((r) => !r.alt).filter((r) => C.fold(r.name).includes(q) || C.fold(r.description).includes(q))
           .slice(0, 300).map((r) => `<li class="leaf"><span class="v">${esc(r.name)}</span> <span class="d">${esc(r.description)}</span><div class="small muted">${esc(r.path.join(" › "))}</div></li>`).join("") || "<li>Aucun résultat.</li>"}</ul>`;
       };
     } });
@@ -1751,7 +1770,7 @@ a.skip:focus { top: 8px; }
     if (!el) { el = document.createElement("div"); el.id = "memberCard"; el.className = "member-card"; el.setAttribute("role", "tooltip"); document.body.appendChild(el); }
     const path = pathOf(snap, m.name);
     el.innerHTML = `<b>${esc(m.name)}</b><div>${esc(m.description || "(sans description)")}</div>
-      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
+      <div class="small muted">Parent : ${esc(m.parent || "— (racine)")}${m.others && m.others.length ? ` · <b>autres parents :</b> ${esc(m.others.join(", "))}` : ""} · ${kids.get(C.fold(m.name)) || 0} enfant(s)</div>${path.length ? `<div class="small muted">${esc(path.join(" › "))}</div>` : ""}`;
     el.hidden = false;
     const r = anchor.getBoundingClientRect();
     el.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 320)) + "px";
@@ -2191,7 +2210,7 @@ a.skip:focus { top: 8px; }
     };
   })();
   function memberItems(snap, used, extra) {
-    const list = C.buildTree(snap.rows).map((m) => {
+    const list = C.buildTree(snap.rows).filter((m) => !m.alt).map((m) => {
       const isUsed = !!(used && used.has(C.fold(m.name)));
       return { value: m.name, label: m.description, parent: m.parent, depth: m.depth, path: m.path, disabled: isUsed, note: isUsed ? "déjà dans le tableau" : "" };
     });
@@ -2577,7 +2596,7 @@ a.skip:focus { top: 8px; }
     const importSnapshot = async (f) => {
       const p = C.CSV.parse(await readFileText(f));
       if (!p.header.includes("name")) { toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
-      storeSnapshot(dim.key, p.records.map((r) => ({ name: r.name.trim(), description: r.description ?? "", parent: r.parent ?? "" })).filter((r) => r.name), `importés depuis ${f.name}`);
+      storeSnapshot(dim.key, C.mergeParents(p.records.map((r) => ({ name: r.name.trim(), description: r.description ?? "", parent: r.parent ?? "", others: (r.autres_parents || "").split("|").map((x) => x.trim()).filter(Boolean) }))).filter((r) => r.name), `importés depuis ${f.name}`);
       rerender();
     };
     g("snapFile").onchange = (e) => importSnapshot(e.target.files[0]);
@@ -2594,7 +2613,7 @@ a.skip:focus { top: 8px; }
     };
     if (g("tree")) g("tree").onclick = () => treeModal(`Arborescence : ${dim.label} (${dim.dimName})`, snap.rows);
     if (g("snapDl")) g("snapDl").onclick = () => download(`liste-${dim.key}-${new Date().toISOString().slice(0, 10)}.csv`,
-      C.CSV.stringify(["name", "description", "parent"], snap.rows.map((m) => [m.name, m.description, m.parent])));
+      C.CSV.stringify(["name", "description", "parent", "autres_parents"], snap.rows.map((m) => [m.name, m.description, m.parent, (m.others || []).join("|")])));
     if (g("stop")) g("stop").onclick = () => { st.stopRequested = true; g("stop").disabled = true; g("stop").textContent = "Arrêt demandé…"; };
     g("dry").onclick = () => execute(id, dim, "dry-run");
     g("apply").onclick = () => execute(id, dim, "apply");
@@ -2672,8 +2691,17 @@ a.skip:focus { top: 8px; }
     if (!st.reason.trim()) { toast("Indiquez un motif : il est inscrit au journal."); $(`${id}_reason`).focus(); return; }
     if (!(await recheckIdentity())) { renderProcess(id); return; }
     if (!(await confirmRun(id, dim, runMode, plan, st))) return;
-    st.busy = true; st.stopRequested = false; st.pct = 0; renderProcess(id);
+    const run = await runOne(id, dim, runMode);
+    if (run) showReport(run);
+  }
+  /** Execution d'un plan pour une dimension, sans confirmation (deja donnee) : renvoie le compte rendu ou null. */
+  async function runOne(id, dim, runMode, opts = {}) {
+    const st = W(id, dim.key), c = cfg();
+    if (opts.replan) { const snap = getSnapshot(dim.key); st.plan = C.buildPlan(id, st.rows, snap ? snap.map : null, c, dim.key); }
+    const plan = st.plan;
+    st.busy = true; st.stopRequested = false; st.pct = 0; if (!opts.quiet) renderProcess(id);
     const progress = (m, done, total) => {
+      if (opts.onProgress) opts.onProgress(m, done, total);
       const el = $(`${id}_progress`); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m);
       if (total) { st.pct = Math.round((done / total) * 100); const bar = $(`${id}_bar`); if (bar) bar.value = st.pct; }
     };
@@ -2706,8 +2734,8 @@ a.skip:focus { top: 8px; }
         st.rows = []; saveDraft(id, dim.key);
       }
     } catch (err) { toast(err.message); }
-    st.busy = false; st.stopRequested = false; renderProcess(id);
-    if (run) showReport(run);
+    st.busy = false; st.stopRequested = false; if (!opts.quiet) renderProcess(id);
+    return run;
   }
 
   /** Apres application : chaque ligne modifiee ou creee est-elle bien dans OneStream ? */
@@ -2944,7 +2972,7 @@ a.skip:focus { top: 8px; }
     identity: () => identity, discovery: () => discovery, actor: () => actor, setActor,
     setDiscovery: (d) => { discovery = d; LS.set(K.discovery(modeKey()), d); },
     profilesList: () => profiles.map((p) => p.name), snapPrefix: (mk) => K.snap(mk + "|"), discoveryOf: (mk) => LS.get(K.discovery(mk), null),
-    getSnapshot, storeSnapshot, addDraftRows, writeLocalFile, relayAvailable, showTab, renderHeader,
+    getSnapshot, storeSnapshot, addDraftRows, W, saveDraft, runOne, recheckIdentity, warnCtx, STATUS, REASONS, setActor, dimsFor: (id) => C.dimsFor(id, cfg()), writeLocalFile, relayAvailable, showTab, renderHeader,
     registerPanel: (name, fn) => (panels[name] = fn),
     addLeaveGuard: (fn) => leaveGuards.push(fn),
   };
@@ -2976,10 +3004,11 @@ a.skip:focus { top: 8px; }
   let busy = false, diff = null, diffLabel = "", diffDim = null; // diffDim : dimension visee par une comparaison a un fichier Excel
 
   /** Toutes les listes chargees pour le profil courant, avec le nom OneStream de la dimension. */
+  const split = (v) => String(v || "").split("|").map((x) => x.trim()).filter(Boolean);
   function loadedRows() {
     return A.cfg().dims.flatMap((d) => {
       const s = A.getSnapshot(d.key);
-      return s ? s.rows.map((r) => ({ dimType: d.dimType, dimension: d.dimName, label: d.label, name: r.name, description: r.description || "", parent: r.parent || "" })) : [];
+      return s ? s.rows.map((r) => ({ dimType: d.dimType, dimension: d.dimName, label: d.label, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] })) : [];
     });
   }
   /** Listes d'un autre profil (memorisees par ce navigateur), pour comparer deux environnements. */
@@ -2990,7 +3019,7 @@ a.skip:focus { top: 8px; }
     return Object.keys(localStorage).filter((k) => k.startsWith(prefix)).flatMap((k) => {
       const key = k.slice(prefix.length), d = dims.find((x) => x.key === key);
       const saved = A.LS.get(k, null);
-      return saved && Array.isArray(saved.rows) ? saved.rows.map((r) => ({ dimension: d ? d.dimName : key, name: r.name, description: r.description || "", parent: r.parent || "" })) : [];
+      return saved && Array.isArray(saved.rows) ? saved.rows.map((r) => ({ dimension: d ? d.dimName : key, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] })) : [];
     });
   }
 
@@ -3095,7 +3124,7 @@ a.skip:focus { top: 8px; }
     if (!nRen && !nCre) return `<p class="small muted">Rien à préparer automatiquement (${a.parents} parent(s) différent(s), ${a.extra} membre(s) présent(s) ici seulement : l'outil ne les modifie ni ne les supprime).</p>`;
     return `<div class="callout small"><b>Aligner l'environnement actuel (${esc(A.envLabel())}) sur la référence « ${esc(diffLabel)} »</b> :
       ${nRen} renommage(s) de description, ${nCre} création(s) de membre manquant.<br>
-      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, pas encore disponible), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
+      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, voir FN-09), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
       <div class="row" style="margin-top:8px"><button class="primary" id="refAlign">Préparer ces lignes dans les onglets</button></div></div>`;
   }
   function doAlign() {
@@ -3111,8 +3140,8 @@ a.skip:focus { top: 8px; }
 
   function bind() {
     $("refAll").onclick = readAll;
-    $("refCsvAll").onclick = () => download("membres", loadedRows().map((r) => [r.dimType, r.dimension, r.label, r.name, r.description, r.parent]),
-      ["dim_type", "dimension", "libelle_dimension", "name", "description", "parent"]);
+    $("refCsvAll").onclick = () => download("membres", loadedRows().map((r) => [r.dimType, r.dimension, r.label, r.name, r.description, r.parent, (r.others || []).join("|")]),
+      ["dim_type", "dimension", "libelle_dimension", "name", "description", "parent", "autres_parents"]);
     $("refCsvMap").onclick = () => {
       const d = A.discovery();
       download("parametrage", d.mapping.map((m) => [m.cube, m.dimType, m.dimName, (d.dims.find((x) => x.name === m.dimName) || {}).description || ""])
@@ -3127,13 +3156,13 @@ a.skip:focus { top: 8px; }
     }));
     p.querySelectorAll("[data-csv]").forEach((b) => (b.onclick = () => {
       const d = A.cfg().dims.find((x) => x.key === b.dataset.csv);
-      download("liste-" + d.key, A.getSnapshot(d.key).rows.map((r) => [r.name, r.description, r.parent]), ["name", "description", "parent"]);
+      download("liste-" + d.key, A.getSnapshot(d.key).rows.map((r) => [r.name, r.description, r.parent, (r.others || []).join("|")]), ["name", "description", "parent", "autres_parents"]);
     }));
     $("refDiffFile").onchange = async (e) => {
       const f = e.target.files[0];
       const parsed = C.CSV.parse(await A.readFileText(f));
       if (!parsed.header.includes("name") || !parsed.header.includes("dimension")) { A.toast("Fichier attendu : export « tous les membres » (colonnes dimension, name, description, parent)."); return; }
-      diff = C.diffMembers(parsed.records.map((r) => ({ dimension: r.dimension, name: r.name, description: r.description || "", parent: r.parent || "" })), loadedRows());
+      diff = C.diffMembers(C.mergeParents(parsed.records.map((r) => ({ dimension: r.dimension, name: r.name, description: r.description || "", parent: r.parent || "", others: split(r.autres_parents) }))), loadedRows());
       diffLabel = f.name; render();
     };
     $("refDiffProfile").onchange = (e) => {
@@ -3150,9 +3179,9 @@ a.skip:focus { top: 8px; }
       if (!d || !snap) { A.toast("Chargez d'abord la liste de cette dimension."); return; }
       const parsed = C.CSV.parse(await A.readFileText(f));
       if (!parsed.header.includes("name")) { A.toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
-      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim() }));
+      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim(), others: split(r.autres_parents) }));
       const hasDesc = parsed.header.includes("description"), hasParent = parsed.header.includes("parent");
-      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "" }));
+      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] }));
       diff = C.diffMembers(ref, here).filter((x) => (hasDesc || x.change !== "description") && (hasParent || x.change !== "parent"));
       diffLabel = f.name; diffDim = key; render();
       A.toast(`${ref.length} membre(s) dans le fichier, ${diff.length} écart(s) avec ${d.label}.`);
@@ -3684,6 +3713,200 @@ a.skip:focus { top: 8px; }
   document.addEventListener("fullscreenchange", () => { if (wall && !document.fullscreenElement && wall._wasFull) closeWall(); if (wall && document.fullscreenElement) wall._wasFull = true; });
 
   window.OSConso = { tick, launch, openWall, closeWall }; // pour les tests
+})();
+</script>
+<script>/* Onglet « Lot multi-dimensions » : un seul fichier avec une colonne « dimension », decoupe en un lot par dimension,
+ * avec un dry run commun et une confirmation commune. Les lignes vivent dans les brouillons de chaque dimension
+ * (memes tableaux que dans les onglets Renommage / Ajout) : rien n'est duplique, tout reste modifiable la-bas. */
+(function () {
+  "use strict";
+  const A = window.OSApp, C = A.C, $ = A.$, esc = A.esc;
+  const PROCS = ["rename", "add_entity", "add_account", "add_member"];
+  const panel = () => document.querySelector('section[data-panel="multi"]');
+  const K = "osoutil.multi.process";
+  let busy = false, last = null; // last : derniere synthese commune {mode, at, items:[{dim, run}]}
+  let processId = A.LS.get(K, "rename");
+  let notes = []; // messages du dernier import
+
+  /** Dimensions de ce processus ayant des lignes en brouillon, avec leur plan courant. */
+  function groups() {
+    const c = A.cfg();
+    return A.dimsFor(processId).map((dim) => {
+      const st = A.W(processId, dim.key);
+      if (!st.rows.length) return null;
+      const snap = A.getSnapshot(dim.key);
+      const plan = C.buildPlan(processId, st.rows, snap ? snap.map : null, c, dim.key);
+      const actionable = plan.items.filter((i) => C.ACTIONABLE.includes(i.status)).length;
+      const dryOk = !!st.lastDry && st.lastDry.planHash === plan.hash && st.lastDry.failed === 0 && st.lastDry.modeKey === A.modeKey();
+      return { dim, st, snap, plan, actionable, dryOk };
+    }).filter(Boolean);
+  }
+  const findDim = (txt) => { const f = C.fold(txt); return A.dimsFor(processId).find((d) => [d.dimName, d.label, d.key].some((x) => C.fold(x) === f)); };
+
+  function render() {
+    const def = C.PROCESSES[processId], p = panel(), gs = groups(), c = A.cfg(), id = A.identity();
+    const noApply = id && id.canApply === false;
+    const blockers = gs.filter((g) => g.plan.errors || !g.snap).length;
+    const total = gs.reduce((n, g) => n + g.actionable, 0);
+    const allDry = gs.length > 0 && gs.every((g) => g.dryOk && g.actionable);
+    const actor = A.actor();
+    p.innerHTML = `${A.crumbs("Lot multi-dimensions")}<h1>Lot multi-dimensions</h1>
+      <p class="lead">Un seul fichier pour plusieurs dimensions : l'outil le découpe en un lot par dimension, puis fait <b>un dry run commun</b> et <b>une confirmation commune</b>. Les lignes arrivent dans les mêmes brouillons que les onglets habituels, où chaque dimension reste consultable et modifiable.</p>
+      <div class="step"><span class="num">1</span><h2>Choisir le processus et importer le fichier</h2></div>
+      <div class="card"><div class="row">
+        <label>Processus <select id="mdProc">${PROCS.map((x) => `<option value="${x}" ${x === processId ? "selected" : ""}>${esc(C.PROCESSES[x].label)}</option>`).join("")}</select></label>
+        <label class="btn">Importer le fichier (CSV) <input type="file" id="mdFile" accept=".csv,.txt" hidden></label>
+        <button id="mdTemplate">Modèle de fichier</button>
+      </div>
+      <p class="small muted">Colonnes : <code>dimension</code> (nom OneStream, libellé ou clé), puis ${def.columns.map((x) => `<code>${esc(x.key)}</code>${x.required ? "*" : ""}`).join(", ")}. Dimensions disponibles : ${A.dimsFor(processId).map((d) => `<code>${esc(d.dimName)}</code>`).join(", ") || "<i>aucune : connectez-vous</i>"}.</p>
+      ${notes.map(([l, m]) => `<div class="callout ${l === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}</div>
+
+      <div class="step"><span class="num">2</span><h2>Lots par dimension</h2></div>
+      <div class="card">${gs.length ? `<div class="tablebox" style="max-height:none"><table><thead><tr><th>Dimension</th><th>Lignes</th><th>À traiter</th><th>Erreurs</th><th>Liste lue</th><th>Dry run</th><th></th></tr></thead><tbody>
+        ${gs.map((g) => `<tr><td>${g.dim.label} <code>${esc(g.dim.dimName)}</code></td><td>${g.st.rows.length}</td><td>${g.actionable}</td>
+          <td>${g.plan.errors ? `<span class="pill err">${g.plan.errors}</span>` : '<span class="pill ok">0</span>'}</td>
+          <td>${g.snap ? '<span class="pill ok">oui</span>' : '<span class="pill warn">non</span>'}</td>
+          <td>${g.dryOk ? '<span class="pill ok">réussi</span>' : g.st.lastDry && g.st.lastDry.planHash !== g.plan.hash ? '<span class="pill warn">à refaire</span>' : g.st.lastDry && g.st.lastDry.failed ? '<span class="pill err">échec</span>' : '<span class="pill info">—</span>'}</td>
+          <td class="nowrap"><button data-open="${esc(g.dim.key)}">Ouvrir</button> <button data-drop="${esc(g.dim.key)}" aria-label="Retirer ${esc(g.dim.label)} du lot" title="Vider les lignes de cette dimension">✕</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="row" style="margin-top:8px"><span class="small muted">${gs.length} dimension(s), ${total} ligne(s) à traiter.</span>
+          ${gs.some((g) => !g.snap) ? '<button id="mdReadLists">Lire les listes manquantes</button>' : ""}</div>`
+        : '<p class="small muted">Aucune ligne en brouillon pour ce processus. Importez un fichier.</p>'}</div>
+
+      <div class="step"><span class="num">3</span><h2>Dry run commun</h2></div>
+      <div class="card"><div class="row">
+        <label>Votre nom (journal) <input id="mdActor" value="${esc(actor)}" placeholder="Prénom Nom"></label>
+        <label>Motif fréquent <select id="mdPreset"><option value="">— choisir —</option>${A.REASONS.map((r) => `<option>${esc(r)}</option>`).join("")}</select></label>
+        <label style="flex:1">Motif / référence (obligatoire, inscrit au journal de chaque dimension)<input id="mdReason" value="${esc(gs.map((g) => g.st.reason).find(Boolean) || "")}" placeholder="ex. Demande DAF, ticket 123"></label>
+        <button class="primary" id="mdDry" ${busy || !gs.length || blockers || !total ? "disabled" : ""}>Lancer le dry run commun…</button></div>
+        <p class="small muted" id="mdProgress" role="status">${!gs.length ? "" : blockers ? "Corrigez les erreurs et lisez les listes manquantes avant le dry run." : !total ? "Rien à faire." : `${total} ligne(s) dans ${gs.length} dimension(s) seront vérifiées par OneStream, sans rien modifier.`}</p></div>
+
+      <div class="step"><span class="num">4</span><h2>Appliquer</h2></div>
+      <div class="card"><p class="small">${noApply ? "⛔ Votre compte OneStream n'est pas autorisé à appliquer." : allDry ? "✅ Le dry run est réussi, pour exactement ces lignes, dans toutes les dimensions." : "L'application est possible seulement après un dry run commun réussi sur toutes les dimensions."}</p>
+        <button id="mdApply" class="${A.isProdReal() ? "danger" : "primary"}" ${allDry && !busy && !noApply ? "" : "disabled"}>Appliquer ${total} modification(s) dans ${gs.length} dimension(s)…</button>
+        ${last ? synthesis(last) : ""}</div>`;
+    bind(gs);
+  }
+
+  function synthesis(l) {
+    return `<h3 style="margin-top:14px">Dernière exécution commune : ${l.mode === "apply" ? "application" : "dry run"} du ${esc(A.fmtDate(l.at))}</h3>
+      <div class="tablebox" style="max-height:none"><table><thead><tr><th>Dimension</th><th>Résultats</th><th>Lot</th></tr></thead><tbody>
+      ${l.items.map((x) => `<tr><td>${esc(x.dim.label)} <code>${esc(x.dim.dimName)}</code></td><td>${x.run ? Object.entries(x.run.counts).map(([s, n]) => `${A.pill(s)} ${esc(n)}`).join(" ") + (x.run.failed ? ` <b class="issue-error">${x.run.failed} anomalie(s)</b>` : "") + (x.run.verification ? ` · vérification : ${x.run.verification.issues.length ? x.run.verification.issues.length + " écart(s)" : "0 écart"}` : "") : '<span class="muted">non exécuté</span>'}</td>
+        <td class="small mono">${x.run ? esc(x.run.runId) : "—"}</td></tr>`).join("")}</tbody></table></div>
+      ${l.note ? `<div class="callout warn small">${esc(l.note)}</div>` : ""}
+      <p class="small muted">Chaque dimension a son propre journal et son compte rendu (onglet Journal).</p>`;
+  }
+
+  function templateCsv() {
+    const def = C.PROCESSES[processId];
+    const dims = A.dimsFor(processId), d0 = dims[0] ? dims[0].dimName : "NomDeLaDimension";
+    const samples = { rename: ["MEMBRE", "Nouvelle description", ""], add_entity: ["ENT_NEW", "Description", "PARENT", "EUR", "100", "100", "FullConsolidation", "non", ""], add_account: ["CPT_NEW", "Description", "PARENT", "Expense", "non", ""], add_member: ["MBR_NEW", "Description", "PARENT", ""] };
+    return C.CSV.stringify(["dimension", ...def.columns.map((x) => x.key)], [[d0, ...(samples[processId] || [])]]);
+  }
+
+  async function importFile(file) {
+    const def = C.PROCESSES[processId];
+    const parsed = C.CSV.parse(await A.readFileText(file));
+    notes = [];
+    if (!parsed.header.includes("dimension")) { notes.push(["error", "Colonne « dimension » absente : partez du modèle de fichier."]); render(); return; }
+    const need = def.columns.filter((x) => x.required).map((x) => x.key).filter((k) => !parsed.header.includes(k));
+    if (need.length) { notes.push(["error", "Colonnes manquantes : " + need.join(", ") + "."]); render(); return; }
+    const by = new Map(), unknown = new Map();
+    parsed.records.forEach((r) => {
+      const d = findDim(r.dimension);
+      if (!d) { unknown.set(r.dimension, (unknown.get(r.dimension) || 0) + 1); return; }
+      if (!by.has(d.key)) by.set(d.key, { dim: d, rows: [] });
+      by.get(d.key).rows.push(Object.fromEntries(def.columns.map((x) => [x.key, r[x.key] ?? x.default ?? ""])));
+    });
+    if (unknown.size) notes.push(["error", `Dimension(s) inconnue(s) ou d'un autre type, lignes ignorées : ${[...unknown].map(([n, k]) => `« ${n || "(vide)"} » (${k})`).join(", ")}.`]);
+    if (!by.size) { notes.push(["error", "Aucune ligne n'a pu être rattachée à une dimension."]); render(); return; }
+    const existing = [...by.values()].filter((g) => A.W(processId, g.dim.key).rows.length);
+    if (existing.length && !(await A.modal("Remplacer des lignes ?", `<p>Ces dimensions ont déjà des lignes en brouillon : <b>${esc(existing.map((g) => g.dim.label).join(", "))}</b>. Les remplacer par celles du fichier ? (Ctrl+Z les rétablit dans l'onglet de la dimension.)</p>`))) return;
+    for (const { dim, rows } of by.values()) {
+      const st = A.W(processId, dim.key); st.rows = rows; st.lastDry = null; st.lastRun = null; A.saveDraft(processId, dim.key);
+    }
+    last = null;
+    A.toast(`${[...by.values()].reduce((n, g) => n + g.rows.length, 0)} ligne(s) réparties dans ${by.size} dimension(s).`);
+    render();
+  }
+
+  function setReason(gs, reason, actor) { gs.forEach((g) => { g.st.reason = reason; }); if (actor) A.setActor(actor); }
+
+  async function commonRun(mode) {
+    const gs = groups(), apply = mode === "apply", c = A.cfg(), prod = A.isProdReal();
+    const actor = $("mdActor").value.trim(), reason = $("mdReason").value.trim();
+    if (!actor) { A.toast("Indiquez votre nom : il est inscrit au journal."); $("mdActor").focus(); return; }
+    if (!reason) { A.toast("Indiquez un motif : il est inscrit au journal."); $("mdReason").focus(); return; }
+    setReason(gs, reason, actor);
+    if (!(await A.recheckIdentity())) { render(); return; }
+    const warns = C.identityWarnings(A.identity(), A.warnCtx());
+    const blocking = apply && warns.some((w) => w[0] === "error");
+    const create = C.PROCESSES[processId].op === "AddMember";
+    const total = gs.reduce((n, g) => n + g.actionable, 0);
+    const html = `<div class="recap">
+        <div><span>Environnement</span><b class="${prod ? "issue-error" : ""}">${esc(A.envLabel())}</b></div>
+        <div><span>Action</span><b>${apply ? '<span class="issue-error">APPLICATION : modification réelle de OneStream</span>' : "Dry run commun : rien n'est modifié"}</b></div>
+        <div><span>Processus</span><b>${esc(C.PROCESSES[processId].label)}</b></div>
+        <div><span>Auteur et motif</span><b>${esc(actor)} · ${esc(reason)}</b></div>
+        <div><span>Utilisateur OneStream</span><b>${A.identity() && !A.identity().error ? esc(A.identity().user) : '<span class="issue-warning">non vérifié</span>'}</b></div></div>
+      ${warns.filter((w) => w[0] !== "info").map(([l, m]) => `<div class="callout ${l === "error" ? "err" : "warn"} small">${esc(m)}</div>`).join("")}
+      <h3>${gs.length} dimension(s), ${total} ligne(s)</h3>
+      <div class="tablebox" style="max-height:260px"><table><thead><tr><th>Dimension</th><th>À traiter</th><th>Exclues</th><th>Empreinte</th></tr></thead><tbody>
+        ${gs.map((g) => `<tr><td>${esc(g.dim.label)} <code>${esc(g.dim.dimName)}</code></td><td>${g.actionable}</td><td>${g.plan.items.length - g.actionable}</td><td class="mono small">${esc(g.plan.hash.slice(0, 12))}</td></tr>`).join("")}</tbody></table></div>
+      <p class="small">${apply ? `Les dimensions sont appliquées <b>l'une après l'autre</b>. Si l'une échoue, l'outil s'arrête : les précédentes restent appliquées (chacune est réversible depuis le journal${create ? ", sauf les créations, à supprimer dans OneStream" : ""}).` : "Chaque dimension est vérifiée par OneStream, l'une après l'autre. Un compte rendu commun s'affiche à la fin."}</p>
+      ${apply ? `<label class="check"><input type="checkbox" id="mdRead"> J'ai relu ce récapitulatif et je confirme l'application.</label>` : ""}
+      ${apply && prod ? `<p>Production : tapez le nom de l'environnement <b>${esc(c.name)}</b> pour confirmer.</p><input id="mdName" style="width:100%" autocomplete="off" aria-label="Nom de l'environnement">` : ""}
+      ${blocking ? '<div class="callout err small">Application bloquée : la clé ne correspond pas à l\'environnement du profil.</div>' : ""}`;
+    const ok = await A.modal(apply ? (prod ? "Appliquer en PRODUCTION ?" : "Appliquer le lot multi-dimensions ?") : "Lancer le dry run commun ?", html, {
+      okLabel: apply ? `Appliquer ${total} ligne(s)` : "Lancer le dry run commun", danger: apply && prod, wide: true,
+      check: apply ? () => !blocking && $("mdRead")?.checked && (!prod || ($("mdName")?.value || "") === c.name) : null });
+    if (!ok) return;
+    busy = true; render();
+    const out = { mode, at: new Date().toISOString(), items: [], note: "" };
+    const prog = (m) => { const el = $("mdProgress"); if (el) el.innerHTML = '<span class="spinner"></span> ' + esc(m); };
+    for (const [i, g] of gs.entries()) {
+      if (!g.actionable) { out.items.push({ dim: g.dim, run: null }); continue; }
+      const run = await A.runOne(processId, g.dim, mode, { quiet: true, replan: true, onProgress: (m) => prog(`${i + 1} / ${gs.length} · ${g.dim.label} : ${m}`) });
+      out.items.push({ dim: g.dim, run });
+      if (apply && (!run || run.failed)) {
+        const rest = gs.slice(i + 1).map((x) => x.dim.label);
+        out.note = `Arrêt après ${g.dim.label} : ${run ? run.failed + " anomalie(s)" : "exécution impossible"}. ${rest.length ? "Non appliquées : " + rest.join(", ") + "." : ""} Les dimensions précédentes sont appliquées.`;
+        rest.forEach((l) => out.items.push({ dim: gs.find((x) => x.dim.label === l).dim, run: null }));
+        break;
+      }
+    }
+    busy = false; last = out; render();
+    const failed = out.items.filter((x) => x.run && x.run.failed).length;
+    A.toast(failed || out.note ? out.note || `${failed} dimension(s) avec anomalies : voir le tableau.` : apply ? "Lot multi-dimensions appliqué." : "Dry run commun réussi : vous pouvez appliquer.");
+  }
+
+  function bind(gs) {
+    $("mdProc").onchange = (e) => { processId = e.target.value; A.LS.set(K, processId); notes = []; last = null; render(); };
+    $("mdFile").onchange = async (e) => { try { await importFile(e.target.files[0]); } catch (err) { A.toast("Fichier illisible."); } e.target.value = ""; };
+    $("mdTemplate").onclick = () => A.download(`modele-multi-${processId}.csv`, templateCsv());
+    $("mdPreset").onchange = (e) => { if (e.target.value) $("mdReason").value = e.target.value; };
+    $("mdActor").oninput = (e) => A.setActor(e.target.value);
+    $("mdDry").onclick = () => commonRun("dry-run");
+    $("mdApply").onclick = () => commonRun("apply");
+    panel().querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { A.LS.set("osoutil.dim." + processId, b.dataset.open); A.showTab(processId); }));
+    panel().querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => {
+      const g = gs.find((x) => x.dim.key === b.dataset.drop); if (!g) return;
+      g.st.rows = []; g.st.lastDry = null; A.saveDraft(processId, g.dim.key); render();
+    }));
+    if ($("mdReadLists")) $("mdReadLists").onclick = async () => {
+      busy = true; $("mdReadLists").disabled = true;
+      try {
+        const cl = A.client(), c = A.cfg();
+        for (const g of gs.filter((x) => !x.snap)) {
+          const el = $("mdProgress"); if (el) el.textContent = `Lecture de ${g.dim.label}…`;
+          const rows = await C.extract(cl, c, g.dim.key);
+          if (rows.length) A.storeSnapshot(g.dim.key, rows, "lus dans OneStream");
+        }
+      } catch (e) { A.toast(e.message); }
+      busy = false; render();
+    };
+  }
+
+  A.registerPanel("multi", render);
 })();
 </script>
 </body>

@@ -214,6 +214,29 @@ try {
   await ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
   check("écran de surveillance : Échap le ferme", await waitFor(`!document.querySelector(".wall")`, 3000));
 
+  // 6 ter. lot multi-dimensions : un fichier, deux dimensions, un dry run commun, une application commune
+  await click('#tabs [data-tab="multi"]'); await sleep(250);
+  await ev(`{ const dt = new DataTransfer(); dt.items.add(new File(["dimension;member;new_description;comment\\nUD1_Fonctions;FCT_ADM;Administration générale;\\nUD7_Principal;UD7_OPEX;Opex courant;\\nInconnue;X;Y;\\n"], "multi.csv", { type: "text/csv" })); const i = document.getElementById("mdFile"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  check("multi : confirmation avant de remplacer un brouillon existant", await waitFor(`document.getElementById("modalTitle").textContent === "Remplacer des lignes ?"`, 3000));
+  await click("#modalOk");
+  check("multi : fichier réparti en 2 dimensions", await waitFor(`document.querySelectorAll('[data-panel=multi] tbody tr').length === 2`, 5000), await text("[data-panel=multi] .card"));
+  check("multi : dimension inconnue signalée", (await text("[data-panel=multi]")).includes("Inconnue"));
+  check("multi : application impossible avant le dry run", await ev(`document.getElementById("mdApply").disabled`));
+  await setVal("#mdReason", "Test multi-dimensions");
+  await click("#mdDry");
+  check("multi : confirmation commune", await waitFor(`document.getElementById("modalTitle").textContent === "Lancer le dry run commun ?"`) && (await text("#modalBody")).includes("2 dimension(s)"));
+  await click("#modalOk");
+  check("multi : dry run commun réussi", await waitFor(`!document.getElementById("mdApply").disabled`, 20000), await text("[data-panel=multi] .card:last-child"));
+  await click("#mdApply");
+  check("multi : confirmation d'application commune", await waitFor(`document.getElementById("modalTitle").textContent.startsWith("Appliquer")`));
+  check("multi : bouton bloqué tant que non relu", await ev(`document.getElementById("modalOk").disabled`));
+  await ev(`{ const c = document.getElementById("mdRead"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  await click("#modalOk");
+  check("multi : application commune, 2 lots", await waitFor(`document.querySelector("[data-panel=multi]").textContent.includes("Dernière exécution commune : application")`, 20000), await text("[data-panel=multi]"));
+  const multiTxt = await text("[data-panel=multi]");
+  check("multi : un lot et un journal par dimension", multiTxt.includes("UD1_Fonctions") && multiTxt.includes("UD7_Principal") && (multiTxt.match(/apply-/g) || []).length === 2, multiTxt.slice(-400));
+  check("multi : vérification 0 écart", (await text("[data-panel=multi]")).includes("0 écart"));
+
   // 7. accessibilite : noms accessibles, contrastes, structure (TST-07)
   const AUDIT = `(() => {
     const out = { unnamed: [], lowContrast: [] };
@@ -239,7 +262,7 @@ try {
     });
     return JSON.stringify(out);
   })()`;
-  for (const tab of ["start", "connexion", "referentiel", "rename", "add_entity", "conso", "journal", "aide"]) {
+  for (const tab of ["start", "connexion", "referentiel", "rename", "add_entity", "multi", "conso", "journal", "aide"]) {
     await click(`#tabs [data-tab="${tab}"]`); await sleep(250);
     const r = JSON.parse(await ev(AUDIT));
     check(`accessibilité ${tab} : tous les contrôles ont un nom`, r.unnamed.length === 0, r.unnamed.slice(0, 6).join(" | "));

@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { deflateRawSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { PROCESSES, STATUS } from "../src/site/processes.mjs";
-import { AXES, TYPES } from "../src/site/roadmap.mjs";
+import { AXES, TYPES, PREREQ, NIVEAUX } from "../src/site/roadmap.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECK = process.argv.includes("--check");
@@ -34,6 +34,7 @@ const tool = read("src/tool/tool.html")
   .replace("/*@APP*/", () => js("src/tool/app.js"))
   .replace("/*@REFERENTIEL*/", () => js("src/tool/referentiel.js"))
   .replace("/*@CONSO*/", () => js("src/tool/conso.js"))
+  .replace("/*@MULTI*/", () => js("src/tool/multi.js"))
   .replace("__VERSION__", VERSION);
 put("outil/OneStream-Outil.html", tool);
 put("docs/outil.html", tool);
@@ -62,10 +63,7 @@ const layout = (title, body, depth) => {
 ${body}
 </main>
 <script src="${base}assets/common.js" data-base="${base}"></script>
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif", primaryColor: "#faf8f5", primaryBorderColor: "#8a5a3b", primaryTextColor: "#141414", lineColor: "#6f675f", secondaryColor: "#f4ede6", tertiaryColor: "#ffffff", actorBkg: "#ffffff", actorBorder: "#141414", actorTextColor: "#141414", signalColor: "#141414", signalTextColor: "#141414", noteBkgColor: "#f4ede6", noteBorderColor: "#8a5a3b", labelBoxBkgColor: "#faf8f5", sequenceNumberColor: "#ffffff" }, securityLevel: "strict" });
-</script>
+<script src="${base}assets/diagrammes.js" data-base="${base}"></script>
 </body>
 </html>
 `;
@@ -113,34 +111,21 @@ put("docs/processus/index.html", layout("Processus", index, 1));
   const EFFORT = { S: "moins d'une journée", M: "quelques jours", L: "une semaine ou plus" };
   const all = AXES.flatMap((a) => a.items.map((it) => ({ ...it })));
   const count = (f) => all.filter(f).length;
-  const preview = `<h2>Aperçu : connexion, confirmation et compte rendu</h2>
-<p class="small muted">Maquette des trois éléments ID-01, EX-01 et EX-06, livrés en version 0.6.0 : à essayer dans la démonstration. Valeurs fictives.</p>
-<div class="grid">
-  <div class="card"><h3>Badge en haut à droite</h3>
-    <p><span class="badge test">TEST</span> <span class="badge" style="background:var(--ok-soft);color:var(--ok)">● connecté</span></p>
-    <p class="small"><b>j.martin</b> · Jeanne Martin<br>Application <code>CONSO_TEST</code><br><span class="muted">vérifié il y a 2 min · peut appliquer</span></p>
-    <p class="small muted">Un clic ouvre le panneau « Où suis-je ? » : serveur, profil, dimension, filtre, liste lue le…</p></div>
-  <div class="card"><h3>Confirmation avant exécution</h3>
-    <p class="small"><b>Vous allez appliquer 42 modifications</b><br>
-    TEST · CONSO_TEST · utilisateur j.martin<br>Renommage · <code>UD7_Principal</code> (UD7#Root.Descendants)</p>
-    <p class="small">Résultat prévu (dry run de 10:42) : 42 modifiées, 3 inchangées ignorées, 0 erreur.<br>
-    <span class="old">Capex</span> → <span class="new">Investissements (CAPEX)</span> · …</p>
-    <p class="small muted">Réversible : retour arrière en un clic depuis le journal.</p>
-    <p class="row"><button>Annuler</button><button class="primary">Exécuter</button></p></div>
-  <div class="card"><h3>Compte rendu d'audit</h3>
-    <p class="small">Lot <code>apply-20261220-104512</code> · 6 s · j.martin<br>
-    <span class="pill ok">modifié</span> 42 &nbsp; <span class="pill info">inchangé</span> 3 &nbsp; <span class="pill err">erreur</span> 0</p>
-    <p class="small">Vérification après application : <b>0 écart</b>.<br>Journal : <code>journaux\\2026-12\\apply-…csv</code></p>
-    <p class="row"><button>Copier le résumé</button><button>Imprimer</button></p></div>
-</div>`;
-  const row = (it) => `<tr data-type="${it.type}" data-prio="${it.prio}" data-done="${it.done ? 1 : 0}">
+  const titleOf = (id) => (all.find((x) => x.id === id) || {}).t || id;
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const prereqHtml = `<h2 id="PREREQ">Prérequis des éléments restants, du plus simple au plus complexe</h2>
+<p class="small muted">Rang 1 = à faire en premier. Les niveaux : ${Object.entries(NIVEAUX).map(([n, l]) => `<b>${n}</b> ${esc(l)}`).join(" · ")}.</p>
+<div class="tablebox" style="max-height:none"><table>
+<thead><tr><th style="width:44px">Rang</th><th style="width:70px">Réf.</th><th style="width:200px">Élément</th><th style="width:50px">Niveau</th><th>Prérequis</th></tr></thead>
+<tbody>${PREREQ.map((r, i) => `<tr><td>${i + 1}</td><td class="mono small">${esc(r.id)}</td><td>${esc(titleOf(r.id))}</td><td>${r.n}</td><td class="small">${inline(r.pre)}</td></tr>`).join("\n")}</tbody></table></div>`;
+  const row = (it) => `<tr data-type="${it.type}" data-prio="${it.prio}" >
 <td class="mono small">${esc(it.id)}</td>
-<td><b>${esc(it.t)}</b>${it.done ? ` <span class="pill ok">livré v${esc(it.done)}</span>` : ""}${it.ask ? ' <span class="pill warn">demandé</span>' : ""}<div class="small muted">${esc(it.d)}</div>${it.dep ? `<div class="small">Dépend de : ${esc(it.dep)}</div>` : ""}</td>
+<td><b>${esc(it.t)}</b>${it.ask ? ' <span class="pill warn">demandé</span>' : ""}<div class="small muted">${esc(it.d)}</div>${it.dep ? `<div class="small">Dépend de : ${esc(it.dep)}</div>` : ""}</td>
 <td class="small">${esc(TYPES[it.type])}</td>
 <td><span class="pill ${it.prio === "P1" ? "err" : it.prio === "P2" ? "warn" : "info"}">${esc(it.prio)}</span></td>
 <td class="small" title="${esc(EFFORT[it.effort])}">${esc(it.effort)}</td></tr>`;
 
-  const sections = AXES.map((a) => {
+  const sections = AXES.filter((a) => a.items.length).map((a) => {
     const items = a.items.map((it) => ({ ...it }));
     return `<h2 id="${a.id}">${esc(a.title)}</h2>
 <p class="small muted">${esc(a.intro)}</p>
@@ -149,28 +134,27 @@ put("docs/processus/index.html", layout("Processus", index, 1));
 <tbody>${items.map(row).join("\n")}</tbody></table></div>`;
   }).join("\n");
   const body = `<h1>Feuille de route</h1>
-<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments marqués <span class="pill ok">livré</span> sont dans l'outil ;
-les autres servent à choisir ensemble le prochain lot.</p>
+<p class="lead">Tout ce qui peut être ajouté ou amélioré, classé par thème. Les éléments livrés sont retirés de cette page : ils sont décrits dans le journal des changements (<code>CHANGELOG.md</code>).
+Ce qui reste sert à choisir ensemble le prochain lot ; les prérequis, du plus simple au plus complexe, sont en bas de page.</p>
 <div class="kpis">
   <div class="kpi"><b>${all.length}</b><span>éléments</span></div>
-  <div class="kpi"><b>${count((i) => i.done)}</b><span>livrés</span></div>
+  <div class="kpi"><b>${all.length}</b><span>éléments restants</span></div>
   ${Object.entries(PRIO).map(([k, l]) => `<div class="kpi"><b>${count((i) => i.prio === k)}</b><span>${esc(k)} · ${esc(l)}</span></div>`).join("")}
   <div class="kpi"><b>${count((i) => i.ask)}</b><span>demandés</span></div>
   <div class="kpi"><b>${count((i) => i.dep)}</b><span>dépendent de OneStream ou de l'admin</span></div>
 </div>
 <div class="card"><div class="row">
   <label>Priorité <select id="fPrio"><option value="">Toutes</option>${Object.entries(PRIO).map(([k, l]) => `<option value="${k}">${k} · ${esc(l)}</option>`).join("")}</select></label>
-  <label>État <select id="fDone"><option value="">Tous</option><option value="0">À faire</option><option value="1">Livrés</option></select></label>
   <label>Type <select id="fType"><option value="">Tous</option>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
   <span class="small muted">Effort : S = ${esc(EFFORT.S)}, M = ${esc(EFFORT.M)}, L = ${esc(EFFORT.L)}.</span>
 </div>
-<p class="small" style="margin:10px 0 0">Thèmes : ${AXES.map((a) => `<a href="#${a.id}">${esc(a.title)}</a>`).join(" · ")}</p></div>
-${preview}
+<p class="small" style="margin:10px 0 0">Thèmes : ${AXES.filter((a) => a.items.length).map((a) => `<a href="#${a.id}">${esc(a.title)}</a>`).join(" · ")}</p></div>
 ${sections}
+${prereqHtml}
 <script>
-  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value, d = document.getElementById("fDone").value;
-    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t) || (d && r.dataset.done !== d); }); };
-  ["fPrio", "fType", "fDone"].forEach((id) => (document.getElementById(id).onchange = f));
+  const f = () => { const p = document.getElementById("fPrio").value, t = document.getElementById("fType").value;
+    document.querySelectorAll("tr[data-prio]").forEach((r) => { r.hidden = (p && r.dataset.prio !== p) || (t && r.dataset.type !== t); }); };
+  ["fPrio", "fType"].forEach((id) => (document.getElementById(id).onchange = f));
 </script>`;
   put("docs/feuille-de-route.html", layout("Feuille de route", body, 0));
 
@@ -178,14 +162,18 @@ ${sections}
     `Généré depuis \`src/site/roadmap.mjs\` (ne pas modifier à la main). Version en ligne : page « Feuille de route » du site. Les éléments livrés sont retirés de cette liste et décrits dans \`CHANGELOG.md\` ; les références (ID-06, QOL-03…) ne changent jamais.`, ``,
     `Priorité : P1 = ${PRIO.P1}, P2 = ${PRIO.P2}, P3 = ${PRIO.P3}. Effort : S = ${EFFORT.S}, M = ${EFFORT.M}, L = ${EFFORT.L}.`, ``];
 
-  for (const a of AXES) {
+  for (const a of AXES.filter((x) => x.items.length)) {
     md.push(`## ${a.title}`, ``, a.intro, ``);
     for (const it of a.items) {
       const id = it.id;
-      md.push(`- [${it.done ? "x" : " "}] **${id} · ${it.t}**${it.done ? ` (livré v${it.done})` : ""} (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
+      md.push(`- [ ] **${id} · ${it.t}** (${it.prio}, ${it.effort}, ${TYPES[it.type]}${it.ask ? ", demandé" : ""}${it.dep ? `, dépend de : ${it.dep}` : ""})  `, `  ${it.d}`);
     }
     md.push(``);
   }
+  md.push(`## Prérequis des éléments restants, du plus simple au plus complexe`, ``,
+    `Niveaux : ${Object.entries(NIVEAUX).map(([n, l]) => `${n} = ${l}`).join(" ; ")}.`, ``);
+  PREREQ.forEach((r, i) => md.push(`${i + 1}. **${r.id} · ${titleOf(r.id)}** (niveau ${r.n}) : ${r.pre}`));
+  md.push(``);
   put("FEUILLE-DE-ROUTE.md", md.join("\n"));
 }
 
@@ -224,6 +212,8 @@ const zipFiles = [
   { name: Z + "OneStream-Outil.html", data: outputs.get("outil/OneStream-Outil.html") },
   { name: Z + "Lancer-Outil.cmd", data: crlf(read("outil/Lancer-Outil.cmd")) },
   { name: Z + "relais.ps1", data: bom(read("outil/relais.ps1")) }, // BOM : PowerShell 5.1
+  { name: Z + "diagnostic-poste.ps1", data: bom(read("outil/diagnostic-poste.ps1")) },
+  { name: Z + "Diagnostic-Poste.cmd", data: crlf(read("outil/Diagnostic-Poste.cmd")) },
   { name: Z + "demarrage-automatique.ps1", data: bom(read("outil/demarrage-automatique.ps1")) },
   { name: Z + "Demarrage-Automatique.cmd", data: crlf(read("outil/Demarrage-Automatique.cmd")) },
   { name: Z + "archiver-journaux.ps1", data: bom(read("outil/archiver-journaux.ps1")) },

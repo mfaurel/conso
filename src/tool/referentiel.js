@@ -7,10 +7,11 @@
   let busy = false, diff = null, diffLabel = "", diffDim = null; // diffDim : dimension visee par une comparaison a un fichier Excel
 
   /** Toutes les listes chargees pour le profil courant, avec le nom OneStream de la dimension. */
+  const split = (v) => String(v || "").split("|").map((x) => x.trim()).filter(Boolean);
   function loadedRows() {
     return A.cfg().dims.flatMap((d) => {
       const s = A.getSnapshot(d.key);
-      return s ? s.rows.map((r) => ({ dimType: d.dimType, dimension: d.dimName, label: d.label, name: r.name, description: r.description || "", parent: r.parent || "" })) : [];
+      return s ? s.rows.map((r) => ({ dimType: d.dimType, dimension: d.dimName, label: d.label, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] })) : [];
     });
   }
   /** Listes d'un autre profil (memorisees par ce navigateur), pour comparer deux environnements. */
@@ -21,7 +22,7 @@
     return Object.keys(localStorage).filter((k) => k.startsWith(prefix)).flatMap((k) => {
       const key = k.slice(prefix.length), d = dims.find((x) => x.key === key);
       const saved = A.LS.get(k, null);
-      return saved && Array.isArray(saved.rows) ? saved.rows.map((r) => ({ dimension: d ? d.dimName : key, name: r.name, description: r.description || "", parent: r.parent || "" })) : [];
+      return saved && Array.isArray(saved.rows) ? saved.rows.map((r) => ({ dimension: d ? d.dimName : key, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] })) : [];
     });
   }
 
@@ -126,7 +127,7 @@
     if (!nRen && !nCre) return `<p class="small muted">Rien à préparer automatiquement (${a.parents} parent(s) différent(s), ${a.extra} membre(s) présent(s) ici seulement : l'outil ne les modifie ni ne les supprime).</p>`;
     return `<div class="callout small"><b>Aligner l'environnement actuel (${esc(A.envLabel())}) sur la référence « ${esc(diffLabel)} »</b> :
       ${nRen} renommage(s) de description, ${nCre} création(s) de membre manquant.<br>
-      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, pas encore disponible), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
+      <span class="muted">Non traités : ${a.parents} parent(s) différent(s) (déplacement de membre, voir FN-09), ${a.extra} membre(s) présent(s) ici seulement (jamais supprimés).</span>
       <div class="row" style="margin-top:8px"><button class="primary" id="refAlign">Préparer ces lignes dans les onglets</button></div></div>`;
   }
   function doAlign() {
@@ -142,8 +143,8 @@
 
   function bind() {
     $("refAll").onclick = readAll;
-    $("refCsvAll").onclick = () => download("membres", loadedRows().map((r) => [r.dimType, r.dimension, r.label, r.name, r.description, r.parent]),
-      ["dim_type", "dimension", "libelle_dimension", "name", "description", "parent"]);
+    $("refCsvAll").onclick = () => download("membres", loadedRows().map((r) => [r.dimType, r.dimension, r.label, r.name, r.description, r.parent, (r.others || []).join("|")]),
+      ["dim_type", "dimension", "libelle_dimension", "name", "description", "parent", "autres_parents"]);
     $("refCsvMap").onclick = () => {
       const d = A.discovery();
       download("parametrage", d.mapping.map((m) => [m.cube, m.dimType, m.dimName, (d.dims.find((x) => x.name === m.dimName) || {}).description || ""])
@@ -158,13 +159,13 @@
     }));
     p.querySelectorAll("[data-csv]").forEach((b) => (b.onclick = () => {
       const d = A.cfg().dims.find((x) => x.key === b.dataset.csv);
-      download("liste-" + d.key, A.getSnapshot(d.key).rows.map((r) => [r.name, r.description, r.parent]), ["name", "description", "parent"]);
+      download("liste-" + d.key, A.getSnapshot(d.key).rows.map((r) => [r.name, r.description, r.parent, (r.others || []).join("|")]), ["name", "description", "parent", "autres_parents"]);
     }));
     $("refDiffFile").onchange = async (e) => {
       const f = e.target.files[0];
       const parsed = C.CSV.parse(await A.readFileText(f));
       if (!parsed.header.includes("name") || !parsed.header.includes("dimension")) { A.toast("Fichier attendu : export « tous les membres » (colonnes dimension, name, description, parent)."); return; }
-      diff = C.diffMembers(parsed.records.map((r) => ({ dimension: r.dimension, name: r.name, description: r.description || "", parent: r.parent || "" })), loadedRows());
+      diff = C.diffMembers(C.mergeParents(parsed.records.map((r) => ({ dimension: r.dimension, name: r.name, description: r.description || "", parent: r.parent || "", others: split(r.autres_parents) }))), loadedRows());
       diffLabel = f.name; render();
     };
     $("refDiffProfile").onchange = (e) => {
@@ -181,9 +182,9 @@
       if (!d || !snap) { A.toast("Chargez d'abord la liste de cette dimension."); return; }
       const parsed = C.CSV.parse(await A.readFileText(f));
       if (!parsed.header.includes("name")) { A.toast("Le fichier doit avoir une colonne « name » (et « description », « parent »)."); return; }
-      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim() }));
+      const ref = parsed.records.filter((r) => (r.name || "").trim()).map((r) => ({ dimension: d.dimName, name: r.name.trim(), description: r.description ?? "", parent: (r.parent ?? "").trim(), others: split(r.autres_parents) }));
       const hasDesc = parsed.header.includes("description"), hasParent = parsed.header.includes("parent");
-      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "" }));
+      const here = snap.rows.map((r) => ({ dimension: d.dimName, name: r.name, description: r.description || "", parent: r.parent || "", others: r.others || [] }));
       diff = C.diffMembers(ref, here).filter((x) => (hasDesc || x.change !== "description") && (hasParent || x.change !== "parent"));
       diffLabel = f.name; diffDim = key; render();
       A.toast(`${ref.length} membre(s) dans le fichier, ${diff.length} écart(s) avec ${d.label}.`);
