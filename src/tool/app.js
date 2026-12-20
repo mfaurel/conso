@@ -87,6 +87,7 @@
   }
   function client() {
     const c = cfg();
+    C.safeIdent(c.logTable);
     if (mode !== "demo" && !secret) throw new C.OneStreamError("Clé d'accès manquante : onglet Connexion.");
     if (mode !== "demo" && (!c.baseUrl || !c.appName)) throw new C.OneStreamError("Adresse ou application manquante : onglet Connexion.");
     return C.makeClient(c, mode === "demo" ? "demo" : secret, transport);
@@ -309,8 +310,7 @@
       ${warns.map(([l, m]) => `<div class="callout ${l === "error" ? "err" : l === "warning" ? "warn" : ""} small">${esc(m)}</div>`).join("")}
       <h3>Qui suis-je (selon OneStream)</h3>
       <div class="recap">${id && !id.error ? [
-        row("Utilisateur", esc(id.user)), row("Nom", esc(id.fullName || "—")), row("E-mail", esc(id.email || "—")),
-        row("Groupes", esc(id.groups.join(", ") || "—")), row("Peut appliquer", yes(id.canApply)), row("Peut lancer une consolidation", yes(id.canConso)),
+        row("Utilisateur", esc(id.user)), row("Nom", esc(id.fullName || "—")), row("Peut appliquer", yes(id.canApply)), row("Peut lancer une consolidation", yes(id.canConso)),
         row("Vérifié", `${esc(fmtDate(id.checkedAt))} (${esc(ago(id.checkedAt))})`)].join("")
         : row("État", id && id.error ? esc(id.error) : "pas encore vérifié : cliquez sur « Se connecter »")}</div>
       <h3>Où suis-je</h3>

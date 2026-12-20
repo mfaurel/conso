@@ -70,7 +70,7 @@ try {
   await click("#idBadge");
   check("panneau Où suis-je ?", await waitFor(`document.getElementById("modalTitle").textContent === "Où suis-je ?"`));
   const where = await text("#modalBody");
-  check("panneau : identité et application", where.includes("j.martin") && where.includes("GRP_Conso_Auto") && where.includes("Demo"));
+  check("panneau : identité, droits et application", where.includes("j.martin") && where.includes("Peut appliquer") && where.includes("Demo"));
   await shot("2-ou-suis-je");
   await click("#modalCancel");
 

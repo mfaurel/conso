@@ -11,7 +11,7 @@ Avant toute action, l'utilisateur doit voir en un coup d'œil sous quel compte O
 - [x] **ID-01 · Badge de connexion en haut à droite** (livré v0.6.0) (P1, M, Fonctionnalité, demandé)  
   Affiche en permanence : utilisateur OneStream (identifiant), nom et prénom, application, environnement (TEST / PRODUCTION) et heure de la dernière vérification. Gris = non vérifié, vert = vérifié, orange = vérification ancienne, rouge = clé refusée.
 - [x] **ID-02 · Récupérer l'identité complète de l'utilisateur** (livré v0.6.0) (P1, M, OneStream / admin, demandé, dépend de : Règle OS_MetadataSync)  
-  Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, e-mail et groupes de sécurité de l'utilisateur, nom de l'application, version du serveur. Les appels exacts de l'API des règles sont à confirmer à la compilation.
+  Étendre le mode Ping de la règle : identifiant (si.UserName), nom complet, nom de l'application, droit d'appliquer, version de la règle. E-mail et groupes ne sont pas écrits : la table de journal est lisible par tous les utilisateurs. Les appels exacts de l'API des règles sont à confirmer à la compilation.
 - [x] **ID-03 · Panneau « Où suis-je ? » en un clic sur le badge** (livré v0.6.0) (P1, S, Fonctionnalité, demandé)  
   Adresse du serveur, application, profil, type de clé, version d'API, séquence, table de journal, dimension et filtre en cours, nombre de membres lus et date de lecture, relais actif ou non, utilisateur Windows du poste.
 - [x] **ID-04 · Alerte d'incohérence d'identité** (livré v0.6.0) (P1, S, Sécurité, demandé)  

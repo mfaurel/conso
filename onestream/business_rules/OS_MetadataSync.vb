@@ -304,8 +304,8 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
             info.Add(New KeyValuePair(Of String, String)("RuleVersion", RULE_VERSION))
             TryAdd(info, "AppName", Function() si.AppToken.AppName)
             TryAdd(info, "FullName", Function() BRApi.Security.Admin.GetUser(si, si.UserName).User.Description)
-            TryAdd(info, "Email", Function() BRApi.Security.Admin.GetUser(si, si.UserName).User.Email)
-            TryAdd(info, "Groups", Function() String.Join("; ", BRApi.Security.Admin.GetUser(si, si.UserName).ParentGroups.Values.Select(Function(g) g.Name)))
+            ' Volontairement absents : e-mail et groupes de securite. La table de journal est lisible par tous les
+            ' utilisateurs de l'outil ; on n'y ecrit que ce qui sert a verifier la connexion.
             Dim lineNo As Integer = 1
             For Each kv In info
                 InsertLog(si, ctx, lineNo, kv.Key, Nothing, kv.Value, "info", Nothing)

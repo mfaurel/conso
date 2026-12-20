@@ -174,7 +174,7 @@ test("identite : lecture du Ping et alertes d'incoherence", async () => {
   assert.equal(p.identity.user, "j.martin");
   assert.equal(p.identity.fullName, "Jeanne Martin (démo)");
   assert.equal(p.identity.canApply, true);
-  assert.deepEqual(p.identity.groups, ["GRP_Outil_Metadonnees", "GRP_Conso_Auto"]);
+  assert.deepEqual(p.identity.groups, []); // ni groupes ni e-mail dans la table partagee
   const ok = C.identityWarnings(p.identity, { appName: "Demo", windowsUser: "jmartin", actor: "Jeanne Martin" });
   assert.equal(ok.length, 0);
   const bad = C.identityWarnings(p.identity, { appName: "Prod", windowsUser: "pdupont", actor: "Paul Dupont" });
@@ -253,4 +253,13 @@ test("demo : consolidation lancee, suivie puis rapport", async () => {
   assert.deepEqual(st.report.checks.map((c) => c.status), ["ok", "ko"]);
   assert.equal(st.report.ko, 1);
   await assert.rejects(C.consoLaunch(client, cfg, Object.assign({}, job, { cube: "" }), "x"), /obligatoires/);
+});
+
+test("requetes importees : SELECT seul, table de journal en identifiant simple", () => {
+  assert.ok(C.safeSelect("SELECT d.Name, d.LastUpdate FROM Dim d ORDER BY d.Name", "x").startsWith("SELECT"));
+  for (const bad of ["DELETE FROM Dim", "SELECT 1; DROP TABLE Dim", "SELECT * INTO T FROM Dim", "SELECT 1 -- x", "EXEC sp_who", "SELECT * FROM Dim /* x */", "SELECT 1 WAITFOR DELAY '0:0:5'"]) {
+    assert.throws(() => C.safeSelect(bad, "x"), /refusée/, bad);
+  }
+  assert.equal(C.safeIdent("dbo.XFC_MetadataSyncLog"), "dbo.XFC_MetadataSyncLog");
+  assert.throws(() => C.safeIdent("XFC_Log; DROP TABLE Dim"), /invalide/);
 });

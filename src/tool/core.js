@@ -484,7 +484,7 @@
 
   async function readLog(client, cfg, runId, mode) {
     const sql = `SELECT RunId, Mode, LineNo, MemberName, BeforeValue, AfterValue, Status, Message, UserName, LoggedAt ` +
-      `FROM ${cfg.logTable} WHERE RunId = '${runId}' AND Mode = '${mode}' ORDER BY LogId`;
+      `FROM ${safeIdent(cfg.logTable)} WHERE RunId = '${String(runId).replace(/[^\w-]/g, "")}' AND Mode = '${String(mode).replace(/\W/g, "")}' ORDER BY LogId`;
     return client.sqlQuery(sql);
   }
 
@@ -556,6 +556,21 @@
     return undefined;
   };
 
+  /** Les requetes de lecture viennent d'une configuration importable : une seule instruction SELECT, rien d'autre. */
+  const FORBIDDEN_SQL = /\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|REVOKE|DENY|INTO|OPENROWSET|OPENQUERY|OPENDATASOURCE|BULK|SHUTDOWN|BACKUP|RESTORE|WAITFOR|DBCC)\b|xp_|sp_/i;
+  function safeSelect(sql, label) {
+    const s = String(sql || "").trim();
+    if (!/^SELECT\s/i.test(s) || s.includes(";") || s.includes("--") || s.includes("/*") || FORBIDDEN_SQL.test(s))
+      throw new OneStreamError(`Requête « ${label} » refusée : une seule instruction SELECT est permise (pas de « ; », de commentaire ni de mot-clé de modification).`);
+    return s;
+  }
+  /** Nom de table utilise dans les requetes : identifiant simple (ex. XFC_MetadataSyncLog ou dbo.XFC_MetadataSyncLog). */
+  function safeIdent(name) {
+    if (!/^[A-Za-z_]\w{0,127}(\.[A-Za-z_]\w{0,127})?$/.test(String(name || "")))
+      throw new OneStreamError(`Nom de table de journal invalide : « ${name} ». Lettres, chiffres et _ seulement.`);
+    return name;
+  }
+
   /** Lit dimensions, cubes, affectations cube / dimension et scenarios. Rien n'est enregistre en dur. */
   async function discover(client, cfg, onProgress) {
     const q = cfg.discoverySql || {};
@@ -563,7 +578,7 @@
     const run = async (label, sql) => {
       if (!sql) return [];
       if (onProgress) onProgress(`Lecture : ${label}…`);
-      try { return await client.sqlQuery(sql); } catch (e) { out.warnings.push(`${label} : ${e.message}`); return null; }
+      try { return await client.sqlQuery(safeSelect(sql, label)); } catch (e) { out.warnings.push(`${label} : ${e.message}`); return null; }
     };
     const dims = await run("dimensions", q.dims);
     if (dims === null) throw new OneStreamError("Impossible de lire la liste des dimensions. " + out.warnings[0] +
@@ -860,8 +875,7 @@
   }
 
   // OneStream fictif de la demonstration : un parametrage propre a "l'entreprise" (UD1 = Fonctions…)
-  const DEMO_USER = { UserName: "j.martin", FullName: "Jeanne Martin (démo)", Email: "jeanne.martin@exemple.test", AppName: "Demo",
-    Groups: "GRP_Outil_Metadonnees; GRP_Conso_Auto", CanApply: "true", CanConso: "true", ServerVersion: "9.1 (démonstration)", RuleVersion: "2" };
+  const DEMO_USER = { UserName: "j.martin", FullName: "Jeanne Martin (démo)", AppName: "Demo", CanApply: "true", CanConso: "true", ServerVersion: "9.1 (démonstration)", RuleVersion: "2" };
   const DEMO_DIM_DEFS = [ // [DimTypeId, nom, description]
     [0, "Entites", "Entités du groupe"], [6, "Comptes", "Plan de comptes groupe"], [7, "Flux", "Flux de variation"],
     [10, "UD1_Fonctions", "Fonctions"], [11, "UD2_Produits", "Lignes de produits"], [16, "UD7_Principal", "Analyses complémentaires"],
@@ -926,7 +940,7 @@
     };
   }
 
-  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
+  return { DEFAULT_CONFIG, DIM_TYPES, DEMO_DIMS, DEMO_USER, CURRENCIES, safeSelect, safeIdent, defaultFilter, normalizeConfig, findDim, dimsFor, CSV, sha256,
     b64urlEncode, b64urlDecode, checkText, PROCESSES, buildPlan, planHash, snapshotFromRows, makeClient, OneStreamError,
     ping, extract, runPlan, entriesToCsv, createDemoBackend, demoInitialState, ACTIONABLE, FINAL_OK, fold, newRunId,
     identityFromPing, identityWarnings, discover, dimsFromDiscovery, dimTypeOf, DIM_ORDER, buildTree, diffMembers,

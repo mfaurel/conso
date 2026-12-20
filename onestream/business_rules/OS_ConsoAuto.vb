@@ -26,6 +26,7 @@ Imports System.Collections.Generic
 Imports System.Data
 Imports System.Linq
 Imports System.Text
+Imports System.Text.RegularExpressions
 Imports Microsoft.VisualBasic
 Imports Newtonsoft.Json.Linq
 Imports OneStream.Shared.Common
@@ -56,15 +57,22 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
                     .Time = nvp.XFGetValue("Time", ""),
                     .CalcType = nvp.XFGetValue("CalcType", "Consolidate")
                 }
-                If String.IsNullOrWhiteSpace(job.RunId) Then Throw New XFException(si, "OS_ConsoAuto : RunId manquant.")
+                If String.IsNullOrWhiteSpace(job.RunId) OrElse Not Regex.IsMatch(job.RunId, "^[A-Za-z0-9_-]{1,80}$") Then Throw New XFException(si, "OS_ConsoAuto : RunId manquant ou invalide.")
                 Dim pov As String = String.Format("{0} / {1} / {2}", job.Cube, job.Scenario, job.Time)
+
+                ' Droit verifie AVANT toute etape (Start comme Report) : un parametre Step envoye par l'appelant
+                ' ne permet pas de contourner le controle.
+                If Not CONSO_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase) Then
+                    InsertLog(si, job, "ConsoStart", 0, "", pov, job.CalcType, "refused", "Utilisateur absent de CONSO_USERS.")
+                    Throw New XFException(si, "OS_ConsoAuto : lancement refuse pour " & si.UserName & " (absent de CONSO_USERS).")
+                End If
+                ' Noms de membres seuls : aucun ":" ni "#" qui permettrait d'ajouter une dimension au member script.
+                For Each v In New String() {job.Cube, job.Entity, job.Scenario, job.Time}
+                    If Not Regex.IsMatch(v, "^[\w .&\-]{1,100}$") Then Throw New XFException(si, "OS_ConsoAuto : nom de membre invalide (" & v & ").")
+                Next
 
                 Select Case nvp.XFGetValue("Step", "")
                     Case "Start"
-                        If Not CONSO_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase) Then
-                            InsertLog(si, job, "ConsoStart", 0, job.Entity, pov, job.CalcType, "refused", "Utilisateur absent de CONSO_USERS.")
-                            Throw New XFException(si, "OS_ConsoAuto : lancement refuse pour " & si.UserName & " (absent de CONSO_USERS).")
-                        End If
                         InsertLog(si, job, "ConsoStart", 0, job.Entity, pov, job.CalcType, "started", "Consolidation recue par OneStream.")
 
                     Case "Report"
@@ -77,6 +85,9 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
                             Try
                                 ' Le controle donne la fin du member script ; cube, entite, scenario et periode
                                 ' sont ceux de la consolidation. Ex. "A#EcartBilan:C#Local:V#YTD:F#Top:O#Top:I#Top"
+                                ' Seules les dimensions A, C, V, F, O, I et U1 a U8 sont permises : impossible de lire
+                                ' une autre entite, un autre scenario, une autre periode ou un autre cube.
+                                If Not ScriptAllowed(script) Then Throw New XFException(si, "Script de controle refuse : dimensions permises A, C, V, F, O, I, U1 a U8, sans E#, S#, T# ni Cb#.")
                                 Dim fullScript As String = String.Format("E#{0}:S#{1}:T#{2}:{3}", job.Entity, job.Scenario, job.Time, script)
                                 Dim cell = BRApi.Finance.Data.GetDataCellUsingMemberScript(si, job.Cube, fullScript)
                                 Dim value As Decimal = cell.DataCellEx.DataCell.CellAmount
@@ -109,6 +120,14 @@ Namespace OneStream.BusinessRule.Extender.OS_ConsoAuto
             Catch ex As Exception
                 Throw ErrorHandler.LogWrite(si, New XFException(si, ex))
             End Try
+        End Function
+
+        Private Shared Function ScriptAllowed(ByVal script As String) As Boolean
+            If String.IsNullOrWhiteSpace(script) OrElse script.Length > 400 Then Return False
+            For Each part In script.Split(":"c)
+                If Not Regex.IsMatch(part.Trim(), "^(A|C|V|F|O|I|U[1-8])#[\w .&\-]{1,100}$") Then Return False
+            Next
+            Return True
         End Function
 
         Private Function DecodeBase64Url(ByVal s As String) As String
