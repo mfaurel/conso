@@ -3763,7 +3763,7 @@ a.skip:focus { top: 8px; }
 
       <div class="step"><span class="num">2</span><h2>Lots par dimension</h2></div>
       <div class="card">${gs.length ? `<div class="tablebox" style="max-height:none"><table><thead><tr><th>Dimension</th><th>Lignes</th><th>À traiter</th><th>Erreurs</th><th>Liste lue</th><th>Dry run</th><th></th></tr></thead><tbody>
-        ${gs.map((g) => `<tr><td>${g.dim.label} <code>${esc(g.dim.dimName)}</code></td><td>${g.st.rows.length}</td><td>${g.actionable}</td>
+        ${gs.map((g) => `<tr><td>${esc(g.dim.label)} <code>${esc(g.dim.dimName)}</code></td><td>${g.st.rows.length}</td><td>${g.actionable}</td>
           <td>${g.plan.errors ? `<span class="pill err">${g.plan.errors}</span>` : '<span class="pill ok">0</span>'}</td>
           <td>${g.snap ? '<span class="pill ok">oui</span>' : '<span class="pill warn">non</span>'}</td>
           <td>${g.dryOk ? '<span class="pill ok">réussi</span>' : g.st.lastDry && g.st.lastDry.planHash !== g.plan.hash ? '<span class="pill warn">à refaire</span>' : g.st.lastDry && g.st.lastDry.failed ? '<span class="pill err">échec</span>' : '<span class="pill info">—</span>'}</td>
