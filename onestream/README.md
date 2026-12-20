@@ -18,7 +18,7 @@ Exécuter `sql/XFC_MetadataSyncLog.sql` sur la base **Application**, via un Data
 2. Coller le contenu de `business_rules/OS_MetadataSync.vb`, compiler et ajuster les éventuels écarts de signature BRApi propres à votre version (le code a été écrit pour les versions 8.x / 9.x et n'a pas encore été compilé).
 3. Options en tête de règle :
    - `ENABLE_CREATE = False` : l'ajout d'entités et de comptes reste en **dry run seulement**. Passer à `True` après validation de `CreateMember` en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode de consolidation).
-   - `APPLY_USERS` : vide par défaut, ce qui autorise toute personne ayant les droits. Renseigner des noms d'utilisateurs pour limiter l'**application** à certaines personnes. Les autres pourront toujours tester, lire et faire des dry runs.
+   - `APPLY_USERS` : liste des utilisateurs autorisés à **appliquer**. Elle est **vide par défaut, donc personne ne peut appliquer** : la règle refuse plutôt qu'elle n'autorise. Les autres utilisateurs peuvent tester, lire et faire des dry runs. Renseigner les noms exacts des utilisateurs OneStream (ex. `{"jdupont", "mmartin"}`).
 
 ## 3. Étape et séquence Data Management
 

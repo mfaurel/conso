@@ -271,7 +271,7 @@
             (showBefore && i === 1 ? "<th>Description actuelle</th>" : "") + `<th style="${col.width ? "width:" + col.width : ""}">${esc(col.label)}</th>`).join("")}
             <th style="width:100px">Contrôle</th><th style="width:22%">Remarques</th><th></th></tr></thead>
           <tbody id="${id}_rows">${plan.items.map((it, i) => `<tr>
-            <td class="mono">${it.line}</td>
+            <td class="mono">${esc(it.line)}</td>
             ${def.columns.map((col, j) => (showBefore && j === 1 ? `<td class="small">${it.before == null ? '<span class="muted">—</span>' : `<span class="${it.status === "would_update" ? "old" : ""}">${esc(it.before)}</span>`}</td>` : "") +
               `<td><input data-i="${i}" data-k="${col.key}" value="${esc(st.rows[i][col.key])}" placeholder="${esc(col.placeholder || "")}" class="${showBefore && j === 1 && it.status === "would_update" ? "new" : ""}"></td>`).join("")}
             <td>${pill(it.status)}</td>
@@ -316,10 +316,10 @@
   function runBlock(run, plan, kind) {
     const rows = run.entries.filter((e) => e.status !== "unchanged" || kind === "apply");
     return `<h3 style="margin-top:14px">${kind === "dry" ? "Résultat du dry run" : "Résultat de l'application"} · ${new Date(run.ts).toLocaleString("fr-FR")}</h3>
-      <div class="kpis">${Object.entries(run.counts).map(([s, n]) => `<div class="kpi"><b>${n}</b><span>${pill(s)}</span></div>`).join("")}</div>
+      <div class="kpis">${Object.entries(run.counts).map(([s, n]) => `<div class="kpi"><b>${esc(n)}</b><span>${pill(s)}</span></div>`).join("")}</div>
       ${run.failed ? `<div class="callout err small">${run.failed} ligne(s) en anomalie : lire la colonne « Message ».</div>` : `<div class="callout ok small">Aucune anomalie.</div>`}
       <div class="tablebox" style="max-height:320px"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant (lu dans OneStream)</th><th>Après</th><th>Résultat</th><th>Message</th></tr></thead><tbody>
-      ${rows.map((e) => `<tr><td class="mono">${e.line}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td>
+      ${rows.map((e) => `<tr><td class="mono">${esc(e.line)}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td>
         <td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</tbody></table></div>
       <div class="row"><button data-dl="${esc(run.runId)}" data-fmt="csv">Journal CSV</button><button data-dl="${esc(run.runId)}" data-fmt="jsonl">Journal JSONL</button>
       <span class="small muted">${run.savedTo ? "Enregistré dans " + esc(run.savedTo) : ""}</span></div>`;
@@ -451,12 +451,12 @@
       <td>${r.mode === "apply" ? '<span class="pill warn">application</span>' : '<span class="pill info">dry run</span>'}</td>
       <td class="small">${esc((C.PROCESSES[r.process] || {}).label || r.process)}<br><span class="muted">${esc(r.dimension)}</span></td>
       <td class="small">${esc(r.reason)}<br><span class="muted">${esc(r.actor || "")}</span></td>
-      <td>${Object.entries(r.counts).map(([s, n]) => `${pill(s)} ${n}`).join(" ")}</td>
+      <td>${Object.entries(r.counts).map(([s, n]) => `${pill(s)} ${esc(n)}`).join(" ")}</td>
       <td><button data-show="${esc(r.runId)}">Détail</button> <button data-dl="${esc(r.runId)}" data-fmt="csv">CSV</button></td></tr>`).join("") ||
       `<tr><td colspan="7" class="muted">Aucune exécution pour l'instant.</td></tr>`;
     const run = detailId && history.find((h) => h.runId === detailId);
     $("journalDetail").innerHTML = run ? `<h2>Détail : ${esc(run.runId)}</h2><div class="tablebox"><table><thead><tr><th>Ligne</th><th>Membre</th><th>Avant</th><th>Après</th><th>Résultat</th><th>Message</th><th>Utilisateur OneStream</th></tr></thead><tbody>
-      ${run.entries.map((e) => `<tr><td class="mono">${e.line}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td><td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td><td class="small">${esc(e.onestream_user || "")}</td></tr>`).join("")}
+      ${run.entries.map((e) => `<tr><td class="mono">${esc(e.line)}</td><td class="mono">${esc(e.member)}</td><td class="small">${esc(e.before_onestream ?? e.before_planned ?? "—")}</td><td class="small">${esc(e.after)}</td><td>${pill(e.status)}</td><td class="small">${esc(e.message)}</td><td class="small">${esc(e.onestream_user || "")}</td></tr>`).join("")}
       </tbody></table></div>` : "";
   }
   $("journalRuns").addEventListener("click", (e) => {
@@ -465,7 +465,12 @@
   });
   $("journalImport").onchange = async (e) => {
     for (const f of e.target.files) {
-      const entries = (await f.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      let entries;
+      try { entries = (await f.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l)); }
+      catch (err) { toast(`${f.name} : fichier illisible.`); continue; }
+      // schema minimal : evite d'injecter n'importe quoi dans l'historique
+      const okEntry = (x) => x && typeof x === "object" && Number.isInteger(x.line) && typeof x.run_id === "string" && typeof x.status === "string";
+      if (!entries.every(okEntry)) { toast(`${f.name} : ce n'est pas un journal de l'outil.`); continue; }
       if (!entries.length || history.some((h) => h.runId === entries[0].run_id)) continue;
       const counts = {}; entries.forEach((x) => (counts[x.status] = (counts[x.status] || 0) + 1));
       const e0 = entries[0];

@@ -47,9 +47,9 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
 
         Private Const LOG_TABLE As String = "XFC_MetadataSyncLog"
         Private Const ENABLE_CREATE As Boolean = False   ' passer a True apres validation en dev
-        ' Optionnel : liste des utilisateurs autorises a appliquer (vide = tout utilisateur ayant
-        ' acces a la sequence et les droits de modification des metadonnees).
-        ' Ex. {"jdupont", "svc_conso_write"}. Les autres ne peuvent faire que Ping, Extract et DryRun.
+        ' Utilisateurs autorises a APPLIQUER (mode Apply). Ferme par defaut : liste vide = aucune
+        ' application possible. Ex. {"jdupont", "mmartin"}. Tous les autres peuvent seulement faire
+        ' Ping, Extract et DryRun (lecture seule).
         Private ReadOnly APPLY_USERS As String() = {}
 
         Public Function Main(ByVal si As SessionInfo, ByVal globals As BRGlobals, ByVal api As Object, ByVal args As ExtenderArgs) As Object
@@ -72,8 +72,8 @@ Namespace OneStream.BusinessRule.Extender.OS_MetadataSync
                 If ctx.Mode <> "Extract" AndAlso ctx.Mode <> "DryRun" AndAlso ctx.Mode <> "Apply" Then
                     Throw New XFException(si, "OS_MetadataSync : Mode inconnu " & ctx.Mode)
                 End If
-                If ctx.Mode = "Apply" AndAlso APPLY_USERS.Length > 0 AndAlso Not APPLY_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase) Then
-                    Throw New XFException(si, "OS_MetadataSync : Apply refuse pour l'utilisateur " & si.UserName)
+                If ctx.Mode = "Apply" AndAlso Not APPLY_USERS.Contains(si.UserName, StringComparer.OrdinalIgnoreCase) Then
+                    Throw New XFException(si, "OS_MetadataSync : application refusee pour " & si.UserName & " (absent de APPLY_USERS).")
                 End If
 
                 ctx.DimTypeId = ResolveDimTypeId(ctx.DimTypeName)

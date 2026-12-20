@@ -35,7 +35,7 @@ flowchart LR
     <thead><tr><th>Option</th><th>Par défaut</th><th>Effet</th></tr></thead>
     <tbody>
       <tr><td class="mono">ENABLE_CREATE</td><td>False</td><td>Les créations d'entités et de comptes restent en dry run. Passer à True après validation de <code>CreateMember</code> en test, et après avoir complété les propriétés (devise, IC, type de compte, % et méthode).</td></tr>
-      <tr><td class="mono">APPLY_USERS</td><td>vide</td><td>Si renseigné, seuls ces utilisateurs peuvent appliquer. Les autres peuvent tester, lire et faire des dry runs.</td></tr>
+      <tr><td class="mono">APPLY_USERS</td><td>vide = personne</td><td>Seuls les utilisateurs listés peuvent appliquer. Tant que la liste est vide, aucune application n'est possible (sécurité par défaut). Les autres peuvent tester, lire et faire des dry runs.</td></tr>
     </tbody>
   </table></div>
 

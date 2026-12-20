@@ -55,7 +55,7 @@ sequenceDiagram
     <li>Une clé <b>personnelle</b> par utilisateur, jamais partagée et jamais envoyée par e-mail ou par messagerie.</li>
     <li>Une durée de vie courte, et une régénération dès qu'un doute existe.</li>
     <li>Commencer par un environnement de <b>test</b>. L'outil affiche la production en rouge et y demande une confirmation renforcée.</li>
-    <li>Droits minimum : un utilisateur qui ne fait que des dry runs n'a pas besoin du droit de modifier les métadonnées. L'administrateur peut aussi réserver l'application à certaines personnes (<code>APPLY_USERS</code> dans la règle).</li>
+    <li>Droits minimum : un utilisateur qui ne fait que des dry runs n'a pas besoin du droit de modifier les métadonnées. La règle n'autorise l'application qu'aux personnes explicitement listées par l'administrateur (<code>APPLY_USERS</code>, vide par défaut).</li>
     <li>Archiver le dossier <code>journaux</code> avec les pièces de clôture.</li>
   </ul>
 </main>
